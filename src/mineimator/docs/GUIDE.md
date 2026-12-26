@@ -1,0 +1,211 @@
+# Feature guide
+
+Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
+2026-12-26. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
+(numbers with an R, exported with the `balanced` preset and high quality on) and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+which are the `.py` files named below.
+
+## Start
+
+```python
+from mineimator import B, Project, hop
+p = Project("My film", 1920, 1080, 24)            # width, height, frames per second
+p.block("planks", (-8, -8, -1), (16, 16, 1))      # name, lowest corner, size: all in blocks
+z = p.char("zombie").at(0, 0, 0)                  # positions are in units: 16 units = 1 block = B
+z["head"].key(0).key(12, rot_z=45)                # body parts by name; key(frame, values)
+p.camera().look(0, (0, 160, 40), (0, 0, 16))      # frame, stand here, look there
+p.save()
+```
+
+## Tested
+
+### Space and directions (shots 1, 7)
+- Z is up. 16 units = 1 block. Mobs and text face +Y when not rotated.
+- With the camera on the +Y side looking back, +X is screen right.
+- `rot_z` turns from +Y towards +X: 90 faces +X, 180 faces -Y, -90 faces -X.
+- An object's position is the middle of its base. `p.block` takes the lowest corner and converts it.
+
+### Keyframes (shot 11)
+- `obj.key(frame, ease, **values)`. A key carries every earlier value forward, because Mine-imator resets anything a key leaves out.
+- The ease shapes the move **from this key to the next one**.
+- **To hold a pose, repeat it** with `key(f)` just before the next move. Without that, the pose drifts slowly to the next key.
+- **To jump in one frame** (cuts, teleports, showing or hiding), put `"instant"` on the last key before the jump.
+- Eases seen: `linear`, `easeinoutquad` (default), `easeoutback` (overshoots), `easeoutbounce`, `easeoutelastic`, `easeinquad` (falling), `easeinoutsine`, `instant`.
+- `obj.curve(f0, f1, fn)` keys every frame from a function, for moves where each axis needs its own curve. `hop(a, b, height)` is a jump.
+
+### Mobs (shots 3, 4)
+- `p.char(name)`: all 68 load. Seen on screen: human (Steve), zombie, skeleton, creeper, enderman, witch, villager, piglin, spider, slime, chicken, wolf, iron_golem, ghast.
+- Scale the whole mob with `sca_x`, `sca_y`, `sca_z`. A ghast at 0.2 is about iron golem width.
+- Part names: `print(list(mob.parts))`. Human, zombie, skeleton, enderman: `body`, `head`, `right_arm`, `left_arm`, `right_leg`, `left_leg`. Creeper: `right_front_foot` and so on.
+- "Right" is the mob's own right, so it is on screen left when it faces us.
+
+### Posing (shots 5, 6, 7)
+| Part | Value | Result |
+|---|---|---|
+| Arm, leg | `rot_x=-90` | straight out in front |
+| Arm, leg | `rot_x=90` | straight out behind |
+| Right arm | `rot_y=-90` | out to its side (left arm: +90) |
+| Right arm | `rot_x=-90, rot_z=90` | across the chest |
+| Both arms | `rot_x=-180`, `rot_y` -15 right, +15 left | cheering; without the tilt the arms hide behind the head |
+| Right arm | `rot_x=-125, rot_z=35`, head `rot_x=14` | facepalm |
+| Arm | `bend_angle_x=90` | bent elbow, forearm forward. Negative does nothing |
+| Leg | `rot_x=-60, bend_angle_x=90` | raised knee |
+| Body | `bend_angle_x=40` or `rot_x=30` | leans forward, head and arms go along |
+| Head | `rot_x=30` / `-30` | looks down / up |
+| Head | `rot_z=45` | turns to its left |
+| Head | `rot_y=25` | tilts sideways |
+
+- **Run:** swing legs ±40° opposite each other and arms opposite the legs, one swing every 4 frames at 24 fps, moving about 10 units per swing with `linear`. A calm walk is ±30° and 12 units per swing.
+- **Sit on a stair:** `pos_z=-2`, both legs `rot_x=-90`.
+- **Land:** `sca_z=.8` for 3 frames, then back to 1.
+- **Fall to pieces:** `curve` each part with `hop` and a spin. Part positions are offsets from their normal place.
+
+### Blocks (shots 1, 2)
+- One call makes a box: `p.block("wool", (x, y, z), (3, 2, 1), color="red")`.
+- Variants are settings: `planks`/`fence`/`slab`/`stairs` take `variant="oak"`, `wool`/`concrete`/`carpet` take `color=`. A wrong name or value stops with the list of allowed ones.
+- Fences: `north=True, south=True` for a run along Y, `east=True, west=True` for one along X.
+- Stairs: `facing="east"` puts the back at -Y, so a mob sits facing +Y. `north` puts it at -X, `south` at +X, `west` at +Y.
+- Lift carpets and floors by .02 where faces would touch, so they don't flicker.
+
+### Ready-made places (R1 to R4)
+- `p.scenery("Hamlet", parent=st).at(0, 0, 0)`. Mine-imator ships 89, in its `Schematics` folder. Seen: Hamlet, Forest, Graveyard. A path to your own `.schematic` or `.nbt` should work too, not tried.
+- They can stand straight on the default ground. Hamlet is about 72 by 33 blocks: a camera at `(0, 700, 330)` looking at `(0, 0, 40)` shows most of it.
+
+- Hamlet's street, for a Short (`village_kick.py`): the gravel runs along Y at x = -168, ground top at z = 32, poles at x = -240, a garden fence at x = -128. Blue sky and blue fog give Anvey's look. Check for leaves close to the camera.
+- Forest has a few loose fence posts high in the air: keep the camera from looking up more than about 24 degrees.
+
+### Real Minecraft worlds (yard fight, `world` version)
+Java worlds only. Bedrock saves are stored differently: convert them to Java first, for example with Chunker (not tried).
+1. See the land: `python -m mineimator.world_map <region folder> map.png`. The region folder is `<world>/region`, or `<world>/dimensions/minecraft/overworld/region` in newer worlds. Zoom with `x z size`.
+2. Copy the part you want: `python -m mineimator.world_map convert <region folder> worlds/<name>/region x0 z0 x1 z1`. **Needed for worlds from 26.3 and up**: opened directly, they crash Mine-imator. It keeps the blocks but drops signs' text, chest contents and mobs. 26.3 leaves out normal block settings, so logs lay on their side at first; `mc_defaults.json` (the game's own list) puts them back.
+3. `p.world("worlds/<name>/region", (x0, y0, z0), (x1, y1, z1), origin=(x, y, z), turn=0)`: positions as on the F3 screen. Block `origin` lands in the middle of the scene; `turn` swings the land round it (0 looks north, 90 east, -90 west).
+- 316 x 158 x 300 blocks loaded in about 3 s and exported as fast as a small set.
+- **Never let a set float.** Real ground is never flat, so level the place first (see the start of `yard_fight.py`):
+  1. `land = Land("worlds/<name>/region")` (or `Land.flat(x0, z0, x1, z1, top)` for a meadow without any world), then `land.best(xs, zs, half, turn)` lists the spots where the least soil has to move. It avoids water, trees and bare rock. Stay 40 blocks or more from the edge of the copy.
+  2. `h = land.level((x, z), half=(14, 12), turn=turn, blend=20, clear=(10, 9))` makes that rectangle flat and runs it out into the land over 20 blocks. `half` covers everyone who stands there, `clear` is the built floor (no plants). Soil goes on top, so no stone shows; trees in the way are taken out whole.
+  3. `land.save("worlds/<set>/region")`, then `p.world(..., origin=(x, h + 1, z), turn=turn)`. Height 0 of the scene is now the top of the grass, and a floor of blocks with its top at .02 lies flush in it.
+- **Minecraft's own structures** (arena fight), after `level()` and before `save()`. `python -m mineimator.structures village` lists the names; they come out of the Minecraft on this PC.
+  - One piece: `place(land, "village/plains/houses/plains_small_house_1", (x, z), turn=1)`. It stands on the ground with dirt under it.
+  - A whole one, put together by the game's rules: `grow(land, "village/plains/town_centers", (x, z), seed=0, reach=45, step=5, keep=[(x0, z0, x1, z1)])`. `keep` holds places to stay out of, `reach` is how far it may spread, `step` how uneven the ground under a house may be. Another `seed` gives another village.
+  - Other start pools: `pillager_outpost/base_plates`, `trial_chambers/chamber/end`, `bastion/starts`, `ancient_city/city_center`. Give the last three a height `y`. All were put together without errors; only the plains village was seen in Mine-imator.
+  - Not possible: whole mansions, temples and strongholds (the game's program builds those). Their pieces, where there are any, work with `place`.
+- **Own buildings** (`arena.py`): `land = Land.blank(x0, z0, x1, z1)`, then `land.b[y - land.y0, z - land.z0, x - land.x0] = land.id(state("oak_stairs[facing=east]"))`. Save it as its own small world and add it with a second `p.world(...)` at `turn=0`: the building keeps straight to the scene while the landscape turns freely. Take the land's top layer away where the building has its own floor, or the two flicker.
+- **A set inside the land** (knocking lesson): with the landscape turned by a quarter (`turn=-90`), `stamp(land, set, (x, y, z), turn=3)` writes the building into the land itself. No seams, no flicker. Things that must vanish, such as the house, stay a world of their own: show and hide it with `.key(f, "instant", visible=...)`.
+- **Players, villagers and witches are drawn at `sca_x=sca_y=sca_z=.9375` in the game**; Mine-imator shows them full size. A villager is then 34 units high and his head sticks into the wall over a 2-block (32 units) door. Set the scale.
+- A door that opens: two `p.block("door", half="lower"/"upper", facing="north", hinge="right")` in a folder that sits on the hinge; turn the folder with `rot_z=-92`. A second folder at the foot of the door, `rot_y=90`, makes it fall in. `facing="north"` here looks to the right of the picture.
+- A mob that only acts later: key all its parts at frame 0 and again just before it starts, or it drifts slowly into the first pose.
+- **Exporting without the screen**: `python -m mineimator.background "Mob knocking" scenes/x.mp4 [draft]`. It runs its own Mine-imator on a second Windows desktop and presses the buttons with window messages. Same picture and sound as an export by hand. It never overwrites a video. The `mineimator` tools do the same and keep Mine-imator loaded between calls; `preview` shows chosen frames as one picture. Both work on a copy, `_hidden.miproject`, so the project itself is never touched. The screen must be 1920x1080 or larger, with Windows scaling at 100%.
+- **Render only one shot**: put `region_start` and `region_end` (both included) in `p.data["project"]["timeline"]`; the export box then does only those frames. `python mob_knocking.py 1920 1080 348 397` is the enderman shot, about a minute.
+- Tall mob behind a low door: crouch him, don't sink him into the floor. `CROUCH` in `mob_knocking.py` has the angles; tilt the `mouth` part back, not the `head`, because the head hangs on it.
+- A villager's folded arms are 15 units wide and an open door leaves 13: `villager["arms"]` with `sca_x=.8`, standing 1.6 away from the door.
+- Dark mobs in a dark room: `emissive=1` on the head makes the enderman's eyes show.
+- `end` of `p.world` is left out itself: go one block further, or the last wall is missing.
+- 43 spectators made the 1080p export take about 5 minutes instead of 2-3. The 27 s lesson took about 11.
+- Open with a high shot that swoops down, so people see the place first.
+- Turn the flat default ground off (`bg_ground_show=False`), and use fog (`bg_fog_distance=5200`) to hide where the box ends.
+- Mountains look right from 150 blocks or more; closer, they fill the picture. From low down, grass slopes look brown, because you see the dirt sides.
+
+### Texture packs (yard fight)
+- `p.pack("some pack.zip")` just before `p.save()` puts a Minecraft resource pack on every mob, block, item and place. Shapes, sky and particles keep their own look. The `Face` pieces fit it as they are.
+- Bare Bones gives the plain "Mojang trailer" look: solid leaves, flat colours. Its licence is "all rights reserved" and the author asks people to write first for commercial use: fine for tests, get permission before posting a video that earns money.
+
+### Faces (village kick, yard fight)
+- `f = Face(mob, "#6E9859")` covers the painted face with moving eyes, brows and mouth; the colour is the skin's. Works on human and zombie heads.
+- `f.pose(frame, gaze=(0, -.6), lids=.5, brow=25, eyes=1.2, mouth=(4, 2))`: brow above 0 is angry, below 0 worried. Give only what changes; repeat a pose to hold it.
+
+### Other skins (R18)
+- `p.char("human", skin=path)` takes any player skin `.png`. Minecraft's own (alex, zuri, makena and more) are in `textures/entity/player/wide`.
+
+### Limbs that reach, and routes (R15, R16)
+- `steve["right_arm"].key(0, ik_target=ball)`: the hand follows the object `ball` and the elbow bends by itself. Works for legs too. Out of reach, the arm just points at it.
+- `route = p.path([(x, y, z), ...])`, then `pig.key(f0, "linear", path_obj=route, path_offset=0).key(f1, path_offset=420)`. The offset is distance along the route in units, and the pig turns with the curve.
+- Keep the traveller **out of the path's folder**, or the folder's position counts twice and it ends up far away.
+
+### Running and hitting (R27, R28)
+- Run from the tutorial: legs ±20 swapped every 10 frames, arms ±40 with elbows at 25, body leaning 10; halfway, the leg coming forward bends 50 and lifts 3. It is softer than the stiff run above.
+- Punch: 10 frames of wind-up (body turned -35, fist back), 4 frames to the hit, hold 6, 14 back. On the hit frame the other one starts a 13-frame `hop` backwards with body and head thrown back, and the camera shakes for 6 frames.
+
+- Whole fight, copy `yard_fight.py`: bodies first, then arms and heads, then legs, then the camera.
+- With the camera at +Y, a swing with the **far** arm turns the chest and face to us; with the near arm they turn away. For a character facing +X that is a negative body `rot_z`, facing -X a positive one.
+- A hit reads best with the pose held 3 to 4 frames, a shake of 6, and the next move only after that.
+- A flip: turn the whole character with `rot_x` and move the feet round the middle of the body (see `flip`).
+
+### Items and held things (shot 8)
+- `p.item("diamond_sword", parent=steve["right_arm"]).at(0, 0, -10)` puts it in the hand, and it follows the arm.
+- An open lesson book on the palm: `.at(0, 3, -10, rot_x=90, sca_x=.6, sca_y=.6, sca_z=.6)`.
+- Special blocks (R20): `p.special("chest")`, `boat`, `minecart`, `sign`, `lever`, `banner` (plain white), `armor_stand`, `piston`.
+- Items (R19): `spin=True, bounce=True` for a floating pickup; `.set(glint_mode=1)` gives the purple enchanted shine.
+
+### Colour and look (shot 9)
+- Flash white: `mix_color="#FFFFFF", mix_percent=.75`. Half see-through: `alpha=.4`. Tint: `rgb_add="#800000"`. Darken (soot): `rgb_mul="#6A6462"`.
+- `visible=False` hides an object and its parts.
+- On a character's own row these reach all its parts.
+
+### Text and shapes (shot 10)
+- `p.text("TODAY", parent=room)` is white Minecraft lettering facing +Y, centred, about 5 units per letter. Turned 180 it reads mirrored.
+- `face_camera=True` always turns to the camera.
+- `p.shape("cube" | "cone" | "cylinder" | "sphere" | "surface")` is 16 units wide.
+
+### Camera (shots 14 to 17)
+- `cam.look(frame, src, dst)` also stops the camera from spinning the long way round between two keys.
+- Cut: end each shot with a key marked `"instant"` on its last frame, and start the next shot one frame later.
+- `cam_fov` changes the lens: 20 is a long lens, 90 very wide, the default sits between.
+- Blurred background: `cam_dof=True, cam_dof_depth=<distance to subject>, cam_dof_range=20, cam_dof_fade_size=60, cam_dof_blur_size=.02`.
+- Shake: `cam_shake=True, cam_shake_strength_x=3, cam_shake_strength_y=1, cam_shake_strength_z=3`. Set `cam_shake=False` on the next shot.
+
+- Circle round a point (R17): `cam.orbit(f0, point, 90, 180).orbit(f1, point, 90, 450)`: distance, then angle (180 is in front). It must turn the camera as well as move it, which `orbit` does.
+
+### Camera effects (R6 to R10)
+| Look | Values |
+|---|---|
+| Brighter, richer (Academy) | `cam_light_management=True, cam_tonemapper=2, cam_exposure=2, cam_gamma=2.2` |
+| Strong colours | the above and `cam_color_correction=True, cam_contrast=.1, cam_saturation=1.3, cam_vibrance=.3`. Nearly too much: halve it |
+| Colour burn | `cam_color_correction=True, cam_color_burn="#A8C8FF"` turns everything dark blue-green. Use a colour much closer to white |
+| Old film | `cam_vignette=True, cam_vignette_softness=.8, cam_vignette_strength=.8, cam_grain=True, cam_grain_strength=.3`. Grain .3 is heavy |
+| Broken lens | `cam_ca=True, cam_distort=True, cam_distort_amount=.15`. Blurs the edges; hits only |
+
+### Surfaces and glow (R11 to R14)
+- `subsurface` 0, .2 and 2 with the sun behind: hardly any difference seen at 480p.
+- `emissive=1` lights up a mob or block in the dark. With `cam_bloom=True` bright blocks get a halo. `glow_color` with `.set(glow=True)` added little beyond that.
+- `roughness=0, metallic=1` on a floor makes a mirror. It takes on the sky's colour. Needs `balanced` or `extreme` and high quality on.
+
+### Light and sky (shots 18, 19)
+- `p.sky().key(0, bg_sky_time=-45)`: -45 is day (default), 60 a low sun in front of the camera, 180 night with stars.
+- `p.light().at(x, y, z, light_color="#FFB060", light_range=120, light_strength=2)` is a lamp.
+- `p.light(spot=True)` with `rot_x` tipping it down makes a cone with a sharp pool of light.
+
+- Three lamps at night (R12): warm key at the front side (strength 2), dim blue fill opposite (.4), strong blue behind (4). Gives a clear figure with an edge of light.
+- The blue Shorts look (R2) is `SHORTS` and `SHORTS_CAM` in `tests/feature_reel_2.py`: 9:24 on the clock, strong blue sky, blue fog that swallows the far houses.
+- Fog (R2, R3): `bg_fog_distance` is where it is full, `bg_fog_size` how long it takes to build. The distance must be more than the camera's distance to the subject, or everything is white. Own colours: `bg_fog_custom_color=True, bg_fog_color=...` for the sky, `bg_fog_custom_object_color=True, bg_fog_object_color=...` for things.
+- Clouds: `p.data["background"]["sky_clouds_mode"] = "flat"`. One setting for the whole film.
+
+### Particles (shots 12, 13, R21 to R26)
+- `p.particles("Explosion").at(x, y, z, spawn=False, ease="instant").key(f, "instant", spawn=True).key(f + 10, "instant", spawn=False)`. It peaks after 9 frames and is mostly gone by 25. Scale 1.8 covers about 3 blocks.
+- `grass_explosion` throws whole dirt blocks with white smoke: big, good for impacts. `firework_blast` is a white ball of sparks about 5 blocks wide.
+- `high_fire` is a torch-sized flame, `electric_spark` a single tiny spark: scale them up or film them close.
+- `size=.35` makes the pieces themselves smaller; `sca_x` and so on only spread them. For a punch `Explosion` at .1 is enough; at .16 the smoke rings already hang over the next shot.
+- Remove leftovers at a cut with `.key(f, "instant", clear=True)`. `bounding_box_ground_z=` sets the height where pieces land.
+- `Rain` and `Snow`: put them 120 to 200 units up and start them about 90 frames before the shot, so drops have fallen. They look thin from 200 units away; `p.particles("Rain", spawn_amount=...)` should thicken it, not tried.
+- `Smoke` starts very small and needs more than half a second to show.
+
+### Sound (shot 12)
+- `p.sound(path, frame, volume, pitch)` starts on the exact frame. The file is copied into the project folder. `.ogg` works.
+- Loud sounds on the same frame add up and clip: keep the total under about 1.6.
+
+### Quality
+| Preset | What it adds | Used |
+|---|---|---|
+| `performance` | shadows, 24 samples | yes, right for the old look |
+| `balanced` | soft corner shadows, bounced light, reflections | yes, second reel |
+| `extreme` | the same with 128 samples | no |
+
+## Did not work as expected
+- `p.special("bell")`: only a small yellow piece showed, in both reels.
+- A wrong value name is ignored by Mine-imator without a word. The `mineimator` package refuses names that are not in `data/mi_values.txt`.
+- `bg_fog_object_color` as "#RRGGBB" came out black: Mine-imator reads that one colour only as a number. The package converts it.
+- The program's log fills with "invalid type String" warnings during export. Cause not found; no visible harm.
+
+## Not tested yet
+Own-made worlds (`world_map.write` can make region files), Bedrock worlds, custom models, own fonts, wind, lens dirt, item slots, attaching the
+camera to a mob or to nested folders, freezing or attracting particles, the `extreme` preset, the other special blocks and particle presets.
+Add a shot to a feature reel before using one in a film.

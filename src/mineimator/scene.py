@@ -1,0 +1,372 @@
+"""Build Mine-imator 2.0 scenes from Python by writing .miproject files.
+
+Z is up, 16 units = 1 block, characters face +Y. Every feature here is shown in docs/GUIDE.md with how it was tested.
+"""
+import json
+import math
+import random
+import shutil
+import zlib
+from pathlib import Path
+
+from .config import DATA, app, assets_dir, version
+
+B = 16  # one block
+
+TRANSITIONS = {"linear", "instant", "bezier"} | {
+    f"ease{d}{c}" for d in ("in", "out", "inout")
+    for c in ("quad", "cubic", "quart", "quint", "sine", "expo", "circ", "elastic", "back", "bounce")}
+
+VALUES = set((DATA / "mi_values.txt").read_text().split())  # every keyframe value Mine-imator 2.0 knows
+
+# Templates need these spelled out: a mob without a texture is invisible
+TEX = dict.fromkeys(["tex", "tex_material", "tex_normal"], "default")
+
+# What a character and its body parts pass down, as Mine-imator itself saves it
+_ALL = dict.fromkeys(["position", "rotation", "scale", "alpha", "color", "texture", "surface", "subsurface",
+                      "visibility", "rot_point", "glow_color"], True)
+PART_INHERIT = {**_ALL, "bend": False, "select": False, "pose": False}
+ROOT_INHERIT = {**PART_INHERIT, "alpha": False, "color": False, "texture": False, "rot_point": False}
+
+_assets = None
+
+
+def assets():
+    global _assets
+    if _assets is None:
+        _assets = json.loads((app() / f"Data/Minecraft/{version()}.midata").read_text(encoding="utf-8-sig"))
+    return _assets
+
+
+def _find(kind, name):
+    for a in assets()[kind]:
+        if a.get("name") == name:
+            return a
+    raise ValueError(f"no {kind} named {name!r}")
+
+
+def _state(asset, given):
+    """Default state plus the given one; unknown names or values are refused, since Mine-imator ignores them silently."""
+    state = dict(p.split("=") for p in asset.get("default_state", "").split(",") if p)
+    for k, v in given.items():
+        v = str(v).lower() if isinstance(v, bool) else str(v)
+        allowed = [x["value"] if isinstance(x, dict) else x for x in asset.get("states", {}).get(k, [])]
+        if v not in allowed:
+            raise ValueError(f"{asset['name']}: {k}={v} is not one of {allowed}")
+        state[k] = v
+    return state
+
+
+def _model_file(asset, state):
+    if "file" in asset:
+        return asset["file"]
+    for k, options in asset["states"].items():
+        for o in options:
+            if isinstance(o, dict) and o.get("value") == state.get(k) and "file" in o:
+                return o["file"]
+    raise ValueError(f"no model file for {asset['name']} {state}")
+
+
+class Obj:
+    """One row in Mine-imator's timeline."""
+
+    def __init__(self, project, type_, name="", parent=None, **fields):
+        self.p, self.parts, self.last = project, {}, {}
+        siblings = sum(t["parent"] == (parent.id if parent else "root") for t in project.data["timelines"])
+        self.d = {"id": project.new_id(), "type": type_, "name": name, **fields,
+                  "default_values": {}, "keyframes": {},
+                  "parent": parent.id if parent else "root", "parent_tree_index": siblings}
+        project.data["timelines"].append(self.d)
+
+    @property
+    def id(self):
+        return self.d["id"]
+
+    def __getitem__(self, part):
+        if part not in self.parts:
+            raise KeyError(f"{self.d['name']} has no part {part!r}; it has {list(self.parts)}")
+        return self.parts[part]
+
+    def key(self, frame, ease="easeinoutquad", **values):
+        """Pose at a frame. Values you leave out stay as in the previous key. `ease` shapes the move to the NEXT key."""
+        if ease not in TRANSITIONS:
+            raise ValueError(f"unknown ease {ease!r}")
+        frames = self.d["keyframes"]
+        frame = round(frame)
+        if frames and frame < max(map(int, frames)):
+            raise ValueError(f"{self.d['name']}: key {frame} comes after a later one; add keys in time order")
+        if unknown := {k.upper() for k in values} - VALUES:
+            raise ValueError(f"Mine-imator has no keyframe value {sorted(unknown)}; see data/mi_values.txt")  # it would ignore them silently
+        for k, v in values.items():
+            if k.lower() == "bg_fog_object_color" and isinstance(v, str):
+                v = int.from_bytes(bytes.fromhex(v[1:]), "little")  # the one colour it does not read as #RRGGBB: black otherwise
+            # Mine-imator resets every value a keyframe does not mention, so each key carries the full pose
+            self.last[k.upper()] = v.id if isinstance(v, Obj) else round(v, 4) if isinstance(v, float) else v
+        frames[str(frame)] = {**self.last, "TRANSITION": ease}
+        return self
+
+    def at(self, x=0, y=0, z=0, frame=0, **values):
+        return self.key(frame, pos_x=x, pos_y=y, pos_z=z, **values)
+
+    def curve(self, f0, f1, fn, step=1):
+        """Key every `step` frames from fn(t), t = 0..1, for moves whose axes need different curves (jumps, shakes)."""
+        for f in [*range(f0, f1, step), f1]:
+            self.key(f, "linear", **fn((f - f0) / (f1 - f0)))
+        return self
+
+    def look(self, frame, src, dst, ease="easeinoutsine", **values):
+        """Camera move: stand at src, look at dst, turning the short way round from the last key."""
+        v = look(src, dst)
+        if "ROT_Z" in self.last:
+            v["rot_z"] += 360 * round((self.last["ROT_Z"] - v["rot_z"]) / 360)
+        return self.key(frame, ease, **v, **values)
+
+    def orbit(self, frame, point, distance, angle, height=15, ease="linear", **values):
+        """Camera move on a circle round a point: angle 0 stands behind it (-Y), 180 in front; height is in degrees."""
+        x, y, z = point
+        return self.key(frame, ease, pos_x=x, pos_y=y, pos_z=z, rot_x=height, rot_y=0, rot_z=angle, cam_rotate=True,
+                        cam_rotate_distance=distance, cam_rotate_angle_xy=angle, cam_rotate_angle_z=height, **values)
+
+    def set(self, **fields):
+        """Object settings that are not keyframed: glow, shadows, hide, backfaces, ..."""
+        self.d.update(fields)
+        return self
+
+
+class Face:
+    """Eyes, lids, brows and a mouth stuck on the front of a human-shaped mob's head (human, zombie, skeleton).
+
+    Flat coloured cubes over the painted face. Key everything with pose(); what you leave out stays as it was.
+    gaze: (-1..1 to its left, -1..1 up). lids: 0 open, 1 shut. brow: tilt in degrees, + angry, - worried. lift: brows up in units.
+    eyes: size, 1 normal. mouth: (width, height) in units, height 0 is a closed line.
+    """
+
+    def __init__(self, mob, skin, white="#FFFFFF", pupil="#101018", brow="#20180F", inside="#4A0E12"):
+        self.now = dict(gaze=(0, 0), lids=0, brow=0, lift=0, eyes=1, mouth=(2.4, 0))
+        make = lambda name, color: mob.p.shape("cube", f"{name}", mob["head"]).set(shadows=False, ssao=False).key(0, mix_color=color, mix_percent=1)
+        self.o = {}
+        for side in ("right", "left"):
+            for part, color in (("eye", white), ("pupil", pupil), ("lid", skin), ("brow", brow)):
+                self.o[side, part] = make(f"{side} {part}", color)
+        self.o["mouth"], self.o["teeth"] = make("mouth", inside), make("teeth", white)
+        self.pose(0)
+
+    def pose(self, frame, ease="easeinoutquad", **changes):
+        if unknown := changes.keys() - self.now.keys():
+            raise ValueError(f"a face has no {sorted(unknown)}")
+        self.now.update(changes)
+        n = self.now
+
+        def patch(key, x, z, w, h, layer, tilt=0):  # x is its middle, z its lower edge
+            self.o[key].key(frame, ease, pos_x=x, pos_y=4 + .06 * layer, pos_z=z, rot_y=tilt, sca_x=w / B, sca_y=.1 / B, sca_z=max(h, .01) / B)
+        for side, s in (("right", -1), ("left", 1)):
+            w, h = 2 * min(n["eyes"], 1.2), 2 * n["eyes"]
+            patch((side, "eye"), 2 * s, 3, w, h, 1)
+            patch((side, "pupil"), 2 * s + n["gaze"][0] * (w / 2 - .5), 3 + (h - 1) * (.5 + n["gaze"][1] / 2), 1, 1, 2)
+            patch((side, "lid"), 2 * s, 3 + h * (1 - n["lids"]), w + .1, h * n["lids"] + .05, 3)
+            patch((side, "brow"), 2 * s, 3.1 + h + n["lift"], 2.4, .6, 4, s * n["brow"])
+        w, h = n["mouth"]
+        patch("mouth", 0, 1.8 - max(h, .3), w, max(h, .3), 1)
+        patch("teeth", 0, 1.4, w * .8, .4 if h > 1 else 0, 2)
+        return self
+
+
+class Project:
+    def __init__(self, name, width=1920, height=1080, tempo=30, quality="performance"):
+        self.rng = random.Random(name)  # same name, same ids: rebuilding gives the same file
+        self.name, self.ids, self.files = name, set(), {}
+        self.data = {"format": 34, "created_in": "2.0.2",
+                     "project": {"name": name, "author": "", "description": "", "video_width": width,
+                                 "video_height": height, "video_keep_aspect_ratio": True, "tempo": tempo,
+                                 "render_settings": quality},
+                     "render": json.loads((app() / f"Data/Render/{quality}.mirender").read_text(encoding="utf-8-sig"))["render"],
+                     "background": {}, "templates": [], "timelines": [], "resources": []}
+
+    def new_id(self):
+        while (i := "".join(self.rng.choices("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", k=16))) in self.ids:
+            pass
+        self.ids.add(i)
+        return i
+
+    def _temp(self, type_, **fields):
+        t = {"id": self.new_id(), "type": type_, "name": "", **fields}
+        self.data["templates"].append(t)
+        return t["id"]
+
+    def _model(self, kind, type_, name, label, parent, state):
+        asset = _find("characters" if kind == "char" else "special_blocks", name)
+        state = _state(asset, state)
+        temp = self._temp(type_, model_tex="default", model_tex_material="default", model_tex_normal="default", model={"name": name, "state": state, "model_version": asset.get("version", 0)})
+        root = Obj(self, type_, label or name, parent, temp=temp, parts=[], inherit=ROOT_INHERIT, scale_resize=True)
+        folder = assets_dir() / "models" / ("character" if kind == "char" else "special_block")
+        model = json.loads((folder / _model_file(asset, state)).read_text(encoding="utf-8-sig"))
+
+        def add(parts, owner):
+            for part in parts:
+                o = Obj(self, "bodypart", "", owner, temp=temp, model_part_name=part["name"], part_of=root.id,
+                        inherit=PART_INHERIT, scale_resize=False)
+                root.parts[part["name"]] = o
+                root.d["parts"].append(o.id)
+                add(part.get("parts", []), o)
+        add(model["parts"], root)
+        return root
+
+    def char(self, name, label="", parent=None, skin=None, **state):
+        """`skin` is a player skin .png of your own, or the path of one of Minecraft's textures."""
+        o = self._model("char", "char", name, label, parent, state)
+        if skin:
+            self.data["templates"][-1]["model_tex"] = self._resource("skin", skin, player_skin=name == "human")
+        return o
+
+    def special(self, name, label="", parent=None, **state):
+        return self._model("special", "spblock", name, label, parent, state)
+
+    def block(self, name, corner=(0, 0, 0), size=(1, 1, 1), label="", parent=None, **state):
+        """A box of blocks. `corner` is its lowest corner in blocks, `size` is in blocks along X, Y, Z."""
+        temp = self._temp("block", block={
+            **TEX, "name": name, "state": _state(_find("blocks", name), state), "randomize": False,
+            "repeat_enable": tuple(size) != (1, 1, 1), "repeat": [size[0], size[2], size[1]]})  # saved as X, up, Y
+        x, y, z = ((c + s / 2) * B for c, s in zip(corner, size))
+        return Obj(self, "block", label or name, parent, temp=temp).at(x, y, z - size[2] * B / 2)
+
+    def scenery(self, name, label="", parent=None):
+        """A building or landscape: a name from Mine-imator's Schematics folder ("Hamlet") or a path to a .schematic/.nbt."""
+        path = Path(name) if Path(name).suffix else next((app() / "Schematics").rglob(f"{name}.schematic"), None)
+        if path is None:
+            raise ValueError(f"no schematic named {name!r}")
+        res = self._resource("scenery", path, scenery_tl_add=True, scenery_download_skins=False)
+        temp = self._temp("scenery", scenery=res, block={**TEX, "repeat_enable": False, "repeat": [1, 1, 1]})
+        return Obj(self, "scenery", label or path.stem, parent, temp=temp)
+
+    def world(self, regions, start, end, origin, turn=0, label="World", parent=None):
+        """A box out of a Minecraft Java world (1.2 and newer), read straight from its `region` folder.
+
+        `start`, `end` and `origin` are block positions (x, y, z) as Minecraft's F3 screen shows them. `end` itself is left out. The low corner of block `origin`
+        lands on the middle of the scene; `turn` spins the land around that point, in degrees: at 0 a camera at +Y looks north, at 90 east, at -90 west. Choose the place with world_map.py.
+        """
+        if not any(Path(regions).glob("*.mca")):
+            raise ValueError(f"no .mca files in {regions}")
+        lo, hi = ([f(a, b) for a, b in zip(start, end)] for f in (min, max))
+        # Mine-imator keeps the finished land in "<filename>.meshcache", so a changed box or world needs a new name
+        key = zlib.crc32(repr((lo, hi, [(f.name, f.stat().st_mtime_ns) for f in sorted(Path(regions).glob("*.mca"))])).encode())
+        res = {"id": self.new_id(), "type": "fromworld", "filename": f"{label} {key:08x}", "material_format": 0, "scenery_tl_add": False, "scenery_download_skins": False,
+               "world_regions_dir": str(Path(regions).resolve()).replace("\\", "/"), "world_box_start": [lo[0], lo[2], lo[1]], "world_box_end": [hi[0], hi[2], hi[1]],
+               "world_filter_mode": 0, "world_filter_array": []}
+        self.data["resources"].append(res)
+        spin = self.folder(label + " turn", parent).at(0, 0, 0, rot_z=turn)
+        temp = self._temp("scenery", scenery=res["id"], block={**TEX, "repeat_enable": False, "repeat": [1, 1, 1]})
+        x, y, z = ((a + b) / 2 - o for a, b, o in zip(lo, hi, origin))
+        return Obj(self, "scenery", label, spin, temp=temp).at(x * B, z * B, (lo[1] - origin[1]) * B, rot_z=-90)  # Mine-imator loads land a quarter turn round
+
+    def path(self, points, label="path", parent=None, closed=False):
+        """A smooth route. Send something along it with .key(f, path_obj=route, path_offset=distance in units).
+
+        Leave the traveller outside the path's folder: the path already adds the folder's position, so it would count twice.
+        """
+        o = Obj(self, "path", label, parent, path={"smooth": True, "closed": closed, "detail": 6, "shape_generate": False})
+        for i, xyz in enumerate(points):
+            Obj(self, "pathpoint", f"point {i + 1}", o).at(*xyz)
+        return o
+
+    def item(self, name, label="", parent=None, thick=True, **flags):
+        if (name := f"item/{name}") not in assets()["item_textures"]:
+            raise ValueError(f"no {name}")
+        return Obj(self, "item", label or name, parent,
+                   temp=self._temp("item", item={**TEX, "name": name, "3d": thick, **flags}))
+
+    def shape(self, kind, label="", parent=None, **shape):
+        """cube, cone, cylinder, sphere or surface (a flat card)."""
+        return Obj(self, kind, label or kind, parent, temp=self._temp(kind, shape=shape))
+
+    def text(self, words, label="", parent=None, face_camera=False, thick=False):
+        temp = self._temp("text", text={"font": "default", "3d": thick, "face_camera": face_camera})
+        o = Obj(self, "text", label or words, parent, temp=temp, text=words)
+        o.last["TEXT"] = words
+        return o
+
+    def camera(self, label="camera"):
+        """The film camera. Cut with ease="instant" on the last key of a shot."""
+        o = Obj(self, "camera", label)
+        self.data["project"]["view_main_camera"] = o.id
+        return o
+
+    def light(self, label="light", spot=False, parent=None):
+        return Obj(self, "spotlight" if spot else "pointlight", label, parent)
+
+    def folder(self, label, parent=None):
+        return Obj(self, "folder", label, parent)
+
+    def sky(self, label="sky"):
+        """Keyframes for sky, sun, fog and weather (BG_... values)."""
+        return Obj(self, "background", label)
+
+    def particles(self, preset, label="", parent=None, size=1, **changes):
+        """A preset from Mine-imator's Particles folder. Key spawn=True to start, spawn=False to stop, clear=True to remove.
+
+        `size` scales the pieces themselves; sca_x and so on only spread them. `changes` are preset settings, such as
+        spawn_amount or bounding_box_ground_z (where they land).
+        """
+        f = json.loads((app() / f"Particles/{preset}.miparticles").read_text(encoding="utf-8-sig"))
+        d, ids = f["particles"], {}
+        for t in f.get("templates", []):  # blocks the preset throws around
+            ids[t["id"]] = t["id"] = self.new_id()
+            self.data["templates"].append(t)
+        for t in d["types"]:
+            t["id"] = self.new_id()
+            for k in ("scale", "scale_random_min", "scale_random_max", "scale_add"):
+                t[k] = t.get(k, 0) * size
+            if t.get("temp") in ids:
+                t["temp"] = ids[t["temp"]]
+        d.update(changes)
+        return Obj(self, "particles", label or preset, parent, temp=self._temp("particles", particles=d))
+
+    def _resource(self, type_, path, **fields):
+        """Id of a file that save() copies into the project folder."""
+        path = Path(path)
+        if not path.is_file():
+            raise ValueError(f"no file {path}")
+        if self.files.setdefault(path.name, (path, None))[0] != path:
+            raise ValueError(f"two different files are called {path.name}: rename one")
+        if self.files[path.name][1] is None:
+            r = {"id": self.new_id(), "type": type_, "filename": path.name, "material_format": 0, **fields}
+            self.data["resources"].append(r)
+            self.files[path.name] = (path, r["id"])
+        return self.files[path.name][1]
+
+    def pack(self, path):
+        """Use a Minecraft resource pack (.zip) on everything made so far that has the standard textures; call it last."""
+        res = self._resource("pack", path)
+        for t in self.data["templates"]:
+            for d in (t, *(t[k] for k in ("block", "item") if isinstance(t.get(k), dict))):
+                for k in ("tex", "model_tex"):
+                    if d.get(k) == "default":
+                        d[k] = res
+
+    def sound(self, path, frame=0, volume=1.0, pitch=1.0):
+        return Obj(self, "audio", Path(path).stem).key(
+            frame, "linear", sound_obj=self._resource("sound", path), sound_volume=volume, sound_pitch=pitch)
+
+    def save(self, folder=None):
+        out = Path(folder or app() / "Projects") / self.name
+        out.mkdir(parents=True, exist_ok=True)
+        for src, _ in self.files.values():
+            shutil.copy2(src, out / src.name)
+        f = out / f"{self.name}.miproject"
+        f.write_text(json.dumps(self.data, indent="\t"), encoding="utf-8")
+        return f
+
+
+def look(src, dst, roll=0):
+    """Camera values: stand at src, look at dst."""
+    dx, dy, dz = (b - a for a, b in zip(src, dst))
+    return {"pos_x": src[0], "pos_y": src[1], "pos_z": src[2],
+            "rot_x": -math.degrees(math.atan2(dz, math.hypot(dx, dy))), "rot_y": roll,
+            "rot_z": math.degrees(math.atan2(dx, dy))}
+
+
+def hop(a, b, height):
+    """For Obj.curve: a jump from point a to point b, rising `height` above the straight line."""
+    def at(t):
+        x, y, z = (p + (q - p) * t for p, q in zip(a, b))
+        return {"pos_x": x, "pos_y": y, "pos_z": z + 4 * height * t * (1 - t)}
+    return at

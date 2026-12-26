@@ -1,0 +1,307 @@
+"""Runs Mine-imator on a second Windows desktop, so it never takes the user's screen, mouse or keyboard.
+
+    python -m mineimator.background "Mob knocking" scenes/film.mp4          full quality
+    python -m mineimator.background "Mob knocking" scenes/draft.mp4 draft   without high quality rendering
+
+Everything goes to that one copy as window messages. Only the copy started here is ever touched or closed.
+"""
+import ctypes as c
+import json
+import subprocess
+import sys
+import time
+from ctypes import wintypes as w
+from pathlib import Path
+
+import numpy as np
+
+from .config import HIDE, app
+
+user, gdi, kernel = c.WinDLL("user32", use_last_error=True), c.WinDLL("gdi32"), c.WinDLL("kernel32", use_last_error=True)
+NAME = "Mineimator"
+ENUM = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+for f, res, args in (
+    (user.CreateDesktopW, w.HANDLE, (w.LPCWSTR, c.c_void_p, c.c_void_p, w.DWORD, w.DWORD, c.c_void_p)),
+    (user.SetThreadDesktop, w.BOOL, (w.HANDLE,)),
+    (user.EnumDesktopWindows, w.BOOL, (w.HANDLE, ENUM, w.LPARAM)),
+    (user.EnumChildWindows, w.BOOL, (w.HWND, ENUM, w.LPARAM)),
+    (user.PostMessageW, w.BOOL, (w.HWND, w.UINT, w.WPARAM, w.LPARAM)),
+    (user.SendMessageW, c.c_ssize_t, (w.HWND, w.UINT, w.WPARAM, c.c_void_p)),
+    (user.SendMessageTimeoutW, c.c_ssize_t, (w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT, c.c_void_p)),
+    (user.GetWindowDC, w.HDC, (w.HWND,)),
+    (user.ReleaseDC, c.c_int, (w.HWND, w.HDC)),
+    (user.PrintWindow, w.BOOL, (w.HWND, w.HDC, w.UINT)),
+    (user.GetDlgItem, w.HWND, (w.HWND, c.c_int)),
+    (gdi.CreateCompatibleDC, w.HDC, (w.HDC,)),
+    (gdi.CreateCompatibleBitmap, w.HBITMAP, (w.HDC, c.c_int, c.c_int)),
+    (gdi.SelectObject, w.HGDIOBJ, (w.HDC, w.HGDIOBJ)),
+    (gdi.GetDIBits, c.c_int, (w.HDC, w.HBITMAP, w.UINT, w.UINT, c.c_void_p, c.c_void_p, w.UINT)),
+    (gdi.DeleteObject, w.BOOL, (w.HGDIOBJ,)),
+    (gdi.DeleteDC, w.BOOL, (w.HDC,)),
+    (kernel.CreateJobObjectW, w.HANDLE, (c.c_void_p, w.LPCWSTR)),
+    (kernel.SetInformationJobObject, w.BOOL, (w.HANDLE, c.c_int, c.c_void_p, w.DWORD)),
+    (kernel.AssignProcessToJobObject, w.BOOL, (w.HANDLE, w.HANDLE)),
+    (kernel.WaitForSingleObject, w.DWORD, (w.HANDLE, w.DWORD)),
+    (kernel.TerminateProcess, w.BOOL, (w.HANDLE, w.UINT)),
+    (kernel.CloseHandle, w.BOOL, (w.HANDLE,)),
+):
+    f.restype, f.argtypes = res, args
+
+
+class STARTUPINFO(c.Structure):
+    _fields_ = [("cb", w.DWORD), ("r", w.LPWSTR), ("desktop", w.LPWSTR), ("title", w.LPWSTR)] + [(n, w.DWORD) for n in ("x", "y", "xs", "ys", "xc", "yc", "fill", "flags")] + [("show", w.WORD), ("r2", w.WORD), ("r3", c.c_void_p)] + [(n, w.HANDLE) for n in ("i", "o", "e")]
+
+
+class PROCESS(c.Structure):
+    _fields_ = [("process", w.HANDLE), ("thread", w.HANDLE), ("pid", w.DWORD), ("tid", w.DWORD)]
+
+
+def text(h):
+    b = c.create_unicode_buffer(512)
+    user.GetWindowTextW(w.HWND(h), b, 512)
+    return b.value
+
+
+def kind(h):
+    b = c.create_unicode_buffer(256)
+    user.GetClassNameW(w.HWND(h), b, 256)
+    return b.value
+
+
+class App:
+    """One hidden Mine-imator. Use it from the thread that made it; only `close` and `alive` may come from another."""
+
+    def __init__(self):
+        self.count, self.h = 0, None
+        self.desk = user.CreateDesktopW(NAME, None, None, 0, 0x10000000, None)
+        if not self.desk or not user.SetThreadDesktop(self.desk):
+            raise c.WinError(c.get_last_error())
+        self.job = kernel.CreateJobObjectW(None, None)  # Windows closes Mine-imator when this script ends, however it ends
+        limits = (c.c_uint32 * 36)()
+        limits[4] = 0x2000
+        kernel.SetInformationJobObject(self.job, 9, limits, c.sizeof(limits))
+        s, self.p = STARTUPINFO(desktop=NAME, flags=1, show=3), PROCESS()
+        s.cb = c.sizeof(s)
+        if not kernel.CreateProcessW(str(app() / "Mine-imator.exe"), None, None, None, False, 0, None, str(app()), c.byref(s), c.byref(self.p)):
+            raise c.WinError(c.get_last_error())
+        if not kernel.AssignProcessToJobObject(self.job, self.p.process):
+            self.close()
+            raise c.WinError(c.get_last_error())
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def alive(self):
+        return kernel.WaitForSingleObject(self.p.process, 0) == 0x102
+
+    def close(self):
+        kernel.TerminateProcess(self.p.process, 0)  # our own copy, working on a copy of the project: nothing is lost
+
+    def windows(self):
+        out = []
+
+        def add(h, _):
+            pid = w.DWORD()
+            user.GetWindowThreadProcessId(w.HWND(h), c.byref(pid))
+            if pid.value == self.p.pid and user.IsWindowVisible(w.HWND(h)):
+                out.append(h)
+            return True
+        user.EnumDesktopWindows(self.desk, ENUM(add), 0)
+        return out
+
+    def shot(self, h):
+        """The window's picture as an array of height x width x RGB."""
+        r = w.RECT()
+        user.GetWindowRect(w.HWND(h), c.byref(r))
+        wd, hg = r.right - r.left, r.bottom - r.top
+        dc = user.GetWindowDC(h)
+        mem = gdi.CreateCompatibleDC(dc)
+        bmp = gdi.CreateCompatibleBitmap(dc, wd, hg)
+        old = gdi.SelectObject(mem, bmp)
+        user.PrintWindow(h, mem, 2)
+        gdi.SelectObject(mem, old)
+        head = (c.c_int32 * 10)(40, wd, -hg, 1 | 32 << 16)
+        px = np.empty((hg, wd, 4), np.uint8)
+        gdi.GetDIBits(mem, bmp, 0, hg, px.ctypes.data, head, 0)
+        gdi.DeleteObject(bmp), gdi.DeleteDC(mem), user.ReleaseDC(h, dc)
+        return px[..., 2::-1].copy()
+
+    def click(self, h, x, y):
+        """x, y in the window's client area."""
+        at = int(y) << 16 | int(x)
+        for msg, wp in ((0x200, 0), (0x201, 1), (0x202, 0)):  # move, press, let go
+            user.PostMessageW(h, msg, wp, at)
+            # an empty message that waits for its answer: with a big landscape one frame takes long, and a press and its release in the same frame are lost
+            user.SendMessageTimeoutW(h, 0, 0, 0, 0, 15000, None)
+            time.sleep(.2)
+
+    def main(self):
+        return next((h for h in self.windows() if kind(h).startswith("Qt") and self.shot(h).shape[1] > 900), None)  # the loading window is smaller
+
+    def fit(self):
+        """Gives the window the size all button places were measured at, whatever the screen is."""
+        # shortcut: needs a screen of 1920x1080 or more at 100% scaling; measure again to support smaller ones
+        h, r = w.HWND(self.h), w.RECT()
+        user.ShowWindow(h, 9)
+        user.SetWindowPos(h, None, -8, -8, 1936, 1096, 0x14)
+        time.sleep(1)
+        user.GetClientRect(h, c.byref(r))
+        if (r.right, r.bottom) != (1920, 1057):
+            raise RuntimeError(f"Mine-imator's window is {r.right}x{r.bottom} inside instead of 1920x1057, so its buttons can't be found. Use a screen of at least 1920x1080 with Windows scaling at 100%")
+
+    def welcome(self):
+        """Closes the message of a first start, and reads the colour of the buttons, which depends on the user's theme."""
+        def plain(px, x, y):  # an even patch, not a picture of a project
+            p = px[y:y + 20, x:x + 6].reshape(-1, 3).astype(int)
+            return p.mean(0) if np.ptp(p, 0).max() < 12 else None
+        for _ in range(3):
+            px = self.shot(self.h)
+            button, panel = plain(px, 1094, 604), plain(px, 1070, 604)
+            if button is None or panel is None or button[1] - max(button[0], button[2]) < 40 or np.ptp(panel) > 40:
+                break
+            self.click(self.h, 1120, 583)  # Continue
+            time.sleep(1)
+        self.green = plain(self.shot(self.h), 1355, 229)  # the edge of New project
+        if self.green is None:
+            raise RuntimeError("the start screen of Mine-imator looks different from what was measured; is it the 2.0.2 Continuation Build?")
+
+    def press_until_dialog(self, *places):
+        """Clicks these places in turn; again if no file window comes, since a program that is still busy starting misses clicks."""
+        for _ in range(4):
+            for x, y in places:
+                self.click(self.h, x, y)
+                time.sleep(.8)
+            try:
+                return self.wait(self.file_window, 8, "the file window")
+            except TimeoutError:
+                pass
+        raise TimeoutError("Mine-imator does not open its file window. Start it once by hand and close any message it shows")
+
+    def file_window(self):
+        return next((h for h in self.windows() if kind(h) == "#32770"), None)
+
+    def dialog(self, path):
+        """Fills in the Open or Save window of Windows itself."""
+        d = self.wait(self.file_window, 20, "the file window")
+        time.sleep(.5)
+        kids = []
+        user.EnumChildWindows(d, ENUM(lambda k, _: kids.append(k) or True), 0)
+        edit = next(k for k in kids if kind(k) == "Edit" and user.GetDlgCtrlID(w.HWND(k)) in (1148, 1001))  # name field: open, save
+        user.SendMessageW(edit, 0x0C, 0, c.cast(c.c_wchar_p(str(path)), c.c_void_p))
+        time.sleep(.3)
+        user.PostMessageW(d, 0x111, 1, user.GetDlgItem(d, 1))
+        self.wait(lambda: d not in self.windows(), 20, "the file window to close")
+
+    def wait(self, check, seconds, what):
+        end = time.time() + seconds
+        while time.time() < end:
+            if not self.alive():
+                raise RuntimeError("Mine-imator was closed")
+            got = check()
+            if got:
+                return got
+            time.sleep(.3)
+        raise TimeoutError(f"Mine-imator: waited {seconds} s for {what}")
+
+    def open(self, name, width=None, height=None, first=None, last=None):
+        """Opens a copy of a project, if wanted at another size or with only frames first..last selected."""
+        folder = app() / "Projects" / name
+        d = json.loads((folder / f"{name}.miproject").read_text(encoding="utf-8-sig"))
+        self.count += 1
+        title = f"hidden {self.count}"  # tells by the window's title when it has loaded
+        d["project"]["name"] = title
+        if width:
+            d["project"].update(video_width=width, video_height=height)
+        part = first is not None
+        # "null" is how Mine-imator writes no selection; left out, it keeps the one of the project before
+        d["project"]["timeline"] = {"marker": first or 0, "region_start": first if part else "null", "region_end": last if part else "null"}
+        end = max((int(k) for t in d["timelines"] for k in t.get("keyframes", {})), default=0)
+        self.expect = (last - first + 1, last - first + 1) if part else (end, 10 ** 9)  # sounds can make a film longer
+        copy = folder / "_hidden.miproject"
+        copy.write_text(json.dumps(d), encoding="utf-8")
+        if not self.h:
+            self.h = self.wait(self.main, 180, "the start screen")
+            time.sleep(2)
+            self.fit()
+            self.welcome()
+            self.press_until_dialog((1278, 207))  # Browse
+        else:
+            self.press_until_dialog((26, 14), (76, 67))  # File, Open project
+        self.dialog(copy)
+        self.wait(lambda: text(self.h).startswith(title), 180, "the project")
+        time.sleep(3)
+
+    def save_button(self):
+        """Middle of the green Save button: the box grows with its settings, the rest hangs at fixed distances above it."""
+        px = self.shot(self.h).astype(int)[31:, 8:]
+        area = px[250:950, 1040:1140]
+        ys, xs = np.nonzero(np.min([abs(area - c).max(2) for c in (self.green, self.green + (255 - self.green) * .2)], 0) < 8)  # a fifth lighter once it has been pressed
+        return (1040 + int(np.median(xs)), 250 + int(np.median(ys))) if len(ys) > 500 else None
+
+    def box_open(self):
+        """The Save button's place, once the box has stopped sliding in."""
+        a = self.save_button()
+        time.sleep(.3)
+        return a if a and a == self.save_button() else None
+
+    def export(self, out, high=True, tell=lambda s: None):
+        """Renders the open project, always 24 fps with sound. Returns width, height, frame rate and frames."""
+        h, out = self.h, Path(out).resolve()
+        if out.exists():
+            raise FileExistsError(out)
+        for left in (3, 2, 1, 0):
+            self.click(h, 109, 15)  # Render
+            time.sleep(1)
+            self.click(h, 166, 68)  # Render animation
+            try:
+                x, y = self.wait(self.box_open, 8, "the export box")
+                break
+            except TimeoutError:
+                if not left:
+                    raise
+        self.click(h, x - 120, y - 163)  # frame rate: it always starts at 30
+        time.sleep(.8)
+        self.click(h, x - 200, y - 135)  # 24
+        time.sleep(.8)
+        box = lambda: abs(self.shot(h).astype(int)[31 + y - 67, 8 + 798:8 + 812] - self.green).max(1).min() < 40
+        if box() != high:
+            self.click(h, 805, y - 67)
+            time.sleep(.8)
+        if box() != high:
+            raise RuntimeError("could not set high quality rendering")
+        self.click(h, x, y)
+        self.dialog(out)
+        self.wait(lambda: "%" in text(h) or out.exists(), 60, "the export to start")
+        while "%" in text(h):
+            tell(text(h).split(" - ")[0])
+            time.sleep(.3)
+        got = self.wait(lambda: probe(out), 20, "the finished video")
+        if "24/1" not in got:
+            raise RuntimeError(f"wrong frame rate: {got}")
+        if not self.expect[0] <= int(got.split(",")[3]) <= self.expect[1]:
+            raise RuntimeError(f"wrong number of frames: {got}, expected {self.expect[0]}")
+        self.wait(self.box_open, 20, "the export box after the export")  # it comes back a moment later
+        for up in (436, 363):  # the X, for a custom size and for a standard one
+            if self.save_button():
+                self.click(h, x + 28, y - up)
+                time.sleep(.8)
+        if self.save_button():
+            raise RuntimeError("the export box did not close")
+        return got
+
+
+def probe(film):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height,r_frame_rate,nb_frames", "-of", "csv=p=0", str(film)], capture_output=True, text=True, stdin=subprocess.DEVNULL, creationflags=HIDE)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+if __name__ == "__main__":
+    name, out = sys.argv[1:3]
+    if Path(out).exists():
+        raise FileExistsError(out)
+    with App() as a:
+        a.open(name)
+        print(out, a.export(out, "draft" not in sys.argv[3:], lambda s: print(s, end="\r", flush=True)))
