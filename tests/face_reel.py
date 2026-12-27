@@ -27,7 +27,7 @@ def mc(name, f, v=.5, pitch=1.0):
 # 1: one head, seven styles, each with the same four feelings
 F = 0
 CYCLE = ("neutral", "laugh", "scared", "furious")
-for i, style in enumerate(STYLES):
+for i, style in enumerate(s for s in STYLES if s != "own"):
     x = i * 40
     steve = p.char("human", f"Steve {style}").at(x * B, 0, 0)
     face = PaintedFace(steve, style)

@@ -115,21 +115,26 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
 - `f = Face(mob, "#6E9859")` covers the painted face with moving eyes, brows and mouth; the colour is the skin's. Works on human and zombie heads.
 - `f.pose(frame, gaze=(0, -.6), lids=.5, brow=25, eyes=1.2, mouth=(4, 2))`: brow above 0 is angry, below 0 worried. Give only what changes; repeat a pose to hold it.
 
-### Painted faces (face reel)
+### Painted faces (face reel, face reel animals)
 Python paints the whole face and lays it on the head. For close-ups, talking and big feelings; the cubes of `Face` keep the old blocky look.
 ```python
 from mineimator import PaintedFace
-f = PaintedFace(villager, "cartoon")            # after skin and place are set
+f = PaintedFace(villager)                       # after skin and place are set; PaintedFace(villager, "anime") for a style
 f.pose(24, "scared").pose(60, "smug", gaze=(-1, 0)).blink(80)
 end = f.say(90, "Nice weather today.")          # mouth shapes, 2 frames a sound; gives the frame after the last one
 f.pose(end, "laugh", over=6)
+end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the sound, the mouth opens as far as it is loud; own recordings too
 ```
-- Styles: `pixel` (Minecraft's own grid), `cartoon`, `anime`, `comic` (big white eyes), `dots` (cute and small), `horror` (black sockets, fangs), `screen` (a glowing robot face). One style per film, or one per character on purpose.
+- **Without a style every mob has its own eyes and mouth.** They keep the place, colours and shape the mob has in the game, only bigger: bar pupils for the sheep, slits for cat, fox and dragon, beads for panda, axolotl and polar bear, heavy lids for cow, squid and turtle, eight red eyes for the spider. The creeper keeps its own mouth, the snow golem's is made of coal, and enderman, blaze, iron golem, breeze, allay and creaking have none until it opens.
+- What a mob doesn't have it doesn't get. The warden has no eyes: its mouth and feelers show the feeling. An endermite has only its glowing red patch. A ghast keeps its eyes shut (red ones open in anger and fear).
+- **Animals keep their snout or beak**, and a small jaw opens under it (`f.jaw`); wolf, cat, fox, polar bear and bat have teeth in it. Ravager and ender dragon open the mouth they have, the spider spreads two fangs. Bee, squid, guardian and endermite have no mouth. Their feeling is all in the eyes, so help with head, ears and body.
+- Turtle and dolphin have their eyes on the sides: show them from the side or half turned.
+- Styles, the same for every mob: `pixel` (Minecraft's own grid), `cartoon`, `anime`, `comic` (big white eyes), `dots` (cute and small), `horror` (black sockets, fangs), `screen` (a glowing robot face). One style per film, or one per character on purpose.
 - Feelings: neutral, happy, laugh, excited, love, proud, relieved, smug, sly, evil, sad, cry, worried, scared, shocked, surprised, angry, furious, disgusted, bored, sleepy, thinking, dizzy, dead.
 - Add or change single values: `left` and `right` (how open its own eyes are; `left=0` winks), `low` (lower lid), `pupil`, `gaze=(right, up)`, `brow` (degrees, + angry, - worried), `lift`, `cock` (one brow up), `smile` (-1 to 1), `open`, `wide`, `skew`, `teeth` ("", "top", "clench", "sharp"), `tongue`, `eyes` ("happy", "squeeze", "cross", "heart", "star", "spiral", "line"), and `blush`, `tear`, `sweat`, `vein`, `shade` (0 to 1). `pose(f, open=.8)` without a feeling keeps the rest.
 - The pose starts at its frame and is reached `over` frames later (4; 0 is at once). Frames only go forward: write the face of one mob in the order of the film.
-- Works on 55 of the 68 mobs and on player skins (`skin=`). With a texture pack (`p.pack`) the painted front keeps Minecraft's own picture of the mob; take the cubes there. Eyes and mouth make room for noses, beaks and snouts by themselves. Not on fish, parrot, horse, llama, camel, wither and other heads without a front of their own: those say so.
-- `PaintedFace(mob, "anime", iris_color="#2E8B57", brow_color="#5A3A1A", y=4.2, mouth=1.2)` changes the style for one character (`STYLES` lists every measure). `clean=False` leaves a beard on. `skin="#B07B62"` helps when a hood or mask was taken for skin (wandering trader).
+- Works on 49 of the 68 mobs and on player skins (`skin=`). A snow golem needs `p.char("snow_golem", pumpkin="false")`. With a texture pack (`p.pack`) the painted front keeps Minecraft's own picture of the mob; take the cubes there. Not on fish, parrot, horse, llama, camel, wither (no head of their own) and goat, frog, hoglin, sniffer, armadillo, nautilus (eyes on top or on a tilted head): those say so.
+- `PaintedFace(mob, "anime", iris_color="#2E8B57", brow_color="#5A3A1A", y=4.2, mouth=1.2)` changes the style for one character (`STYLES` lists every measure). `clean=False` leaves a beard on. `skin="#B07B62"` helps when a mask was taken for skin.
 - It is one flat picture: turned 50 degrees away it still reads, from the side there is nothing to see. Turn the head to the camera for a feeling.
 - A villager's nose hides the middle of the mouth, so talking shows at both sides of it. A creeper or player talks better in a close-up.
 - Every new picture is a small file in the project (about 27 KB). The face reel, 27 mobs and 415 pictures, builds in 11 s.

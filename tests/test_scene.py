@@ -16,6 +16,7 @@ from mineimator.background import find_button
 from mineimator import mods
 from mineimator import FEELINGS, STYLES, Face, PaintedFace, Project, hop, look
 from mineimator import check, server
+from mineimator.faces import EYES, head_of
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.world_map import Land
@@ -74,6 +75,35 @@ def test_painted_faces():
         raise AssertionError("bad input was accepted")
     for mob in "cat villager warden slime axolotl chicken".split():
         PaintedFace(p.char(mob), "anime").pose(4, "laugh")
+
+
+def test_own_faces():
+    p = Project("selfcheck mobs", tempo=24)
+    face = lambda name, **state: PaintedFace(p.char(name, **state))
+    looks = {n: v for n, v in EYES.items() if n != "pillager"}
+    assert len({repr(sorted(v.items(), key=str)) for v in looks.values()}) == len(looks), "every mob has eyes of its own"
+    cow = face("cow")
+    talking = {**FEELINGS["neutral"], "open": 1, "smile": 1}
+    assert cow._picture(talking) == cow._picture(FEELINGS["neutral"]), "no painted mouth beside a snout"
+    end = cow.voice(10, "minecraft:mob/cow/say1")
+    jaw = {int(k): v.get("ROT_X", 0) for k, v in cow.jaw.d["keyframes"].items()}
+    assert max(jaw.values()) > 5 and jaw[end] == 0 and end > 20, "the jaw follows the sound and shuts"
+    assert len(face("spider").eyes) == 8 and len(face("spider").fangs) == 2
+    assert not face("warden").eyes and len(face("warden").feelers) == 2
+    turtle = face("turtle")
+    assert len(turtle.cards) == 2 and all(c.tag for c in turtle.cards), "a turtle has its eyes on the sides"
+    ghast = face("ghast")
+    red = lambda feeling: (np.array(ghast.paint(FEELINGS[feeling]).convert("RGB")).astype(int) @ [1, -1, 0] > 120).any()
+    assert red("furious") and not red("neutral") and not red("happy"), "a ghast opens its eyes only in anger and fear"
+    panda = head_of(p.char("panda"))
+    assert panda.y == 5 and panda.noses, "the face sits on the head, not in front of it"
+    for bad in ("goat", "frog", "snow_golem"):
+        try:
+            face(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"{bad} has no place for a face")
+    face("snow_golem", pumpkin="false")
 
 
 def film(mistakes):

@@ -485,13 +485,9 @@ class Project:
 
         `start` and `length` (seconds of the file) take a piece out of a long one, music too; it comes and goes over `fade` seconds.
         """
-        if game := str(path).startswith("minecraft:"):
-            name, sounds = str(path).removeprefix("minecraft:").removesuffix(".ogg"), game_sounds()
-            if name not in sounds:
-                raise ValueError(f"Minecraft has no sound {name}; nearest: {', '.join(difflib.get_close_matches(name, sounds, 6, .4))}")
-            source, label = sounds[name], f"mc_{name.replace('/', '_')}"
-        else:
-            source, label = Path(path), Path(path).stem
+        game = str(path).startswith("minecraft:")
+        source = sound_file(path)
+        label = f"mc_{str(path).removeprefix('minecraft:').removesuffix('.ogg').replace('/', '_')}" if game else source.stem
         if start or length:
             res = self._made(f"{label}_{start}_{length}_{fade}.ogg", _piece(source, start, length, fade), "sound")
         elif game:
@@ -511,6 +507,28 @@ class Project:
 
 
 @functools.cache
+def sound_file(path):
+    """The file of a sound: your own, or one of Minecraft's as "minecraft:mob/villager/no1"."""
+    if not str(path).startswith("minecraft:"):
+        return Path(path)
+    name, sounds = str(path).removeprefix("minecraft:").removesuffix(".ogg"), game_sounds()
+    if name not in sounds:
+        raise ValueError(f"Minecraft has no sound {name}; nearest: {', '.join(difflib.get_close_matches(name, sounds, 6, .4))}")
+    return sounds[name]
+
+
+def loudness(path, step, start=0, length=None):
+    """How loud a sound is in every `step` seconds, 0 to 1."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), *(["-t", str(length)] if length else []), "-i", str(sound_file(path)), "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                       capture_output=True, stdin=subprocess.DEVNULL, creationflags=HIDE)
+    n = max(1, round(8000 * step))
+    a = np.frombuffer(r.stdout, "<i2").astype(float)
+    if r.returncode or not len(a):
+        raise ValueError(f"ffmpeg could not read {path}: {r.stderr.decode(errors='replace')[-300:]}")
+    a = np.sqrt((np.pad(a, (0, -len(a) % n)).reshape(-1, n) ** 2).mean(1))
+    return a / max(a.max(), 1)
+
+
 def _piece(source, start, length, fade):
     """A piece of a sound file as .ogg, faded in and out."""
     if not Path(source).is_file():
