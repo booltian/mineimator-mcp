@@ -389,6 +389,20 @@ class Project:
         x, y, z = ((a + b) / 2 - o for a, b, o in zip(lo, hi, origin))
         return Obj(self, "scenery", label, spin, temp=temp).at(x * B, z * B, (lo[1] - origin[1]) * B, rot_z=-90)  # Mine-imator loads land a quarter turn round
 
+    def mesh(self, path, size=1, label="", parent=None):
+        """Any shape from Blender, exported as .obj: round, bevelled, with several pictures or plain colours. One metre is one block, times `size`. Hang it on a body part with `parent`."""
+        from . import mesh
+        path = Path(path)
+        place, normal, uv, sheet = mesh.read(path)
+        data = mesh.cache(place * size, normal, uv)
+        name = f"{re.sub(r'[^a-z0-9_]+', '_', path.stem.lower())} {zlib.crc32(data):08x}"
+        self._made(name + ".meshcache", data)  # Mine-imator takes what it finds here and never looks for the world itself
+        res = {"id": self.new_id(), "type": "fromworld", "filename": name, "material_format": 0, "scenery_tl_add": False, "scenery_download_skins": False,
+               "world_regions_dir": "", "world_box_start": [0, 0, 0], "world_box_end": [1, 1, 1], "world_filter_mode": 0, "world_filter_array": []}
+        self.data["resources"].append(res)
+        temp = self._temp("scenery", scenery=res["id"], block={**TEX, "tex": self._made(name + ".png", mesh.png(sheet), "blocksheet"), "repeat_enable": False, "repeat": [1, 1, 1]})
+        return Obj(self, "scenery", label or path.stem, parent, temp=temp)
+
     def path(self, points, label="path", parent=None, closed=False):
         """A smooth route. Send something along it with .key(f, path_obj=route, path_offset=distance in units).
 

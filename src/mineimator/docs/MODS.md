@@ -13,6 +13,7 @@ Everything here was seen in a picture on 2026-12-26: `tests/feature_reel_3.py` m
 | A thing made in Blockbench as Java block, `.json` | `p.model("lamp.json")` |
 | A mob made in Blockbench for Bedrock or GeckoLib, `.geo.json` | `p.model("owl.geo.json", texture="owl.png")` |
 | A Mine-imator model, `.mimodel` | `p.model("x.mimodel")` |
+| Any shape from Blender, exported as `.obj` | `p.mesh("hat.obj")` |
 | A mod, `.jar` | `python -m mineimator.mods list the-mod.jar`, then below |
 | A Java world, with or without mods | below |
 | One building, `.schem` `.litematic` `.nbt` `.schematic` | `p.scenery("house.schem")` |
@@ -24,6 +25,18 @@ Everything here was seen in a picture on 2026-12-26: `tests/feature_reel_3.py` m
 - Block models may go from -16 to 32, so up to 3 blocks. Boxes turn in steps of 22.5 degrees around one axis. Bigger things: scale them with `sca_x`, `sca_y`, `sca_z`.
 - North in the model is away from the camera. The model stands on the middle of its block: `.at(x, y, 0)` is the middle of its foot.
 - A model of one piece can't bend. For something that acts, use `.geo.json` or `.mimodel`: its bones become parts, `owl["wing_r"].key(10, rot_y=100)`.
+
+### Shapes from Blender
+```python
+p.mesh("chest.obj").at(0, 0, 0)                                 # one metre in Blender is one block; p.mesh("chest.obj", .5) is half as big
+p.mesh("hat.obj", .6, parent=steve["head"]).at(0, 0, 8)         # sits on the head and moves with it
+```
+- Blender: File, Export, Wavefront (.obj), with "Triangulated Mesh" on and Path Mode "Copy". Without its window: `blender -b my.blend --disable-autoexec --python-expr "import bpy; bpy.ops.wm.obj_export(filepath='my.obj', export_triangulated_mesh=True, path_mode='COPY')"`.
+- Seen in Mine-imator: a round, bevelled chest in three colours, a smooth head with 16,000 triangles, two whole player rigs with their skins. Shadows, light and smooth edges are right; modifiers and the pose of the current frame are in the file.
+- What looks to the front in Blender (-Y) looks to +Y here, like the mobs. The zero point of the file is the one it turns around.
+- Several pictures or plain colours in one shape are fine: they are put on one picture. A picture that repeats inside one triangle is not: bake it first.
+- Not taken over: bones and animation (a shape is stiff; export what should move as files of its own), shine, see-through colours, bump maps. Materials of files from before Blender 2.8 come out without their picture: link it to the Principled shader's Base Color first.
+- Mine-imator has no import of its own for this. We write the file in which it keeps finished scenery (`.meshcache`), so another version of the program may refuse it.
 
 ### Blocks and mobs out of a mod
 ```python

@@ -1,8 +1,10 @@
 """Everything that can be checked without starting Mine-imator (it does have to be installed). python tests/test_scene.py"""
+import gzip
 import io
 import json
 import math
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -15,7 +17,7 @@ from PIL import Image
 
 import buildings
 from mineimator.background import find_button
-from mineimator import mods
+from mineimator import mesh, mods
 from mineimator import FEELINGS, HANDS, MOVES, STYLES, Face, Hands, PaintedFace, Project, act, hop, look, place, run, walk
 from mineimator import check, server
 from mineimator.check import keys, value
@@ -436,6 +438,33 @@ def test_mods():
             raise AssertionError("a missing picture must be told")
         except (ValueError, FileNotFoundError) as e:
             assert "blue" in str(e)
+
+
+def test_mesh():
+    """A shape from Blender: a square with a picture in front, a triangle in one colour on top; the right way round, with the right side out."""
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        Image.new("RGB", (4, 8), "#FF0000").save(d / "red.png")
+        (d / "a.mtl").write_text("newmtl pic\nKd 1 1 1\nmap_Kd C:/elsewhere/red.png\nnewmtl plain\nKd 0 0.2140411 0\n")
+        (d / "a.obj").write_text("mtllib a.mtl\nv 0 0 1\nv 1 0 1\nv 1 2 1\nv 0 2 1\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl pic\nf 1/1 2/2 3/3 4/4\nusemtl plain\nf 4 3 5\n")  # y up, front at +z
+        place, normal, uv, sheet = mesh.read(d / "a.obj")
+        assert place.shape == (9, 3) and place[2].tolist() == [1, 1, 2], "x stays, what is in front in Blender looks to +Y, up is z"
+        assert np.allclose(normal[0], (0, 1, 0)) and np.allclose(normal[8], (0, 0, 1)), "without normals in the file they come from the faces, and look out"
+        see = lambda i: sheet.getpixel((int(uv[i][0] * sheet.width), int((1 - uv[i][1]) * sheet.height)))[:3]
+        assert {see(i) for i in range(6)} == {(255, 0, 0)} and {see(i) for i in range(6, 9)} == {(0, 128, 0)}, "every face finds its own picture on the common one"
+        p = Project("selfcheck")
+        o = p.mesh(d / "a.obj", 2)
+        res = next(r for r in p.data["resources"] if r["type"] == "fromworld")
+        raw = gzip.decompress(p.files[res["filename"] + ".meshcache"][0])
+        assert raw[0] == 2 and struct.unpack(">3q", raw[25:49]) == (1, 9, 9) and struct.unpack("<3f", raw[49 + 72:49 + 84]) == (-32, 32, 64), "two blocks and more are 32 units, turned by the quarter Mine-imator turns back"
+        assert o.d["type"] == "scenery"
+        (d / "red.png").unlink()
+        try:
+            mesh.read(d / "a.obj")
+        except ValueError as e:
+            assert "red.png" in str(e)
+        else:
+            raise AssertionError("a missing picture is told by name")
 
 
 def test_server():

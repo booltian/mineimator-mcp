@@ -61,7 +61,7 @@ p.save()
 The result is a normal project: open it in Mine-imator and go on by hand if you like. The whole guide: [GUIDE.md](src/mineimator/docs/GUIDE.md).
 Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures`.
 
-**Mods, texture packs, skins, your own world, downloaded buildings, models from Blockbench:** [MODS.md](src/mineimator/docs/MODS.md) says how, with what works and what doesn't.
+**Mods, texture packs, skins, your own world, downloaded buildings, models from Blockbench, shapes from Blender:** [MODS.md](src/mineimator/docs/MODS.md) says how, with what works and what doesn't.
 
 ![Six test shots: mod blocks, a mob model that acts, a poster and a font, a skin, a world with mod blocks, building files](docs/mods.jpg)
 
