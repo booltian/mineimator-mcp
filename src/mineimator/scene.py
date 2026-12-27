@@ -2,6 +2,7 @@
 
 Z is up, 16 units = 1 block, characters face +Y. Every feature here is shown in docs/GUIDE.md with how it was tested.
 """
+import difflib
 import io
 import json
 import math
@@ -14,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .config import DATA, app, assets_dir, version, work
+from .config import DATA, app, assets_dir, game_sounds, version, work
 
 B = 16  # one block
 
@@ -477,8 +478,15 @@ class Project:
                         d[k] = res
 
     def sound(self, path, frame=0, volume=1.0, pitch=1.0):
-        return Obj(self, "audio", Path(path).stem).key(
-            frame, "linear", sound_obj=self._resource("sound", path), sound_volume=volume, sound_pitch=pitch)
+        """`path` is a sound file of your own, or one of Minecraft's as "minecraft:mob/villager/no1", taken from the game on this PC."""
+        if str(path).startswith("minecraft:"):
+            name, sounds = str(path).removeprefix("minecraft:").removesuffix(".ogg"), game_sounds()
+            if name not in sounds:
+                raise ValueError(f"Minecraft has no sound {name}; nearest: {', '.join(difflib.get_close_matches(name, sounds, 6, .4))}")
+            res = self._made(f"mc_{name.replace('/', '_')}.ogg", sounds[name].read_bytes(), "sound")
+        else:
+            res = self._resource("sound", path)
+        return Obj(self, "audio", Path(path).stem).key(frame, "linear", sound_obj=res, sound_volume=volume, sound_pitch=pitch)
 
     def save(self, folder=None):
         out = Path(folder or app() / "Projects") / self.name

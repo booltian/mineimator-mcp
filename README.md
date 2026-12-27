@@ -12,7 +12,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 - Windows 10 or 11, main screen at least 1920x1080 with scaling at 100%
 - Mine-imator **2.0.2 Continuation Build** ([mbandersmc on GitHub](https://github.com/mbandersmc)), started once by hand. Tested with build 1.0.14; the free version is enough
 - [uv](https://docs.astral.sh/uv/) and ffmpeg: `winget install astral-sh.uv` and `winget install Gyan.FFmpeg`
-- Only for Minecraft's own houses and villages: Minecraft Java Edition, started once
+- Only for Minecraft's own houses, villages and sounds: Minecraft Java Edition, started once
 
 ## Install
 In Claude Code, from the folder you want to work in:
@@ -39,7 +39,7 @@ Both settings can be left out. `MINEIMATOR_WORK` is the folder that holds `scene
 |---|---|
 | `doctor` | Is everything here that is needed? Says how to fix what is missing |
 | `guide` | Tested values for posing, walking, camera, light, faces, worlds, particles, sound |
-| `catalog` | Names of 68 mobs, all blocks, items, particles and scenery, with settings and body parts |
+| `catalog` | Names of 68 mobs, all blocks, items, particles, scenery and the sounds of your own Minecraft, with settings and body parts |
 | `build` | Runs a scene script, which writes the Mine-imator project |
 | `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall, limbs that drift, sounds that clip, a camera inside a mob |
 | `preview` | Chosen frames, or the middle of every shot, as one picture. It renders everything between the first and the last one, so with `high` keep them close together |

@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from . import __version__, check as checks, config
-from .config import HERE, HIDE, app, work as folder
+from .config import HERE, HIDE, app, game_sounds, work as folder
 
 IDLE = 600  # seconds without work before the hidden Mine-imator is closed
 TMP = Path(tempfile.mkdtemp(prefix="mineimator-"))
@@ -143,8 +143,10 @@ def catalog(kind, search=""):
         names = sorted(f.stem for f in (app() / {"particles": "Particles", "scenery": "Schematics"}[kind]).rglob("*.miparticles" if kind == "particles" else "*.schematic"))
     elif kind in KINDS:
         names = sorted({a.removeprefix("item/") if isinstance(a, str) else a["name"] for a in assets()[KINDS[kind]] if isinstance(a, str) or a.get("name")})
+    elif kind == "sound":
+        names = sorted(game_sounds())
     else:
-        raise ValueError(f"kind is one of {[*KINDS, 'particles', 'scenery']}")
+        raise ValueError(f"kind is one of {[*KINDS, 'particles', 'scenery', 'sound']}")
     hits = [n for n in names if search.lower() in n.lower()]
     if not hits:
         raise ValueError(f"no {kind} with {search!r} in its name")
@@ -242,6 +244,8 @@ def render(project, out, first=None, last=None, draft=False):
     info(project)
     if (first is None) != (last is None):
         raise ValueError("give both first and last, or neither")
+    if first is not None and not 0 <= first <= last:
+        raise ValueError(f"first={first}, last={last}: first has to come before last")
     path = (folder() / "scenes" / out).resolve()
     if path.suffix != ".mp4" or not path.parent.is_dir():
         raise ValueError(f"out must be an .mp4 in an existing folder; {path.parent} was looked for")
@@ -269,8 +273,8 @@ TOOLS = {  # function: what it does, its inputs, which are required
     doctor: ("Is everything here that is needed (Mine-imator, ffmpeg, screen size, work folder)? Call it first on a new computer or when something fails.", {}, []),
     guide: ("How to write scenes: the tested values for posing, walking, camera, light, faces, worlds, particles and sound. Without `topic`: a first scene and the list of topics.",
             {"topic": {**S, "description": "A word such as 'posing', 'camera' or 'villager', or 'all'"}}, []),
-    catalog: ("Names of mobs, blocks, special blocks, items, particles or scenery. An exact name also gives its settings and body parts.",
-              {"kind": {**S, "enum": ["mob", "block", "special", "item", "particles", "scenery"]}, "search": {**S, "description": "Part of the name"}}, ["kind"]),
+    catalog: ("Names of mobs, blocks, special blocks, items, particles, scenery or Minecraft's own sounds. An exact name also gives its settings and body parts.",
+              {"kind": {**S, "enum": ["mob", "block", "special", "item", "particles", "scenery", "sound"]}, "search": {**S, "description": "Part of the name"}}, ["kind"]),
     projects: ("List the Mine-imator projects with size, length and date.", {}, []),
     build: ("Run a scene script, which writes its Mine-imator project. Give `script` (a file in scenes/, or a full path) with optional `args`, or `code` for a quick test. Overwrites that project.",
             {"script": S, "args": {**S, "description": "Space-separated, for example '1920 1080'"}, "code": {**S, "description": "Python, starting with: from mineimator import B, Project"}}, []),

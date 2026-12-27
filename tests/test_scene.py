@@ -115,6 +115,34 @@ def test_slim_skin():
             assert next(t for t in p.data["templates"] if t["type"] == "char")["model"]["state"]["type"] == kind
 
 
+def test_game_sounds():
+    """Minecraft keeps its sounds under coded names, listed in an index per version."""
+    from mineimator import config
+    with tempfile.TemporaryDirectory() as folder, mock.patch.object(Path, "home", lambda: Path(folder)):
+        config.game_sounds.cache_clear()
+        try:
+            home = Path(folder) / "AppData/Roaming/.minecraft/assets"
+            for n, (index, data) in enumerate((("30", b"old"), ("34", b"new"))):
+                code = f"{n}{n}abc"
+                (home / "objects" / code[:2]).mkdir(parents=True), (home / "indexes").mkdir(exist_ok=True)
+                (home / "objects" / code[:2] / code).write_bytes(data)
+                f = home / f"indexes/{index}.json"
+                f.write_text(json.dumps({"objects": {"minecraft/sounds/mob/villager/no1.ogg": {"hash": code}, "minecraft/lang/de_de.json": {"hash": code}}}))
+                os.utime(f, (n, n))
+            p = Project("selfcheck")
+            for frame in (0, 10):
+                p.sound("minecraft:mob/villager/no1", frame)
+            assert p.files["mc_mob_villager_no1.ogg"][0] == b"new" and sum(r["type"] == "sound" for r in p.data["resources"]) == 1
+            assert "1 of 1: mob/villager/no1" in server.catalog("sound", "villager")
+            try:
+                p.sound("minecraft:mob/villager/nope")
+                raise AssertionError("a wrong name must be refused")
+            except ValueError as e:
+                assert "mob/villager/no1" in str(e)
+        finally:
+            config.game_sounds.cache_clear()
+
+
 def test_walls():
     """Steve half in a step, once as a block and once in a turned world; beside it he is fine."""
     with tempfile.TemporaryDirectory() as folder:
@@ -191,6 +219,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_depth, test_save_button, test_check, test_block_size, test_slim_skin, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (test_scene, test_depth, test_save_button, test_check, test_block_size, test_slim_skin, test_game_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")

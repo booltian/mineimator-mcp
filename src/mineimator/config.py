@@ -54,6 +54,20 @@ def assets_dir():
     return Path(os.environ.get("APPDATA", "")) / f"Mine-imator/Minecraft_unzip/{version()}/assets/minecraft"
 
 
+@cache
+def game_sounds():
+    """{"mob/villager/no1": its file} out of the Minecraft on this PC, all versions together; the one played last wins."""
+    out = {}
+    for home in (Path.home() / ".gradle/caches/fabric-loom/assets", Path.home() / "AppData/Roaming/.minecraft/assets"):
+        for index in sorted(home.glob("indexes/*.json"), key=lambda f: f.stat().st_mtime):
+            for name, o in json.loads(index.read_text(encoding="utf-8"))["objects"].items():
+                if name.startswith("minecraft/sounds/") and name.endswith(".ogg"):
+                    out[name[17:-4]] = home / "objects" / o["hash"][:2] / o["hash"]
+    if not out:
+        raise FileNotFoundError("no Minecraft sounds on this PC: start the game once in its launcher")
+    return out
+
+
 def doctor():
     """(what, is it fine, detail) for everything that is needed."""
     out = []
@@ -91,6 +105,6 @@ def doctor():
         return jar().filename
     test("Windows", windows), test("Screen", screen), test("Mine-imator", app), test("Minecraft assets", version), test("Unpacked models", unpacked)
     test("ffmpeg", lambda: tool("ffmpeg")), test("ffprobe", lambda: tool("ffprobe"))
-    test("Minecraft Java (only for villages and houses)", jar, False)
+    test("Minecraft Java (only for villages, houses and its sounds)", jar, False)
     test("Work folder", work)
     return out

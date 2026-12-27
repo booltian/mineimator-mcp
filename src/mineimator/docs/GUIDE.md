@@ -194,7 +194,17 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
 - `Smoke` starts very small and needs more than half a second to show.
 
 ### Sound (shot 12)
-- `p.sound(path, frame, volume, pitch)` starts on the exact frame. The file is copied into the project folder. `.ogg` works.
+- `p.sound(path, frame, volume, pitch)` starts on the exact frame. The file is copied into the project folder. `.ogg`, `.mp3` and `.wav` work.
+- **Minecraft's own sounds:** `p.sound("minecraft:mob/villager/no1", 24)`, taken from the game on this PC (start it once in its launcher). `catalog("sound", "villager")` finds names; a creeper's fuse is `random/fuse`, a blast `random/explode1`. Nothing of them belongs in a repository; the files are Mojang's.
+- **A sound that still plays makes the film longer**: a song of 3 minutes gives a film of 3 minutes. Cut and fade music first, then use the new file:
+  ```python
+  import subprocess
+  from mineimator.config import game_sounds
+  song = game_sounds()["records/cat"]       # or the path of a file of your own
+  subprocess.run(["ffmpeg", "-y", "-ss", "20", "-t", "15", "-i", str(song), "-af", "afade=t=out:st=13:d=2", "-c:a", "libvorbis", "music.ogg"], check=True)
+  p.sound("music.ogg", 0, .4)
+  ```
+- One key per sound: every further key on it starts it again, so volume can't be faded with keys.
 - Loud sounds on the same frame add up and clip: keep the total under about 1.6.
 
 ### Quality
