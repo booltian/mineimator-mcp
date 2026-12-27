@@ -22,7 +22,7 @@ from mineimator import FEELINGS, HANDS, MOVES, STYLES, WEAR, Face, Hands, Painte
 from mineimator import check, server
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
-from mineimator.limbs import SHAPES
+from mineimator.limbs import SHAPES, _arms
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places
@@ -94,7 +94,7 @@ def test_own_faces():
     assert len({repr(sorted(v.items(), key=str)) for v in looks.values()}) == len(looks), "every mob has eyes of its own"
     cow = face("cow")
     talking = {**FEELINGS["neutral"], "open": 1, "smile": 1}
-    assert cow._picture(talking) == cow._picture(FEELINGS["neutral"]), "no painted mouth beside a snout"
+    assert cow._pictures(talking) == cow._pictures(FEELINGS["neutral"]), "no painted mouth beside a snout"
     end = cow.voice(10, "minecraft:mob/cow/say1")
     jaw = {int(k): v.get("ROT_X", 0) for k, v in cow.jaw.d["keyframes"].items()}
     assert max(jaw.values()) > 5 and jaw[end] == 0 and end > 20, "the jaw follows the sound and shuts"
@@ -142,6 +142,42 @@ def test_mouths():
         raise AssertionError("there is no jaw for this")
 
 
+def test_deep_face():
+    """A face with depth: holes for the eyes and the mouth, something behind each, lids that come down, and an open head."""
+    p = Project("selfcheck depth", tempo=24)
+    f = PaintedFace(p.char("human"), "block", depth=True)
+    see = lambda img: np.array(img.getchannel("A")) > 0
+    whole = see(f.paint(FEELINGS["neutral"], {}))
+    for feeling, eyes, mouth in (("shocked", True, True), ("neutral", True, False), ("laugh", False, True)):
+        front = see(f.paint(FEELINGS[feeling], behind := {}))
+        assert front.shape == whole.shape and set(behind) == {"eyes", "teeth", "mouth"}
+        middle, eye = front.shape[1] // 2, front.shape[1] // 2 + 2 * 40  # 40 points per pixel of the head
+        assert (~front[224:268, eye]).all() == eyes and (~front[80:-80, middle]).any() == mouth, f"{feeling}: holes where something is open, and only there"
+        back = np.logical_or.reduce([see(b) for b in behind.values()])
+        assert (back | front)[92:-84, 92:-92].all(), f"{feeling}: nobody looks through the head"
+    height = lambda: [upper.last["SCA_Z"] for _, upper, _ in f.lids]
+    wide = height()
+    f.pose(10, "bored")
+    assert min(height()) > 2 * max(wide) and f.lids[0][1].last["VISIBLE"], "heavy lids hang down"
+    f.pose(20, "laugh")
+    assert not f.lids[0][1].last["VISIBLE"], "drawn eyes have no lids"
+    skin = next(r["filename"] for r in p.data["resources"] if r["id"] == f.mob["head"].last["TEXTURE_OBJ"])
+    head = np.array(Image.open(io.BytesIO(p.files[skin][0])).convert("RGBA"))[..., 3]
+    k = head.shape[1] // 64
+    assert not head[9 * k:15 * k, 9 * k:15 * k].any() and head[8 * k:16 * k, :8 * k].all() and head[8 * k, 8 * k:16 * k].all(), "the head is open in front and nowhere else, and keeps a rim"
+    for mob in ("zombie", "villager", "human"):
+        style = PaintedFace(p.char(mob), depth=True).style
+        assert style["round"] == 0 and style["slot"] == "block", f"{mob}: square eyes in square holes"
+    assert PaintedFace(p.char("zombie")).style["round"] == 1, "without depth they stay round"
+    for bad in (lambda: PaintedFace(p.char("cow"), depth=True), lambda: PaintedFace(p.char("human"), "screen", depth=True), lambda: PaintedFace(p.char("human"), jaw=True, depth=True)):
+        try:
+            bad()
+        except ValueError as e:
+            assert "depth" in str(e), e
+        else:
+            raise AssertionError("depth is only for people, and not together with a jaw")
+
+
 def test_hands():
     p = Project("selfcheck hands", tempo=24)
     count = lambda h: sum(n.startswith("finger") for n in h.hands["right"].parts)
@@ -156,7 +192,7 @@ def test_hands():
     assert all(keys[str(10 * i + 4)]["TRANSITION"] == "instant" for i in range(1, len(HANDS))), "a hand keeps its pose until the next one"
     h.hold("right", sword := p.item("diamond_sword"))
     grip = next(t for t in p.data["timelines"] if t["id"] == sword.d["parent"])
-    assert grip["parent"] == h["right"].id and h.now["right"] == HANDS["grip"] != h.now["left"], "it is in the hand, and the hand is shut"
+    assert grip["parent"] == h["right"].id and h.now["right"][:4] == ((90, 90),) * 4 != h.now["left"][:4], "it is in the hand, and the hand is shut"
 
     def colors(mob, part, **state):
         """Of the picture of one hand: how bright its points are."""
@@ -175,11 +211,28 @@ def test_hands():
     for mob in ("zombie", "skeleton"):
         left = colors(mob, "finger2")
         assert left[..., 3].min() == 255 and left[..., :3].mean() > 60, f"the left hand of a {mob} has its colours, though both arms share a picture"
-    wide = {style: Hands(p.char("human"), style=style).shape["palm"][0][0] for style in ("close", "spread", "block")}
-    assert wide["spread"] > 3.9 > wide["close"] and wide["block"] == 4, "the second kind is as thick as the arm, the third is the arm"
+    assert h.shape is SHAPES["block"] and all(s["palm"][0][0] > 3.9 for s in SHAPES.values()), "every hand is as thick as the arm, never a thin one stuck on it"
+
+    def reach(mob, style):
+        """How far a right hand goes to both sides, and down."""
+        o = Hands(mob, style=style).hands["right"]
+        temp = next(t for t in p.data["templates"] if t["id"] == o.d["temp"])
+        todo, spots = [(q, np.zeros(3)) for q in json.loads(p.files[next(r["filename"] for r in p.data["resources"] if r["id"] == temp["model"])][0])["parts"]], []
+        while todo:
+            q, at = todo.pop()
+            at = at + q["position"]
+            spots += [at + s[end] for s in q["shapes"] for end in ("from", "to")] if q["name"] != "cap" else []
+            todo += [(r, at) for r in q["parts"]]
+        return np.min(spots, 0), np.max(spots, 0)
+    for style in SHAPES:
+        alex = p.char("human", variant="alex", type="slim")
+        arm = _arms(alex)["right"][1][0]
+        (low, high), (low4, _) = reach(alex, style), reach(p.char("human"), style)
+        assert arm.size[0] == 3 and arm.low[0] - .1 < low[0] and high[0] < arm.high[0] + .1, f"{style}: alex's arm is 3 wide, and her hand does not stick out of it: {low[0]:.2f} to {high[0]:.2f}"
+        assert low4[1] + .4 < low[1], f"{style}: and her fingers are shorter than steve's"
     shape = SHAPES["block"]
     assert shape["gap"] == 0 and shape["finger"][0] + shape["finger"][1] + shape["thumb"][0] == 4 and shape["palm"][1][2] + shape["finger"][0] == 3, "shut, it is as wide, thick and long as the end of the arm"
-    shut = Hands(p.char("human"), style="block").pose(0, "fist", over=0).hands["right"]
+    shut = Hands(p.char("human")).pose(0, "fist", over=0).hands["right"]
     assert abs(shut["finger1"].last["BEND_ANGLE_Y"]) == 90 and shut["tip1"].last["BEND_ANGLE_Y"], "the joints bend, they are not boxes that turn"
     assert (np.ptp(colors("piglin", "finger2")[..., :3], 2) < 45).all(), "a piglin has hooves: no pink in its fingers"
     for bad in (*(lambda m=m: Hands(p.char(m)) for m in ("cow", "villager", "ender_dragon", "slime")), lambda: Hands(steve, 7), lambda: Hands(steve, style="long"), lambda: h.pose(500, "wave")):
@@ -255,7 +308,7 @@ def test_own_head():
     assert check.in_head((-60, 0, -28, 58), (16, 0, 14), "left") < .3 and check.in_head((0, 0, 0, 8), (0, 0, 0), "left") < -4
     assert np.allclose(check._turn(-90, 0, 0) @ (0, 0, -1), (0, 1, 0)), "an arm turned by -90 points forwards"
     p = Project("selfcheck")
-    p.camera().shot(0, 40, (0, 200, 20), (0, 0, 20))
+    p.camera().look(0, (0, 200, 20), (0, 0, 20)).look(40, (0, 200, 20), (0, 0, 20))
     m = p.char("human").at(0, 0, 0)
     m["left_arm"].key(0, rot_x=0).key(20, "instant", rot_x=-100, bend_angle_x=104, rot_z=-26)
     got = [x for x in check.project(p.data)[1] if "inside the head" in x]
@@ -462,6 +515,7 @@ def test_wear():
         assert own[10:end, 1].min() < own[5, 1] - 4, f"{what}: trails behind while running"
         assert abs(own[end + 38] - own[5]).max() < 1.5, f"{what}: hangs as before when it is over, {own[end + 38]} {own[5]}"
         assert np.abs(own[end + 41] - own[end + 39]).max() < 2, f"{what}: comes along at a cut"
+        assert abs(own[end + 40] - own[-1]).max() < 1, f"{what}: at rest right after a cut, not still swinging from the shot before"
         assert own[:, 1].max() < -2, f"{what}: never through the body"
         step = np.linalg.norm(np.diff(w.path[:, c, :n + 1], axis=1), axis=2)
         assert abs(step - 2).max() < .01, f"{what}: does not stretch"
@@ -482,7 +536,7 @@ def test_mesh():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         Image.new("RGB", (4, 8), "#FF0000").save(d / "red.png")
-        (d / "a.mtl").write_text("newmtl pic\nKd 1 1 1\nmap_Kd C:/elsewhere/red.png\nnewmtl plain\nKd 0 0.2140411 0\n")
+        (d / "a.mtl").write_text("newmtl pic\nKd 1 1 1\nmap_Kd C:/elsewhere/red.png\nnewmtl plain\nKd 0 0.2158605 0\n")
         (d / "a.obj").write_text("mtllib a.mtl\nv 0 0 1\nv 1 0 1\nv 1 2 1\nv 0 2 1\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl pic\nf 1/1 2/2 3/3 4/4\nusemtl plain\nf 4 3 5\n")  # y up, front at +z
         place, normal, uv, sheet = mesh.read(d / "a.obj")
         assert place.shape == (9, 3) and place[2].tolist() == [1, 1, 2], "x stays, what is in front in Blender looks to +Y, up is z"
@@ -516,6 +570,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_painted_faces, test_own_faces, test_mouths, test_hands, test_moves, test_depth, test_save_button, test_check, test_missing_textures, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_long_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some
         f()
     print("ok")

@@ -17,7 +17,7 @@ from .limbs import body_of, build, colour
 H = 2  # how high one strip is
 STEPS = 3  # of the calculation per frame
 CALM = 1.6  # how fast swinging dies away, per second
-SETTLE = 48  # frames it hangs before the film begins
+SETTLE = 48  # frames it hangs before the film begins, and before the first frame after a cut
 SKIP = 24  # units in one frame: more is a jump to another place, not a movement
 
 # drag: how much the air holds it, per second; stiff: how much it wants to go on straight, flat: how little it bends sideways, both 0 to 1; not through: these parts of the body
@@ -328,15 +328,19 @@ class Wear:
         before, angles = points.copy(), np.zeros((n, count, long, 2))
         self.path, shift = np.zeros((n, *points.shape)), np.zeros((n, count, 3))  # where every joint is, and how far a coat was pushed out
         sub, drag, stiff, flat = dt / STEPS, air["drag"], air["stiff"], air["flat"]
-        for f in range(-SETTLE, n):
-            g, last = max(f, 0), max(f - 1, 0)
-            if np.linalg.norm(at[g] - at[last]) > SKIP * size[g] or np.trace(turn[g] @ turn[last].T) < 1.6:  # put somewhere else, or turned more than 72 degrees in one frame: it comes along as it hangs
-                back = turn[g] @ turn[last].T
+        moved = [f == 0 or np.linalg.norm(at[f] - at[f - 1]) > SKIP * size[f] for f in range(n)]
+        for f, late in ((f, late) for f in range(n) for late in (range(SETTLE, -1, -1) if moved[f] else (0,))):
+            g, last = f, max(f - 1, 0)
+            back = turn[g] @ turn[last].T
+            if late == SETTLE or not moved[f] and np.trace(back) < 1.6:  # put somewhere else, or turned more than 72 degrees in one frame: it comes along as it hangs
                 points, before = ((q - at[last]) @ back.T + at[g] for q in (points, before))
                 last = g
+            elif moved[f]:
+                last = g
+            ahead = (at[f + 1] - at[f]) / dt if late and f + 1 < n and not moved[f + 1] else 0  # it already streams behind somebody who comes running into the shot
             step = H * size[g]
-            t = f * dt
-            blow = sway * (1 + .35 * math.sin(2.1 * t) + .2 * math.sin(5.3 * t)) + np.stack([5 * np.sin(1.3 * t + ks) + 3 * np.sin(2.9 * t + 2 * ks), 6 * np.sin(1.7 * t + ks), 0 * ks], 1)[:, None]
+            t = (f - late) * dt
+            blow = sway * (1 + .35 * math.sin(2.1 * t) + .2 * math.sin(5.3 * t)) + np.stack([5 * np.sin(1.3 * t + ks) + 3 * np.sin(2.9 * t + 2 * ks), 6 * np.sin(1.7 * t + ks), 0 * ks], 1)[:, None] - ahead
             along = ((root[g] - root[last]) / dt)[:, None]
             for s in range(1, STEPS + 1):
                 speed = (points - before) / sub
@@ -365,7 +369,7 @@ class Wear:
                         points[:, i] = to
                 before = before.copy()
                 before[:, 1:-1] += .9 * pull[:, 2:]  # what hangs below pulls back; without this the free end whips itself up
-            if f >= 0:
+            if not late:
                 self.path[f] = points
                 shift[f] = np.einsum("cij,ci->cj", first[g], points[:, 0] - root[g]) / size[g]
                 for c in range(count):

@@ -10,7 +10,7 @@ def player(name, *worn, wind=(0, 0), kind="wide", face="block", mood="neutral"):
     m = p.char("human", name, variant=name, type=kind)
     f = PaintedFace(m, face)
     f.pose(0, mood, over=0)
-    Hands(m, style="block")
+    Hands(m)
     for w in worn:
         Wear(m, *(w if isinstance(w, tuple) else (w,)), wind=wind)
     return m, f

@@ -1,8 +1,7 @@
 """Hands for every body with arms: the end of the arm is cut off its skin and comes back as a palm with fingers, in the skin's own pixels.
 
-    h = Hands(steve)                     # four fingers; Hands(steve, fingers=3) or fingers=1 for a mitten
+    h = Hands(steve)                     # the end of the arm cut into four fingers; shut, it is the arm's own square with a hole for a handle. fingers=3, or 1 for a mitten
     h = Hands(steve, style="spread")     # grown out of the arm and as wide as it: fingers with gaps, that fold into the end of the arm
-    h = Hands(steve, style="block")      # the end of the arm cut into fingers as wide as the arm; shut, it is the arm's own square with a hole for a handle
     h.pose(24, "point", "right").pose(60, "fist")
     h.hold("right", p.item("diamond_sword"))
 """
@@ -27,14 +26,13 @@ HANDS = {
     "claw": ((32, 62), (32, 62), (32, 62), (32, 62), (-45, 30, 40), .9),
     "two": ((0, 0), (0, 0), (90, 98), (90, 98), (0, 74, 78), 1.4),
 }
-# in quarters of the hand's width: how thick the hand is, its boxes (thick to, from, to, counted down from the wrist), how thick a finger is, how long up to its middle and from there, gap between
+# in quarters of the hand's width: its boxes (thick to, from, to, counted down from the wrist), how thick a finger is, how long up to its middle and from there, gap between
 # two fingers, and the thumb: thick, long up to its joint and from there, where it begins (from the outer side, down from the wrist, back from the front edge). thumbs, curls: where they differ
 # from HANDS. start: the fingers begin below the end of the hand, so far from its outer side. grip: where a handle lies, from the palm out and up from the knuckles
 SHAPES = {
-    "close": dict(wide=1.2, thick=3, palm=((1.6, -.3, 3.2),), finger=(1.1, 1.9, 1.3), gap=0, thumb=(1.15, 1.75, .725), root=(.96, .75, .55), thumbs={}),
-    "spread": dict(wide=1.04, thick=4, palm=((3.98, -.3, 1.9), (1.7, 1.8, 4.1)), finger=(1.12, 1.95, 1.5), gap=.2, thumb=(1.12, 1.6, 1.0), root=(3.42, 1.3, .5),
+    "spread": dict(wide=1.04, palm=((3.98, -.3, 1.9), (1.7, 1.8, 4.1)), finger=(1.12, 1.95, 1.5), gap=.2, thumb=(1.12, 1.6, 1.0), root=(3.42, 1.3, .5),
                    thumbs={"relaxed": (-34, 0, 18), "open": (-72, 0, 8), "fist": (24, 0, 50), "point": (24, 0, 50), "two": (24, 0, 50), "grip": (18, 0, 46), "claw": (-52, 0, 34)}),
-    "block": dict(wide=1, thick=4, palm=((4, 0, 1), (1, .9, 2)), finger=(1, 2, 1.5), gap=0, start=0, grip=(.5, 1), thumb=(1, 1, 2), root=(3.49, 1.5, .51),
+    "block": dict(wide=1, palm=((4, 0, 1), (1, .9, 2)), finger=(1, 2, 1.5), gap=0, start=0, grip=(.5, 1), thumb=(1, 1, 2), root=(3.49, 1.5, .51),
                   thumbs={"relaxed": (-28, 0, 24), "open": (-55, 0, 20), "claw": (-50, 0, 60), **dict.fromkeys(("fist", "point", "two", "grip"), (12, 0, 78))}, curls=dict.fromkeys(("fist", "grip"), (90, 90))),
 }
 LONG = {4: (.92, 1, .95, .8), 3: (.95, 1, .86), 2: (1, .92), 1: (1,)}  # no two fingers of a hand are the same length
@@ -106,6 +104,17 @@ def colour(boxes, source, k, side, at):
     return c
 
 
+def dress(limb, name, picture):
+    """Give one body part a skin of its own, all through the film."""
+    b = io.BytesIO()
+    Image.fromarray(picture).save(b, "PNG")
+    limb.last["TEXTURE_OBJ"] = limb.p._made(f"{name}_{limb.id[:8].lower()}.png", b.getvalue(), "skin")  # a body part ignores any other type, without a word
+    for key in limb.d["keyframes"].values():
+        key["TEXTURE_OBJ"] = limb.last["TEXTURE_OBJ"]
+    if not limb.d["keyframes"]:
+        limb.key(0, "instant")  # it only carries the picture, so no slow move from here to the first pose
+
+
 def body_of(mob):
     """The mob's name, its body parts as {name: part}, each with its `owner`, and skin(part) -> its boxes and their picture, clothes and all, and the picture's points per pixel."""
     from .scene import _find, _model_file, _picture_of
@@ -156,7 +165,7 @@ def _arms(mob):
 
 
 class Hands:
-    def __init__(self, mob, fingers=4, style="close"):
+    def __init__(self, mob, fingers=4, style="block"):
         if fingers not in LONG:
             raise ValueError(f"{fingers} fingers? There are hands with {', '.join(map(str, sorted(LONG)))}")
         if style not in SHAPES:
@@ -173,6 +182,7 @@ class Hands:
         middle = (arm.low + arm.high) / 2
         c = self.shape
         t = min(max(c["wide"] * deep, 3.5), .45 * long) / 4  # a quarter of the hand: thin arms get big hands
+        flat = min(1, thick / deep)  # an arm thinner than it is deep (alex, the golem) gets a hand as thin as itself, with shorter fingers
         wrist = y0 + round(3.3 * t)
 
         # the arm without its end, only on this arm
@@ -183,20 +193,14 @@ class Hands:
                     for col in range(round(u * k), round((u + w) * k)):
                         if place((col + .5) / k - u, (row + .5) / k - v)[1] < wrist:
                             bare[row, col, 3] = 0
-        b = io.BytesIO()
-        Image.fromarray(bare).save(b, "PNG")
         limb = self.mob[f"{side}_arm"]
-        limb.last["TEXTURE_OBJ"] = self.p._made(f"{side}_arm_{limb.id[:8].lower()}.png", b.getvalue(), "skin")  # a body part ignores any other type, without a word
-        for key in limb.d["keyframes"].values():
-            key["TEXTURE_OBJ"] = limb.last["TEXTURE_OBJ"]
-        if not limb.d["keyframes"]:
-            limb.key(0, "instant")  # it only carries the picture, so no slow move from here to the first pose
+        dress(limb, f"{side}_arm", bare)
 
         # the hand, in the colours of the end it replaces
-        deep_in, first, tip = (v * t for v in c["finger"])  # long enough to close around a handle
-        palm, knuckle = c["palm"][-1][0] * t, wrist - c["palm"][-1][2] * t - ("start" in c) * deep_in / 2  # where the fingers are
-        back = middle[0] - m * (deep_in if c["thick"] == 3 else c["thick"] * t / 2)  # its outer side
-        scale = np.array([thick / (c["thick"] * t), 1, deep / (4 * t)])
+        deep_in, first, tip = np.multiply(c["finger"], (t * flat, t * flat, t * (1 + flat) / 2))  # long enough to close around a handle
+        palm, knuckle = c["palm"][-1][0] * t * flat, wrist - c["palm"][-1][2] * t - ("start" in c) * deep_in / 2  # where the fingers are
+        back = middle[0] - m * 2 * t * flat  # its outer side
+        scale = np.array([thick / (4 * t * flat), 1, deep / (4 * t)])
 
         def pixel(side_, at, seams=(), own=0):
             q = middle + (at - middle) * scale
@@ -216,7 +220,7 @@ class Hands:
             return (min(a, b), low, front), (max(a, b), high, end), look
         joined = lambda axis, size, at=0: {"offset": at, "part": "lower", "axis": axis, "size": size, "detail": 2}
         fingers, wide, zb = [], 4 * t / self.n, middle[2] + 2 * t
-        x = back + m * (c.get("start", 0) * t + deep_in / 2)
+        x = back + m * (c.get("start", 0) * t * flat + deep_in / 2)
         for i, much in enumerate(LONG[self.n]):
             f1 = zb - i * wide
             f0 = f1 - wide
@@ -231,16 +235,16 @@ class Hands:
                             "boxes": [block(x - half + thin, x + half + thin, half_way, knuckle + half, f0, f1, line)],
                             "parts": [{"name": f"tip{i + 1}", "position": (0, joint - knuckle, 0), "bend": joined("z", deep_in), "boxes": [block(x - half + thin, x + half + thin, joint - tip * much, half_way, f0, f1, line)]}]})
         fat, base, nail = (v * t for v in c["thumb"])
-        root = np.array((back + m * c["root"][0] * t, wrist - c["root"][1] * t, zb - c["root"][2] * t))  # in the side of the palm
-        half = np.full(3, fat / 2)
-        palms = [(far, up - 1.4 if thick < 3 * t and down <= 1 else up, down) for far, up, down in c["palm"]]  # under a thin arm the hand needs a palm of its own
-        hand = {"name": "hand", "position": (middle[0], wrist, middle[2]), "boxes": [block(back, back + m * far * t, wrist - down * t, wrist - up * t, zb - 4 * t + .01, zb - .01, lined if i else pixel) for i, (far, up, down) in enumerate(palms)],
+        root = np.array((back + m * c["root"][0] * t * flat, wrist - c["root"][1] * t, zb - c["root"][2] * t))  # in the side of the palm
+        half = np.array((flat, 1, 1)) * fat / 2
+        palms = [(far, up - 1.4 if thick < 3 * t * flat and down <= 1 else up, down) for far, up, down in c["palm"]]  # under a thin arm the hand needs a palm of its own
+        hand = {"name": "hand", "position": (middle[0], wrist, middle[2]), "boxes": [block(back, back + m * far * t * flat, wrist - down * t, wrist - up * t, zb - 4 * t + .01, zb - .01, lined if i else pixel) for i, (far, up, down) in enumerate(palms)],
                 "parts": [*fingers, {"name": "thumb", "position": tuple(root - (middle[0], wrist, middle[2])), "bend": joined("x", fat, -base), "boxes": [(root - half - (0, base + nail, 0), root + half, digit)]}]}
         cap = {"name": "cap", "position": (0, 0, 0), "boxes": [((x0 - .01, wrist - .02, z0 - .01), (x1 + .01, wrist + .1, z1 + .01), lambda side_, at: pixel("front" if side_ in ("top", "bottom") else side_, at))]}  # closes the cut, in the colours beside it
         o = build(self.mob, f"{side} hand", [cap, hand], limb)
         o.at(0, 0, -part.get("bend", {}).get("offset", 0))  # what hangs on a bent half counts from the bend
-        out, up = c.get("grip", (.5 / t, .8 + .5 / t))  # an item is one thick
-        self.grip[side] = back + m * (palm + out * t) - middle[0], knuckle + up * t - wrist
+        out, up = c.get("grip", (.5 / t / flat, .8 + .5 / t))  # an item is one thick
+        self.grip[side] = back + m * (palm + out * t * flat) - middle[0], knuckle + up * t - wrist
         return o
 
     def __getitem__(self, side):

@@ -65,7 +65,7 @@ Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures
 
 ![Six test shots: mod blocks, a mob model that acts, a poster and a font, a skin, a world with mod blocks, building files](docs/mods.jpg)
 
-**Faces:** `PaintedFace(mob).pose(24, "scared")` gives almost every mob a face that feels and blinks, each with eyes of its own design. `.voice(40, "minecraft:mob/cow/say1")` opens the mouth as far as the sound is loud, `.say(40, "Who is there?")` makes mouth shapes for words. Animals keep their snout and get a jaw.
+**Faces:** `PaintedFace(mob).pose(24, "scared")` gives almost every mob a face that feels and blinks, each with eyes of its own design. `depth=True` sinks eyes and mouth into the head and gives it lids. `.voice(40, "minecraft:mob/cow/say1")` opens the mouth as far as the sound is loud, `.say(40, "Who is there?")` makes mouth shapes for words. Animals keep their snout and get a jaw.
 
 ![Twenty-five mobs, each with its own eyes and mouth](docs/mob-faces.jpg)
 
@@ -73,7 +73,7 @@ Or one of seven styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ![Seven kinds of painted faces with ten feelings each](docs/faces.jpg)
 
-**Hands and moves:** `Hands(steve, style="block")` cuts the end of the arms into four fingers and a thumb that point, make a fist and hold a sword. `walk(steve, 0, (0, 160))` and `run` bend the knees and keep the feet on the ground, and `act(steve, 90, "punch", at=zombie)` lands on its frame: thirteen moves, from a hook to getting up again.
+**Hands and moves:** `Hands(steve)` cuts the end of the arms into four fingers and a thumb that point, make a fist and hold a sword. `walk(steve, 0, (0, 160))` and `run` bend the knees and keep the feet on the ground, and `act(steve, 90, "punch", at=zombie)` lands on its frame: thirteen moves, from a hook to getting up again.
 
 ![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](docs/hands.jpg)
 

@@ -79,14 +79,14 @@ place(steve, 200, (40, 0), 90)                        # at a cut: somewhere else
 ### Hands (hands reel, test fight)
 ```python
 from mineimator import Hands
-h = Hands(steve, style="block")                       # after skin and place are set
+h = Hands(steve)                                      # after skin and place are set
 h.pose(24, "point", "right").pose(60, "fist")         # one hand or both; reached 4 frames later (over=)
 h.hold("right", p.item("diamond_sword"))              # the hand closes round the handle, blade square to the arm
 h.hold("left", p.item("golden_carrot"), size=.5)      # food and small things
 h["right"].key(70, rot_z=-90)                         # turns the hand at the wrist
 ```
 - The end of the arm is cut off the skin and comes back as a palm with four fingers and a thumb in the skin's own pixels, sleeves and hooves too.
-- Styles: `block` (fingers as wide as the arm and one pixel thick; shut, it is the arm's own square with a hole for a handle: closest to Minecraft), `spread` (gaps between the fingers), `close` (a little wider than the arm, rounder poses; what you get without a style). `fingers=3`, or `1` for a mitten.
+- Styles: `block`, the standard (fingers as wide as the arm and one pixel thick; shut, it is the arm's own square with a hole for a handle), and `spread` (gaps between the fingers). A thin arm like alex's gets a thinner hand with shorter fingers. `fingers=3`, or `1` for a mitten.
 - Poses: relaxed, open, fist, point, grip, thumbs_up, claw, two. An own one is written like those in `HANDS`.
 - `tilt=15` in `hold` leans the blade forward.
 - A handshake: 17 units apart, both right arms `rot_x=-76, bend_angle_x=10, rot_z=24`. Look at it from above too: hands that pass each other look joined from the side. A bite: `rot_x=-60, bend_angle_x=58, rot_z=28` for the right arm, for the left one `rot_z=-28`; the hand stops in front of the chin.
@@ -101,7 +101,7 @@ Wear(alex, "cape", "#3B6E8F")
 Wear(steve, "scarf", wind=(45, 10))                   # a wind to the right, in units a second
 ```
 - Pieces: `hair` (the skin's own hair as thick locks), `long hair` (goes on down the back), `ponytail`, `cape`, `scarf`, `coat` (a tunic with a belt; without a colour it goes on in the shirt's own pixels).
-- **They swing by themselves.** `p.save()` works out how they move from what the mob does: they trail behind a runner, whip round in a hook, sway a little when nothing happens, stay outside the body and come along at a cut. So put everything on before `save()`, and never key it yourself.
+- **They swing by themselves.** `p.save()` works out how they move from what the mob does: they trail behind a runner, whip round in a hook, sway a little when nothing happens, stay outside the body and come along at a cut. After a cut a standing mob's clothes hang still, and a runner's already fly behind. So put everything on before `save()`, and never key it yourself.
 - Hair needs a player, with any skin that has hair; all nine of the game were looked at. The other pieces fit everything with an upright body and a head, a creeper too. Not cows and other bodies that lie.
 - One item takes about half a second to paint and one second per 600 frames.
 - A mob that rides along a `path` or on another mob does not feel that movement. Arms do not push the clothes away.
@@ -183,7 +183,8 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 - Works on 49 of the 68 mobs and on player skins (`skin=`). A snow golem needs `p.char("snow_golem", pumpkin="false")`. With a texture pack (`p.pack`) the painted front keeps Minecraft's own picture of the mob; take the cubes there. Not on fish, parrot, horse, llama, camel, wither (no head of their own) and goat, frog, hoglin, sniffer, armadillo, nautilus (eyes on top or on a tilted head): those say so.
 - `PaintedFace(mob, "anime", iris_color="#2E8B57", brow_color="#5A3A1A", y=4.2, mouth=1.2)` changes the style for one character (`STYLES` lists every measure). `clean=False` leaves a beard on. `skin="#B07B62"` helps when a mask was taken for skin.
 - `PaintedFace(steve, jaw=True)`: the chin goes down with the mouth. People, zombies, skeletons, villagers and their kin, in every style but `screen`.
-- It is one flat picture: turned 50 degrees away it still reads, from the side there is nothing to see. Turn the head to the camera for a feeling.
+- `PaintedFace(steve, depth=True)`: eyes and an open mouth are holes in the head, and blocky lids stand out and move with the feeling. The eyes turn square with it, as round ones look wrong under square lids; colours, places and sizes stay. Same mobs and styles as `jaw`, not both together. Looked at on Steve, Alex, Kai with hair, zombie, skeleton and villager. Best in close-ups; from far away nobody sees the difference.
+- Without `depth` it is one flat picture: turned 50 degrees away it still reads, from the side there is nothing to see. Turn the head to the camera for a feeling.
 - A villager's nose hides the middle of the mouth, so talking shows at both sides of it. A creeper or player talks better in a close-up.
 - Every new picture is a small file in the project (about 27 KB). The face reel, 27 mobs and 415 pictures, builds in 11 s.
 

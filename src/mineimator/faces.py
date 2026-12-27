@@ -15,10 +15,10 @@ import random
 from types import SimpleNamespace
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from .config import assets_dir
-from .limbs import build
+from .limbs import body_of, build, dress
 from .scene import B, loudness
 
 S, M = 40, 2  # points per pixel of the head; room around the face, for brows and drops that stick out
@@ -154,6 +154,9 @@ _SOUNDS = {**dict.fromkeys("mbp", (0, .8, "")), **dict.fromkeys("ah", (.8, 1.05,
            **dict.fromkeys("fv", (.14, .9, "top")), **dict.fromkeys("lnt", (.35, .95, "top")), **dict.fromkeys("sczxjdgkry", (.25, 1.05, "clench"))}
 
 
+DEEP = {"": 0, "teeth": .15, "eyes": .3, "mouth": .6}  # how far behind the face each picture of a face with depth lies
+
+
 def _rgb(c):
     return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) if isinstance(c, str) else tuple(int(v) for v in c)
 
@@ -227,9 +230,9 @@ def head_of(mob):
 
 
 class PaintedFace:
-    __doc__ = "A painted face; see FEELINGS and STYLES. clean=False keeps the face of the skin below, for a beard. skin='#C08A6A' when a mask or hood is taken for skin.\n`look` changes a style: iris_color, brow_color, x, y (place of the eyes), mouth (its height), or any other measure of it.\njaw=True lets the chin of a person, zombie, skeleton or villager go down with the mouth.\n\n" + HELP
+    __doc__ = "A painted face; see FEELINGS and STYLES. clean=False keeps the face of the skin below, for a beard. skin='#C08A6A' when a mask or hood is taken for skin.\n`look` changes a style: iris_color, brow_color, x, y (place of the eyes), mouth (its height), or any other measure of it.\njaw=True lets the chin of a person, zombie, skeleton or villager go down with the mouth. depth=True, for the same ones: eyes and mouth are holes in the head, lids stand out, and the eyes are square.\n\n" + HELP
 
-    def __init__(self, mob, style="own", clean=True, skin=None, jaw=False, **look):
+    def __init__(self, mob, style="own", clean=True, skin=None, jaw=False, depth=False, **look):
         if style not in STYLES:
             raise ValueError(f"no style {style!r}; there are {', '.join(STYLES)}")
         self.p, self.mob, self.style = mob.p, mob, {**STYLES[style]}
@@ -238,10 +241,15 @@ class PaintedFace:
             raise ValueError(f"a {name} has its eyes on the sides or on top of its head: a painted front looks wrong")
         if jaw and (name not in _PEOPLE or self.style["flat"]):
             raise ValueError(f"no jaw for {name} in this style; people, zombies, skeletons, villagers and their kin have one, in every style but screen")
+        if depth and (name not in _PEOPLE or self.style["flat"] or jaw):
+            raise ValueError(f"no depth for {name} in this style; people, zombies, skeletons, villagers and their kin can have it, in every style but screen and without jaw=True")
+        self.deep = depth
         self.own, mine = OWN.get(name), {**EYES.get(name, {})} if style == "own" else {}
         eyes = mine.pop("eyes", self.own and self.own["eyes"])
         colors = {k: mine.pop(k) for k in ("iris_color", "brow_color") if k in mine}
         self.style.update(mine)
+        if depth and self.style["round"] > .3:  # round eyes look wrong in a hole with a square lid: a mob keeps its colours, places and sizes, anybody else gets the blocky face
+            self.style.update({k: STYLES["block"][k] for k in ("round", "line", "lash", "iris", "pupil", "slot", "shine", "raised")} if mine else STYLES["block"])
         head = head_of(mob)
         part, w, h, x, y, z, front, noses = head.part, head.w, head.h, head.x, head.y, head.z, head.front, head.noses
         unit = min(w / 8, h / 7)  # every face is painted for a head at least 8 wide and 7 high, and the card brings it to size
@@ -310,17 +318,30 @@ class PaintedFace:
             c.eyes = [(s, (side["eye"][0] - head.d / 2) / unit, (h - side["eye"][1]) / unit, 1)] if "eye" in side else []
             self.cards.append(c)
         self.unit = unit
-        self.bars = []
+        self.bars, self.lids = [], []
         if self.style["raised"] and self.style["brow"] and not (own and own["eyes"]):
             hair = "#%02X%02X%02X" % tuple(map(int, _mix(self.colors["brow_color"], self.tone, .14)))  # or it is lost in front of the hair
             self.bars = [(eye, self._cube(mob[part], "brow", hair, x, y + .27, z, self.style["long"] * unit, .5, self.style["brow"] * unit).set(shadows=True)) for eye in self.eyes]
             self.foot = x, z
             self._lift(0, self.now)
+        if depth:
+            boxes, img, k = body_of(mob)[2](body_of(mob)[1][part])
+            img, k = img.resize((img.width * 8, img.height * 8), Image.NEAREST), k * 8
+            bare, (u, v, wide, high, _) = np.array(img), boxes[0].sides()["front"]
+            bare[round((v + .25) * k):round((v + high - .25) * k), round((u + .25) * k):round((u + wide - .25) * k), 3] = 0  # the head is open in front, or nothing could lie in it; without the rim light shows at the edges
+            dress(mob[part], part, bare)
+            skin = "#%02X%02X%02X" % _mix(self.tone, (0, 0, 0), .2)  # darker than the face, or one sees only their corners
+            for eye in self.eyes:
+                self.lids.append((eye, *(self._cube(mob[part], name, skin, x, y + .2, z, (self.style["w"] * eye[3] + .16) * unit, .3, unit).set(shadows=True) for name in ("lid", "lower lid"))))
+            self.foot = x, z
+            self._lift(0, self.now)
         for c in self.cards:
-            s = getattr(c, "turn", 0)
-            c.card = mob.p.shape("surface", "face", mob[part]).set(shadows=False, ssao=False, backfaces=False)
-            c.card.key(0, "instant", pos_x=x + s * (w / 2 + .05), pos_y=y + .05 - (head.d / 2 if s else 0), pos_z=z - (rim + c.below) * unit, rot_z=90 * s, texture_obj=c._picture(self.now),
-                       sca_x=((c.w + 2 * rim) * unit + .16) / B, sca_z=(c.h + 2 * rim + c.below) * unit / B, **(dict(emissive=1) if self.style["flat"] and c.eyes else {}))
+            s, c.sheets = getattr(c, "turn", 0), {}
+            for layer, picture in c._pictures(self.now).items():
+                c.sheets[layer] = mob.p.shape("surface", "face", mob[part]).set(shadows=self.deep, ssao=False, backfaces=False)  # the head itself is open and casts none
+                c.sheets[layer].key(0, "instant", pos_x=x + s * (w / 2 + .05), pos_y=y + .05 - DEEP[layer] * unit - (head.d / 2 if s else 0), pos_z=z - (rim + c.below) * unit, rot_z=90 * s, texture_obj=picture,
+                                    sca_x=((c.w + 2 * rim) * unit + .16) / B, sca_z=(c.h + 2 * rim + c.below) * unit / B, **(dict(emissive=1) if self.style["flat"] and c.eyes else {}))
+            c.card = c.sheets[""]
 
     # skin
     def _skin(self, front, clean, skin):
@@ -414,20 +435,26 @@ class PaintedFace:
         up = (k["y"] if y is None else y) + k["h"] / 2 * size * max(1, .55 + .45 * much) + k["gap"] + st["lift"] + (st["cock"] if s > 0 else 0)
         return s * (k["x"] if x is None else x), min(up, self.h - .3) if self.own else up, math.radians(st["brow"]) * s
 
-    def _picture(self, st):
+    def _pictures(self, st):
+        """The face as a picture in the project, and with depth what lies behind it, as in DEEP."""
         if self.own and self.own["mouth"] != "painted":  # the mouth is no part of the picture
             st = {**st, **{k: NEUTRAL[k] for k in ("smile", "open", "wide", "skew", "teeth", "tongue")}}
         if self.tag:  # a side of the head: its eye looks a little forward
             st = {**st, "gaze": (-.4 * self.turn, st["gaze"][1]), **dict.fromkeys(("blush", "sweat", "vein", "shade"), 0)} if self.eyes else NEUTRAL
         key = json.dumps(st, sort_keys=True)
         if key not in self.made:
-            b = io.BytesIO()
-            self.paint(st).save(b, "PNG")
-            self.made[key] = self.p._made(f"face_{self.mob.id[:6].lower()}_{self.tag}{len(self.made)}.png", b.getvalue(), "texture")
+            behind, self.made[key] = {}, {}
+            for layer, picture in {"": self.paint(st, behind), **behind}.items():
+                b = io.BytesIO()
+                picture.save(b, "PNG")
+                same = b.getvalue()
+                if same not in self.made:  # the teeth of two shut mouths are the same picture
+                    self.made[same] = self.p._made(f"face_{self.mob.id[:6].lower()}_{self.tag}{len(self.made)}.png", same, "texture")
+                self.made[key][layer] = self.made[same]
         return self.made[key]
 
-    def paint(self, st):
-        """The face as a picture, with some empty room around it."""
+    def paint(self, st, behind=None):
+        """The face as a picture, with some empty room around it. With depth it has holes, and the pictures for `behind` it go in there."""
         y, k, rim = self.style, 2 * S, self.rim
         W, H, fall = round((self.w + 2 * rim) * k), round((self.h + 2 * rim + self.below) * k), self._fall(st)
         at = lambda px, py: ((px + self.w / 2 + rim) * k, (self.h + rim - py) * k)
@@ -443,8 +470,23 @@ class PaintedFace:
         face = Image.new("L", (W, H))
         ImageDraw.Draw(face).rectangle((rim * k, rim * k, W - rim * k - 1, round((rim + self.h + fall) * k) - 1), fill=255)
         ink, tone = _rgb(y["ink"]), self.tone
+        holes, planes = Image.new("L", (W, H)), {k: Image.new("RGBA", (W, H)) for k in DEEP if k}
+
+        def sink(name, mask):
+            """What shows inside `mask` lies deeper than the face."""
+            nonlocal holes
+            if self.deep:
+                planes[name].paste(img, (0, 0), mask)
+                if name == "mouth":  # the wall round the eyes is nearer than the mouth and must not show in it
+                    wide, eyes = (m.resize((W // 8, H // 8)).filter(ImageFilter.MaxFilter(n)).resize((W, H)) for m, n in ((mask, 9), (holes, 5)))
+                    planes["eyes"].putalpha(ImageChops.subtract(planes["eyes"].getchannel("A"), ImageChops.subtract(wide, eyes)))
+                    planes["eyes"].paste((*ink[:3], 255), mask=ImageChops.darker(wide, ImageChops.subtract(eyes, holes)))  # where both nearly touch it looks like the outline
+                holes = ImageChops.lighter(holes, mask)
 
         def layer(fill, mask, strength=1.0):
+            nonlocal holes
+            if self.deep:
+                holes = ImageChops.subtract(holes, mask)  # what is painted later lies on the face again
             if box := mask.getbbox():
                 mask = mask.crop(box)
                 img.paste((*_rgb(fill), 255), box, mask.point(lambda v: round(v * strength)) if strength < 1 else mask)
@@ -579,6 +621,9 @@ class PaintedFace:
                             layer("#FFFFFF", inside(ovals=[(ix - ir * .4, iy + ir * .45 * y["tall"], r, r * 1.15), (ix + ir * .42, iy - ir * .45 * y["tall"], r * .5, r * .5)]))
                     elif y["shine"]:
                         layer("#FFFFFF", inside(ovals=[(cx - .16 * max(1, rw), cyy + rh * .4, y["shine"] / 2, y["shine"] / 2), *([(cx + rw * .35, cyy - rh * .35, y["shine"] / 5, y["shine"] / 5)] if y["shine"] > .5 else [])]))
+                    if self.deep:  # the wall of the hole, for who looks in from the side
+                        planes["eyes"].paste((*_mix(tone, (0, 0, 0), .45), 255), (0, 0), grown(.6))
+                    sink("eyes", eye)
                     if y["lash"]:
                         lid = [(px, min(top(px), cyy + rh * max(0, 1 - abs((px - cx) / rw) ** n) ** (1 / n))) for px in np.linspace(cx - rw, cx + rw, 30)]
                         line(lid, y["lash"], ink)
@@ -600,7 +645,7 @@ class PaintedFace:
                 layer("#7FD0FF", ImageChops.multiply(face, shape([(s * ex - .55, ey - grow * .4), (s * ex + .55, ey - grow * .4), (s * ex + .7, end), (s * ex - .7, end)])), .85)
                 layer("#D8F3FF", ImageChops.multiply(face, shape([(s * ex - .3, ey - grow * .5), (s * ex - .05, ey - grow * .5), (s * ex - .05, end), (s * ex - .35, end)])))
         if not self.own or self.own["mouth"] == "painted":
-            self._mouth(st, shape, stroke, layer, ink)
+            self._mouth(st, shape, stroke, layer, sink, ink)
         if st["sweat"] and not y["flat"]:
             sx, sy, r = self.w / 2 - .6, self.h - 1.6 - st["sweat"], .5
             layer("#7FD0FF", shape([(sx - r * .93, sy + .15), (sx, sy + 1.5), (sx + r * .93, sy + .15)], ovals=[(sx, sy, r, r)]))
@@ -612,9 +657,18 @@ class PaintedFace:
         if y["grid"]:  # only as many points as Minecraft has
             g = y["grid"]
             img = img.resize((W * g // k, H * g // k), Image.NEAREST).resize((W, H), Image.NEAREST)
-        out = img.resize((W // 2, H // 2), Image.NEAREST if y["grid"] else Image.LANCZOS)
-        out.putalpha(out.getchannel("A").point(lambda v: 255 if v > 127 else 0))  # half see-through edges would show the sky
-        return out
+
+        def done(img):
+            out = img.resize((W // 2, H // 2), Image.NEAREST if y["grid"] else Image.LANCZOS)
+            out.putalpha(out.getchannel("A").point(lambda v: 255 if v > 127 else 0))  # half see-through edges would show the sky
+            return out
+        if self.deep:
+            img.putalpha(ImageChops.subtract(img.getchannel("A"), holes))
+            back = Image.new("RGBA", (W, H))
+            back.paste((*_mix(_rgb(y["inside"]), (0, 0, 0), .35), 255), (round((rim + .3) * k), round((rim + .3) * k), W - round((rim + .3) * k), H - round(rim * k)))
+            back.alpha_composite(planes["mouth"])
+            behind.update({name: done(p) for name, p in {**planes, "mouth": back}.items()})
+        return done(img)
 
     def _sign(self, kind, cx, cy, s, size, stroke, shape, layer, ink):
         r, t = min(1.15, self.style["w"] / 2 + .35) * size, size * max(.5 if self.style["grid"] else .3, self.style["lash"])
@@ -640,7 +694,7 @@ class PaintedFace:
         else:
             raise ValueError(f"no eyes {kind!r}")
 
-    def _mouth(self, st, shape, stroke, layer, ink):
+    def _mouth(self, st, shape, stroke, layer, sink, ink):
         y = self.style
         half, smile, o = y["size"] / 2 * st["wide"], st["smile"], st["open"]
         scale = y["size"] / 3.2
@@ -690,13 +744,16 @@ class PaintedFace:
         teeth = "sharp" if y["fangs"] else st["teeth"]
         if st["tongue"] and teeth in ("", "top") and o > .3:
             layer(y["tongue"], ImageChops.multiply(inside, shape(ovals=[(0, low[16][1] + tall * .02, half * .62, tall * .36)])))
+        sink("mouth", inside)
         if teeth == "top" and o > .1:
-            layer("#FFFFFF", ImageChops.multiply(inside, shape(top + [(a, b - min(.55, tall * .32)) for a, b in top[::-1]])))
+            layer("#FFFFFF", row := ImageChops.multiply(inside, shape(top + [(a, b - min(.55, tall * .32)) for a, b in top[::-1]])))
+            sink("teeth", row)
         elif teeth == "clench":
             layer("#FFFFFF", inside)
             stroke([(t * half, (a[1] + b[1]) / 2) for t, a, b in zip(ts, top, low)], .1, ink, inside)
             for t in np.linspace(-1, 1, max(4, round(half * 2.2) + 1))[1:-1]:
                 stroke([(t * half, 20), (t * half, -9)], .09, ink, inside)
+            sink("teeth", inside)
         elif teeth == "sharp":
             n = max(5, round(half * 3))
             for i in range(n):
@@ -740,13 +797,25 @@ class PaintedFace:
             half = self.style["brow"] / 2  # a cube stands on its lower side
             bar.key(frame, "instant", pos_x=self.foot[0] + (across + half * math.sin(tilt)) * self.unit, pos_z=self.foot[1] + (up - half * math.cos(tilt)) * self.unit, rot_y=math.degrees(tilt))
 
+        k = self.style
+        for (s, x, y, size), upper, lower in self.lids:  # the same lines as in paint()
+            much = st["right"] if s < 0 else st["left"]
+            high = k["h"] / 2 * size * max(1, .55 + .45 * much)
+            much *= 1 - k["droop"]
+            middle, lean = k["y"] if y is None else y, math.tan(math.radians(st["brow"])) * .55 * s
+            cuts = st["brow"] > 0 or st["brow"] < 0 and not k["brow"]
+            top = middle - .3 * high if much < .12 else middle - high + 2 * high * min(1, much) - abs(lean) * k["w"] / 2 * size * cuts
+            for bar, low, up, turn in ((upper, top, middle + high + .22, lean * (much >= .12) * cuts), (lower, middle - high - .1, middle - high * (1 - st["low"]), 0)):
+                bar.key(frame, "instant", pos_x=self.foot[0] + s * (k["x"] if x is None else x) * self.unit, pos_z=self.foot[1] + low * self.unit, rot_y=math.degrees(math.atan(turn)), sca_z=(up - low) * self.unit / B, visible=not st["eyes"] and (bar is upper or st["low"] > 0))
+
     def _show(self, frame, st):
         if self.last is not None and frame < self.last:
             raise ValueError(f"the face already changes at frame {self.last}; {frame} comes too late")
         self.last = frame
         for c in self.cards:
             if c.eyes or not c.tag:
-                c.card.key(frame, "instant", texture_obj=c._picture(st))
+                for layer, picture in c._pictures(st).items():
+                    c.sheets[layer].key(frame, "instant", texture_obj=picture)
         self._lift(frame, st)
         if self.chin:
             self.chin.key(frame, "instant", pos_z=-self._fall(st) * self.unit)
