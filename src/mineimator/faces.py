@@ -107,7 +107,7 @@ EYES = {
     "illager": dict(x=1.9, w=2.2, h=1.4, tilt=8, iris=.95, iris_color="#2F7A48", pupil=.4, shine=0, lash=.35, brow=1.05, long=2.9, gap=.1, brow_color="#2B2B2B"),
     "witch": dict(x=1.9, w=2.2, h=1.8, iris=1.2, iris_color="#8A3FB0", pupil=.45, lid="#6F5A78", droop=.3, lashes=2, brow=.32, long=2.4, gap=.8, brow_color="#3A2B20", eyes=((-1, None, None, .82), (1, None, None, 1))),
     "zombie": dict(x=2, w=2.3, h=2.3, white="#E9E8C9", iris=0, pupil=.5, shine=0, rim="#1F331A", line=.34, lash=.3, droop=.1, brow=.6, long=2.2, eyes=((-1, None, None, 1.05), (1, None, None, .74))),
-    "skeleton": dict(x=2, w=2.5, h=2, round=.3, white="#101014", iris=0, pupil=.42, dot="#EAF6FF", shine=0, line=0, lash=0, brow=.4, long=2.5, gap=.2, brow_color="#8D8D8D", size=4.6, lips=.5),
+    "skeleton": dict(x=2, w=2.5, h=2, round=.3, white="#101014", iris=0, pupil=.42, dot="#EAF6FF", shine=0, line=0, lash=0, brow=.4, long=2.5, gap=.2, brow_color="#8D8D8D", size=3.4, lips=.32),
     "creeper": dict(_BEAD, x=2, y=5.3, w=2.3, h=2.2, round=.1, white="#0A100A", shine=.66, ink="#0A100A", kind="creeper"),
     "enderman": dict(x=2.3, w=3.2, h=1.15, round=.4, tilt=5, white="#EBC2FF", iris=0, pupil=0, core="#C81FF5", shine=0, line=0, lash=0, glow="#8E1FD0", brow=0, mute=True),
     "slime": dict(_BEAD, x=1.9, w=1.9, h=2.2, round=.2, white="#1C3D18", shine=.6, size=1.5),
@@ -480,7 +480,6 @@ class PaintedFace:
                 if name == "mouth":  # the wall round the eyes is nearer than the mouth and must not show in it
                     wide, eyes = (m.resize((W // 8, H // 8)).filter(ImageFilter.MaxFilter(n)).resize((W, H)) for m, n in ((mask, 9), (holes, 5)))
                     planes["eyes"].putalpha(ImageChops.subtract(planes["eyes"].getchannel("A"), ImageChops.subtract(wide, eyes)))
-                    planes["eyes"].paste((*ink[:3], 255), mask=ImageChops.darker(wide, ImageChops.subtract(eyes, holes)))  # where both nearly touch it looks like the outline
                 holes = ImageChops.lighter(holes, mask)
 
         def layer(fill, mask, strength=1.0):
@@ -694,6 +693,13 @@ class PaintedFace:
         else:
             raise ValueError(f"no eyes {kind!r}")
 
+    def _sills(self, st):
+        """For every open eye how near to the middle it comes, and how high a mouth under it may go."""
+        k = self.style
+        for s, x, y, size in self.eyes if not st["eyes"] else ():
+            much = st["right"] if s < 0 else st["left"]
+            yield abs(k["x"] if x is None else x) - k["w"] / 2 * size * (1 + .12 * max(0, much - 1)), (k["y"] if y is None else y) - k["h"] / 2 * size * max(1, .55 + .45 * much) - (.3 if self.deep else 0)  # between two holes there is some face
+
     def _mouth(self, st, shape, stroke, layer, sink, ink):
         y = self.style
         half, smile, o = y["size"] / 2 * st["wide"], st["smile"], st["open"]
@@ -735,8 +741,11 @@ class PaintedFace:
         rise = max(0, (1.3 if y["visor"] else .4) - fall - min(b for _, b in low))  # it stays on the head
         top, low = [(a, b + rise) for a, b in top], [(a, b + rise) for a, b in low]
         floor, peak = min(b for _, b in low), max(b for _, b in top)
-        if peak > self.roof:  # flatter, not lower: it stays on the head too
-            top, low = ([(a, floor + (b - floor) * (self.roof - floor) / (peak - floor)) for a, b in row] for row in (top, low))
+        flat = min(1, (self.roof - floor) / (peak - floor))  # flatter, not lower: it stays on the head too
+        sill = min((b for a, b in self._sills(st) if a < half * .8), default=peak + 1) - .35 * y["lips"]
+        flat = min(flat, max((sill - floor) / (peak - floor), .5 if self.deep else .8))  # and out of the eyes, but not squashed
+        if flat < 1:
+            top, low = ([(a, floor + (b - floor) * flat) for a, b in row] for row in (top, low))
         inside = shape(top + low[::-1])
         if y["flat"]:
             return layer(ink, inside)

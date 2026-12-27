@@ -126,6 +126,15 @@ def test_mouths():
             for mood in (dict(open=1), dict(open=1, smile=1), dict(open=1, smile=-1)):
                 top = f.h + f.rim - inside(f, **mood)[:, 0].min() / 20  # a picture has 20 points per pixel of the head
                 assert top <= nose, f"the mouth of a {mob} is at {top}, above its nose"
+    size = lambda mob: np.ptp(inside(PaintedFace(p.char(mob)), open=1, teeth="", tongue=0), axis=0)
+    assert (np.abs(size("skeleton") / size("human") - 1) < .2).all(), "a skeleton's mouth is no bigger than anybody else's"
+    for mob in ("human", "zombie", "skeleton", "villager"):
+        f = PaintedFace(p.char(mob), depth=True)
+        for mood in ("shocked", "surprised", "scared", "furious", "evil", "excited"):
+            st = {**FEELINGS["neutral"], **FEELINGS[mood]}
+            holes = np.array(f.paint(st, {}))[:, :, 3] == 0
+            across = holes[f.rim * 20 + 8:-(f.rim * 20 + 8), holes.shape[1] // 2 + 13 * 2]  # a line down through the inner part of an eye and the side of the mouth
+            assert across.any() and np.abs(np.diff(across.astype(int))).sum() == 4 or st["wide"] < .6, f"a {mob}, {mood}: some face between the eye and the mouth"
     calm, chin = PaintedFace(p.char("human")), PaintedFace(p.char("human"), jaw=True)
     assert len(inside(chin, open=1)) > 1.5 * len(inside(calm, open=1)), "with a chin that moves the mouth opens wider"
     end = chin.say(10, "oh no")
