@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 
 import buildings
+from mineimator.background import find_button
 from mineimator import mods
 from mineimator import Face, Project, hop, look
 from mineimator import check, server
@@ -72,6 +73,17 @@ def film(mistakes):
 def test_depth():
     p = Project("selfcheck")
     assert p.char("slime")["body"].d["depth"] == 1 and "depth" not in p.char("zombie")["head"].d
+
+
+def test_save_button():
+    """Found in the box, not in a green slime behind it or without it."""
+    green, rng = np.array([139., 255, 109]), np.random.default_rng(1)
+    view = np.where(rng.random((700, 120, 1)) < .8, green, 90.)  # as green as a slime gets
+    assert find_button(view, green) is None
+    view[300:600] = 60
+    view[445:471, 22:100] = green
+    x, y = find_button(view, green)
+    assert abs(x - 1080) < 3 and abs(y - 707) < 3, (x, y)
 
 
 def test_check():
@@ -139,6 +151,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_depth, test_check, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (test_scene, test_depth, test_save_button, test_check, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")

@@ -187,6 +187,7 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
 - `high_fire` is a torch-sized flame, `electric_spark` a single tiny spark: scale them up or film them close.
 - `size=.35` makes the pieces themselves smaller; `sca_x` and so on only spread them. For a punch `Explosion` at .1 is enough; at .16 the smoke rings already hang over the next shot.
 - Remove leftovers at a cut with `.key(f, "instant", clear=True)`. `bounding_box_ground_z=` sets the height where pieces land.
+- Particles are born from the first frame that is rendered: a preview or render that begins in the middle of an effect shows too few. Begin before it starts.
 - `Rain` and `Snow`: put them 120 to 200 units up and start them about 90 frames before the shot, so drops have fallen. They look thin from 200 units away; `p.particles("Rain", spawn_amount=...)` should thicken it, not tried.
 - `Smoke` starts very small and needs more than half a second to show.
 

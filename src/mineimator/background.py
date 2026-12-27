@@ -68,6 +68,19 @@ def kind(h):
     return b.value
 
 
+def find_button(area, green):
+    """The Save button in the strip x 1020 to 1140, y 250 to 950: green rows with the flat grey of the box to their left. A slime in the view is just as green."""
+    left, right = area[:, :16], area[:, 20:]
+    hit = np.min([abs(right - c).max(2) for c in (green, green + (255 - green) * .2)], 0) < 8  # a fifth lighter once it has been pressed
+    rows = np.nonzero((hit.mean(1) > .5) & (np.ptp(left, 1).max(1) < 6) & (abs(left - green).max(2).min(1) > 60))[0]
+    if len(rows):
+        rows = rows[abs(left[rows, 0] - np.median(left[rows, 0], 0)).max(1) < 6]
+    if len(rows) < 15 or rows[-1] - rows[0] > 40:
+        return None
+    ys, xs = np.nonzero(hit[rows[0]:rows[-1] + 1])
+    return 1040 + int(np.median(xs)), 250 + int(rows[0]) + int(np.median(ys))
+
+
 class App:
     """One hidden Mine-imator. Use it from the thread that made it; only `close` and `alive` may come from another."""
 
@@ -237,9 +250,7 @@ class App:
     def save_button(self):
         """Middle of the green Save button: the box grows with its settings, the rest hangs at fixed distances above it."""
         px = self.shot(self.h).astype(int)[31:, 8:]
-        area = px[250:950, 1040:1140]
-        ys, xs = np.nonzero(np.min([abs(area - c).max(2) for c in (self.green, self.green + (255 - self.green) * .2)], 0) < 8)  # a fifth lighter once it has been pressed
-        return (1040 + int(np.median(xs)), 250 + int(np.median(ys))) if len(ys) > 500 else None
+        return find_button(px[250:950, 1020:1140], self.green)
 
     def box_open(self):
         """The Save button's place, once the box has stopped sliding in."""
