@@ -7,6 +7,7 @@ Everything goes to that one copy as window messages. Only the copy started here 
 """
 import ctypes as c
 import json
+import platform
 import subprocess
 import sys
 import time
@@ -44,6 +45,8 @@ for f, res, args in (
     (kernel.WaitForSingleObject, w.DWORD, (w.HANDLE, w.DWORD)),
     (kernel.TerminateProcess, w.BOOL, (w.HANDLE, w.UINT)),
     (kernel.CloseHandle, w.BOOL, (w.HANDLE,)),
+    (kernel.GetProcAddress, c.c_void_p, (w.HMODULE, c.c_char_p)),
+    (kernel.WriteProcessMemory, w.BOOL, (w.HANDLE, c.c_void_p, c.c_char_p, c.c_size_t, c.c_void_p)),
 ):
     f.restype, f.argtypes = res, args
 
@@ -112,6 +115,11 @@ class App:
 
     def close(self):
         kernel.TerminateProcess(self.p.process, 0)  # our own copy, working on a copy of the project: nothing is lost
+
+    def hush(self):
+        """Mine-imator dings after every export, so after every preview, and has no setting for it. In the memory of this one copy MessageBeep now does nothing."""
+        if platform.machine() == "AMD64":  # Windows keeps user32 at the same address in every program
+            kernel.WriteProcessMemory(self.p.process, kernel.GetProcAddress(user._handle, b"MessageBeep"), b"\xb8\x01\0\0\0\xc3", 6, None)  # mov eax, 1; ret
 
     def windows(self):
         out = []
@@ -237,6 +245,7 @@ class App:
         copy.write_text(json.dumps(d), encoding="utf-8")
         if not self.h:
             self.h = self.wait(self.main, 180, "the start screen")
+            self.hush()
             time.sleep(2)
             self.fit()
             self.welcome()
