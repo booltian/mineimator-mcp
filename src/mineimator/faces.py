@@ -148,6 +148,7 @@ OWN = {k: {**_ANIMAL, **v} for k, v in {
 _SIDEWAYS = "goat hoglin frog sniffer armadillo nautilus".split()  # their eyes are on top, or on the sides of a tilted head; what is in front is the nose
 
 _PEOPLE = "human zombie skeleton villager zombie_villager witch illager pillager wandering_trader".split()  # whose chin can go down; the others have a snout, a beak or no jaw
+_DEEP = [*_PEOPLE, "piglin"]  # whose eyes can lie in the head
 
 # letters to mouth shapes: (open, wide, teeth)
 _SOUNDS = {**dict.fromkeys("mbp", (0, .8, "")), **dict.fromkeys("ah", (.8, 1.05, "top")), **dict.fromkeys("ei", (.4, 1.3, "top")), **dict.fromkeys("oqw", (.65, .6, "")), "u": (.35, .5, ""),
@@ -230,7 +231,7 @@ def head_of(mob):
 
 
 class PaintedFace:
-    __doc__ = "A painted face; see FEELINGS and STYLES. clean=False keeps the face of the skin below, for a beard. skin='#C08A6A' when a mask or hood is taken for skin.\n`look` changes a style: iris_color, brow_color, x, y (place of the eyes), mouth (its height), or any other measure of it.\njaw=True lets the chin of a person, zombie, skeleton or villager go down with the mouth. depth=True, for the same ones: eyes and mouth are holes in the head, lids stand out, and the eyes are square.\n\n" + HELP
+    __doc__ = "A painted face; see FEELINGS and STYLES. clean=False keeps the face of the skin below, for a beard. skin='#C08A6A' when a mask or hood is taken for skin.\n`look` changes a style: iris_color, brow_color, x, y (place of the eyes), mouth (its height), or any other measure of it.\njaw=True lets the chin of a person, zombie, skeleton or villager go down with the mouth. depth=True, for the same ones and piglins: eyes and mouth are holes in the head, lids stand out, and the eyes are square.\n\n" + HELP
 
     def __init__(self, mob, style="own", clean=True, skin=None, jaw=False, depth=False, **look):
         if style not in STYLES:
@@ -241,8 +242,8 @@ class PaintedFace:
             raise ValueError(f"a {name} has its eyes on the sides or on top of its head: a painted front looks wrong")
         if jaw and (name not in _PEOPLE or self.style["flat"]):
             raise ValueError(f"no jaw for {name} in this style; people, zombies, skeletons, villagers and their kin have one, in every style but screen")
-        if depth and (name not in _PEOPLE or self.style["flat"] or jaw):
-            raise ValueError(f"no depth for {name} in this style; people, zombies, skeletons, villagers and their kin can have it, in every style but screen and without jaw=True")
+        if depth and (name not in _DEEP or self.style["flat"] or jaw):
+            raise ValueError(f"no depth for {name} in this style; people, zombies, skeletons, piglins, villagers and their kin can have it, in every style but screen and without jaw=True")
         self.deep = depth
         self.own, mine = OWN.get(name), {**EYES.get(name, {})} if style == "own" else {}
         eyes = mine.pop("eyes", self.own and self.own["eyes"])

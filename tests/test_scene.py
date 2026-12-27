@@ -174,7 +174,10 @@ def test_deep_face():
     head = np.array(Image.open(io.BytesIO(p.files[skin][0])).convert("RGBA"))[..., 3]
     k = head.shape[1] // 64
     assert not head[9 * k:15 * k, 9 * k:15 * k].any() and head[8 * k:16 * k, :8 * k].all() and head[8 * k, 8 * k:16 * k].all(), "the head is open in front and nowhere else, and keeps a rim"
-    for mob in ("zombie", "villager", "human"):
+    pig = PaintedFace(p.char("piglin"), "block", depth=True)
+    front = see(pig.paint(FEELINGS["shocked"], behind := {}))
+    assert pig.jaw and not front.all() and np.logical_or.reduce([front, *map(see, behind.values())])[92:-84, 92:-92].all(), "a piglin has holes for its eyes with something behind them, and keeps the jaw under its snout"
+    for mob in ("zombie", "villager", "human", "piglin"):
         style = PaintedFace(p.char(mob), depth=True).style
         assert style["round"] == 0 and style["slot"] == "block", f"{mob}: square eyes in square holes"
     assert PaintedFace(p.char("zombie")).style["round"] == 1, "without depth they stay round"
@@ -184,7 +187,7 @@ def test_deep_face():
         except ValueError as e:
             assert "depth" in str(e), e
         else:
-            raise AssertionError("depth is only for people, and not together with a jaw")
+            raise AssertionError("depth is only for people and piglins, and not together with a jaw")
 
 
 def test_hands():

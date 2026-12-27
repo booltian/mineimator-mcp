@@ -69,9 +69,9 @@ Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures
 
 ![Twenty-five mobs, each with its own eyes and mouth](docs/mob-faces.jpg)
 
-Or one of seven styles for all, `PaintedFace(mob, "anime")`, with the same 24 feelings:
+Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 feelings:
 
-![Seven kinds of painted faces with ten feelings each](docs/faces.jpg)
+![Seven of the eight styles of painted faces with ten feelings each](docs/faces.jpg)
 
 **Hands and moves:** `Hands(steve)` cuts the end of the arms into four fingers and a thumb that point, make a fist and hold a sword. `walk(steve, 0, (0, 160))` and `run` bend the knees and keep the feet on the ground, and `act(steve, 90, "punch", at=zombie)` lands on its frame: thirteen moves, from a hook to getting up again.
 
