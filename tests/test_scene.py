@@ -14,7 +14,7 @@ from PIL import Image
 import buildings
 from mineimator.background import find_button
 from mineimator import mods
-from mineimator import Face, Project, hop, look
+from mineimator import FEELINGS, STYLES, Face, PaintedFace, Project, hop, look
 from mineimator import check, server
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
@@ -48,6 +48,32 @@ def test_scene():
         raise AssertionError("bad input was accepted")
     for m in assets()["characters"]:
         assert p.char(m["name"]).parts, m["name"]
+
+
+def test_painted_faces():
+    p = Project("selfcheck faces")
+    for style in STYLES:  # every feeling is a picture of its own; the screen shows no tears
+        f = PaintedFace(p.char("human"), style)
+        assert len({f.paint(v).tobytes() for v in FEELINGS.values()}) >= len(FEELINGS) - 2, style
+    z = PaintedFace(p.char("zombie"), "cartoon")
+    face = lambda **v: np.array(z.paint({**FEELINGS["neutral"], **v}).convert("RGBA")).astype(int)
+    assert np.abs(face(left=0) - face())[:, 240:].any() and not np.abs(face(left=0) - face())[:, :240].any(), "its own left eye is on screen right"
+    assert set(np.unique(face(lift=2)[..., 3])) == {0, 255}, "half see-through edges show the sky"
+    z.pose(10, "scared").blink(20)
+    end = z.say(30, "Boom, papa!")
+    keys = {int(k): v["TEXTURE_OBJ"] for k, v in z.card.d["keyframes"].items()}
+    assert z.card.d["parent"] == z.mob["head"].d["id"] and end > 40 and len(set(keys.values())) > 8 and keys[14] == keys[end], "after talking the feeling is back"
+    made = len(p.files)
+    z.pose(end + 10, "scared", over=0)
+    assert len(p.files) == made, "a face that was there is not painted again"
+    for bad in (lambda: z.pose(5, "happy"), lambda: z.pose(200, "hapy"), lambda: z.pose(200, smil=1), lambda: PaintedFace(p.char("human"), "oil"), lambda: PaintedFace(p.char("cod")), lambda: PaintedFace(p.char("human"), nose=2)):
+        try:
+            bad()
+        except ValueError:
+            continue
+        raise AssertionError("bad input was accepted")
+    for mob in "cat villager warden slime axolotl chicken".split():
+        PaintedFace(p.char(mob), "anime").pose(4, "laugh")
 
 
 def film(mistakes):
@@ -251,6 +277,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_depth, test_save_button, test_check, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_long_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (test_scene, test_painted_faces, test_depth, test_save_button, test_check, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_long_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")

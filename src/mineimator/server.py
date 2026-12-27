@@ -27,7 +27,7 @@ IDLE = 600  # seconds without work before the hidden Mine-imator is closed
 TMP = Path(tempfile.mkdtemp(prefix="mineimator-"))
 INSTRUCTIONS = f"""Makes Minecraft animations in Mine-imator. The program does not have to be open: a hidden copy is started when needed.
 Call `guide` before writing a scene, and `catalog` for the names of mobs, blocks, items and particles. If anything fails at the start, call `doctor`.
-Scenes are Python scripts in {folder() / 'scenes'} that use `from mineimator import B, Face, Project, hop`.
+Scenes are Python scripts in {folder() / 'scenes'} that use `from mineimator import B, PaintedFace, Project, hop`.
 Usual order: build (writes the project) -> check (mistakes, without rendering) -> preview (look at the frames, fix, repeat) -> render -> status until it is done.
 The first preview or render takes about 45 s longer, because Mine-imator has to start. Rebuilding overwrites a project."""
 

@@ -65,6 +65,10 @@ Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures
 
 ![Six test shots: mod blocks, a mob model that acts, a poster and a font, a skin, a world with mod blocks, building files](docs/mods.jpg)
 
+**Faces:** `PaintedFace(mob, "cartoon").pose(24, "scared").say(40, "Who is there?")` gives almost every mob a face that feels, blinks and talks: seven styles, 24 feelings.
+
+![Seven kinds of painted faces with ten feelings each](docs/faces.jpg)
+
 ## Good to know
 - Times on the test computer: 45 to 80 s for the first preview, then about 12 s for another project; 60 frames in 1080p high quality about a minute.
 - **Building overwrites** the project of the same name. Previews and renders work on a copy; a render never overwrites a film.
