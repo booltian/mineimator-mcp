@@ -331,6 +331,7 @@ def main():
             send({"id": i, "error": {"code": -32601, "message": f"unknown: {method} {params.get('name', '')}"}})
     work.stop()
     shutil.rmtree(TMP, ignore_errors=True)  # its own previews
+    lock.acquire()  # and never given back: Python crashes if it ends while a thread is still writing an answer
 
 
 if __name__ == "__main__":
