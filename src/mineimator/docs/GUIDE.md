@@ -1,8 +1,8 @@
 # Feature guide
 
 Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
-2026-12-26. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
-(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds) and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+2026-12-26 and 27. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
+(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
 which are the `.py` files named below.
 
 ## Start
@@ -56,10 +56,42 @@ p.save()
 | Head | `rot_z=45` | turns to its left |
 | Head | `rot_y=25` | tilts sideways |
 
-- **Run:** swing legs ±40° opposite each other and arms opposite the legs, one swing every 4 frames at 24 fps, moving about 10 units per swing with `linear`. A calm walk is ±30° and 12 units per swing.
+- **Walking, running, fighting: use `walk`, `run` and `act`** (below), which bend the knees and keep the feet on the ground. By hand, for the old stiff look: swing legs ±40° opposite each other and arms opposite the legs, one swing every 4 frames at 24 fps, moving about 10 units per swing with `linear`. A calm walk is ±30° and 12 units per swing.
 - **Sit on a stair:** `pos_z=-2`, both legs `rot_x=-90`.
 - **Land:** `sca_z=.8` for 3 frames, then back to 1.
 - **Fall to pieces:** `curve` each part with `hop` and a spin. Part positions are offsets from their normal place.
+
+### Walk, run, fight (test fight, 24 s)
+```python
+from mineimator import act, place, run, walk
+end = walk(steve, 24, (0, 160))                       # from where it stands to there; turns first, gives the frame when it is there
+act(steve, 90, "punch", at=zombie), act(zombie, 90, "hit")     # the frame is the moment of the blow; the wind-up comes before it
+act(steve, 99, "hook", "left", at=zombie)             # breaks off the way back from the punch: a combination
+place(steve, 200, (40, 0), 90)                        # at a cut: somewhere else, everything it did is broken off
+```
+- For every body with `body`, `head`, two arms and two legs: people, zombies, skeletons, piglins and their kin. Villagers, witches and wandering traders have one crossed arm piece, so they can't.
+- `run` is the same with a longer, faster step. A limp: `from mineimator.moves import go`, `go(zombie, 0, (100, 0), "limp")`. `on="grass"` (stone, wood, gravel, sand, snow) adds Minecraft's own steps. `free=("left_arm",)` leaves a part alone, for something to do on the way.
+- Moves: punch, hook, uppercut, kick, swing (a weapon), slam (both fists from above), block, dodge, duck, hit, gut (hit in the belly), fall, rise. Poses to rest in: `stand`, `guard`; `home="stand"` ends a move there.
+- **`at=` makes a blow land**: the lunge is as long as it has to be. Too near or too far it stops and says from where to where the move works. Best between the middles of the two bodies: punch 28 units, swing 32, slam 27, kick 20, uppercut 19, hook 17. Give the one who is hit its moves first.
+- Two bodies nearer than 20 units read as a hug. Let the arm or leg on the camera's side strike.
+- `check` finds hands that go into the own head. From the front that looks almost right, from above it is plain.
+
+### Hands (hands reel, test fight)
+```python
+from mineimator import Hands
+h = Hands(steve, style="block")                       # after skin and place are set
+h.pose(24, "point", "right").pose(60, "fist")         # one hand or both; reached 4 frames later (over=)
+h.hold("right", p.item("diamond_sword"))              # the hand closes round the handle, blade square to the arm
+h.hold("left", p.item("golden_carrot"), size=.5)      # food and small things
+h["right"].key(70, rot_z=-90)                         # turns the hand at the wrist
+```
+- The end of the arm is cut off the skin and comes back as a palm with four fingers and a thumb in the skin's own pixels, sleeves and hooves too.
+- Styles: `block` (fingers as wide as the arm and one pixel thick; shut, it is the arm's own square with a hole for a handle: closest to Minecraft), `spread` (gaps between the fingers), `close` (a little wider than the arm, rounder poses; what you get without a style). `fingers=3`, or `1` for a mitten.
+- Poses: relaxed, open, fist, point, grip, thumbs_up, claw, two. An own one is written like those in `HANDS`.
+- `tilt=15` in `hold` leans the blade forward.
+- A handshake: 17 units apart, both right arms `rot_x=-76, bend_angle_x=10, rot_z=24`. Look at it from above too: hands that pass each other look joined from the side. A bite: `rot_x=-60, bend_angle_x=58, rot_z=28` for the right arm, for the left one `rot_z=-28`; the hand stops in front of the chin.
+- Not for villagers, witches and wandering traders (crossed arms) and not for old 64x32 skins: both say so. With a texture pack the arms keep Minecraft's own skin.
+- A picture for one body part (`TEXTURE_OBJ` in its keys) has to be a resource of type `skin`; Mine-imator ignores a `texture` there without a word.
 
 ### Blocks (shots 1, 2)
 - One call makes a box: `p.block("wool", (x, y, z), (3, 2, 1), color="red")`.
@@ -130,12 +162,13 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 - **Animals keep their snout or beak**, and a small jaw opens under it (`f.jaw`); wolf, cat, fox, polar bear and bat have teeth in it. Ravager and ender dragon open the mouth they have, the spider spreads two fangs. Bee, squid, guardian and endermite have no mouth. Their feeling is all in the eyes, so help with head, ears and body.
 - At height 0 these hang into the ground, face or legs first: phantom, axolotl, dolphin, vex, allay, bat (1 to 2 units), guardian 4, squid 17, happy ghast 26, ghast 49. Lift them at least that far with `.at(x, y, z)`; what flies looks right a block or more up.
 - Turtle and dolphin have their eyes on the sides: show them from the side or half turned.
-- Styles, the same for every mob: `pixel` (Minecraft's own grid), `cartoon`, `anime`, `comic` (big white eyes), `dots` (cute and small), `horror` (black sockets, fangs), `screen` (a glowing robot face). One style per film, or one per character on purpose.
+- Styles, the same for every mob: `pixel` (Minecraft's own grid), `block` (square white eyes, a tall pupil on the nose side, brows that stand out of the head: what most face rigs look like), `cartoon`, `anime`, `comic` (big white eyes), `dots` (cute and small), `horror` (black sockets, fangs), `screen` (a glowing robot face). One style per film, or one per character on purpose.
 - Feelings: neutral, happy, laugh, excited, love, proud, relieved, smug, sly, evil, sad, cry, worried, scared, shocked, surprised, angry, furious, disgusted, bored, sleepy, thinking, dizzy, dead.
 - Add or change single values: `left` and `right` (how open its own eyes are; `left=0` winks), `low` (lower lid), `pupil`, `gaze=(right, up)`, `brow` (degrees, + angry, - worried), `lift`, `cock` (one brow up), `smile` (-1 to 1), `open`, `wide`, `skew`, `teeth` ("", "top", "clench", "sharp"), `tongue`, `eyes` ("happy", "squeeze", "cross", "heart", "star", "spiral", "line"), and `blush`, `tear`, `sweat`, `vein`, `shade` (0 to 1). `pose(f, open=.8)` without a feeling keeps the rest.
 - The pose starts at its frame and is reached `over` frames later (4; 0 is at once). Frames only go forward: write the face of one mob in the order of the film.
 - Works on 49 of the 68 mobs and on player skins (`skin=`). A snow golem needs `p.char("snow_golem", pumpkin="false")`. With a texture pack (`p.pack`) the painted front keeps Minecraft's own picture of the mob; take the cubes there. Not on fish, parrot, horse, llama, camel, wither (no head of their own) and goat, frog, hoglin, sniffer, armadillo, nautilus (eyes on top or on a tilted head): those say so.
 - `PaintedFace(mob, "anime", iris_color="#2E8B57", brow_color="#5A3A1A", y=4.2, mouth=1.2)` changes the style for one character (`STYLES` lists every measure). `clean=False` leaves a beard on. `skin="#B07B62"` helps when a mask was taken for skin.
+- `PaintedFace(steve, jaw=True)`: the chin goes down with the mouth. People, zombies, skeletons, villagers and their kin, in every style but `screen`.
 - It is one flat picture: turned 50 degrees away it still reads, from the side there is nothing to see. Turn the head to the camera for a feeling.
 - A villager's nose hides the middle of the mouth, so talking shows at both sides of it. A creeper or player talks better in a close-up.
 - Every new picture is a small file in the project (about 27 KB). The face reel, 27 mobs and 415 pictures, builds in 11 s.
@@ -159,7 +192,7 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 - A flip: turn the whole character with `rot_x` and move the feet round the middle of the body (see `flip`).
 
 ### Items and held things (shot 8)
-- `p.item("diamond_sword", parent=steve["right_arm"]).at(0, 0, -10)` puts it in the hand, and it follows the arm.
+- Held in a fist: `Hands(...).hold(...)`, see Hands. Without fingers, `p.item("diamond_sword", parent=steve["right_arm"]).at(0, 0, -10)` hangs the middle of the picture on the end of the arm, and it follows the arm.
 - An open lesson book on the palm: `.at(0, 3, -10, rot_x=90, sca_x=.6, sca_y=.6, sca_z=.6)`.
 - Special blocks (R20): `p.special("chest")`, `boat`, `minecart`, `sign`, `lever`, `banner` (plain white), `armor_stand`, `piston`.
 - Items (R19): `spin=True, bounce=True` for a floating pickup; `.set(glint_mode=1)` gives the purple enchanted shine.

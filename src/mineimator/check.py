@@ -4,7 +4,7 @@ python -m mineimator.check "Project name"      shots, who is in the picture, lik
 python -m mineimator.check film.mp4            loudness, black and frozen parts
 
 "Who" is a good guess: a mob behind a house counts as seen, moves are taken as straight and folders as not turned.
-Mobs standing in walls, steps and pillars are found in worlds (p.world) and plain blocks (p.block), not in ready-made scenery; reaching arms are not looked at.
+Mobs standing in walls, steps and pillars are found in worlds (p.world) and plain blocks (p.block), not in ready-made scenery. Arms are only looked at for hands inside the own head.
 """
 import json
 import math
@@ -113,6 +113,7 @@ def stuck(d, shots, every, by, seen):
         if m["type"] != "char" or m["parent"] not in ("root", None):
             continue
         name, ks = temps.get(m.get("temp"), {}).get("model", {}).get("name", ""), every[m["id"]]
+        legs = [every[t["id"]] for t in d["timelines"] if t.get("part_of") == m["id"] and t.get("model_part_name") in ("right_leg", "left_leg")] if name.endswith(UPRIGHT) else []
         half, tall = BODY.get(name) or ((6, 28) if name.endswith(UPRIGHT) else (2, 8))
         for a, b in shots:
             hits = {}
@@ -121,13 +122,48 @@ def stuck(d, shots, every, by, seen):
                     continue
                 x, y, z = (value(ks, f, "POS_" + k) for k in "XYZ")
                 turn, wide, high = math.radians(value(ks, f, "ROT_Z")), half * value(ks, f, "SCA_X", 1), tall * value(ks, f, "SCA_Z", 1)
+                bent = lambda ks: 12 - 6 * math.cos(math.radians(value(ks, f, "ROT_X"))) - 6 * math.cos(math.radians(value(ks, f, "ROT_X") + value(ks, f, "BEND_ANGLE_X")))
+                low = 3 + min(map(bent, legs), default=0) * value(ks, f, "SCA_Z", 1)  # with bent knees the hips come down, not the feet
                 for side in (-1, 0, 1):
-                    for up in (17 if name == "enderman" else 3, high / 2, high):  # crouching, his folded legs are under the floor
+                    for up in (17 if name == "enderman" else low, high / 2, high):  # crouching, his folded legs are under the floor
                         for t, block in solid:
                             if seen(t, f) and (what := block(x + side * wide * math.cos(turn), y - side * wide * math.sin(turn), z + up)):
                                 hits.setdefault(what, []).append(f)
             for what, fs in hits.items():
                 out.append(f"frames {min(fs)}-{max(fs)}: {m['name']} stands in {what}")
+    return out
+
+
+def _turn(x, y, z):
+    """Mine-imator turns y, then x, then z, each the other way round than in school."""
+    (a, d), (b, e), (c, f) = ((math.cos(v), math.sin(v)) for v in map(math.radians, (-x, -y, -z)))
+    return np.array([[c, -f, 0], [f, c, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, a, -d], [0, d, a]]) @ np.array([[b, 0, e], [0, 1, 0], [-e, 0, b]])
+
+
+def in_head(arm, head, side, thick=4):
+    """How deep the lower arm with its hand is inside the own head, in units; below 0 it is outside. arm: x, y, z, bend; head: x, y, z."""
+    g = np.linspace(-thick / 2, thick / 2, 5)
+    p = np.stack(np.meshgrid(g, g, np.linspace(-6, 0, 7)), -1).reshape(-1, 3) @ _turn(-arm[3], 0, 0).T + (0, 0, -4)  # from the elbow down
+    p = (p @ _turn(*arm[:3]).T + (6 if side == "left" else -6, 0, -2)) @ _turn(*head)
+    return float(np.minimum(4 - abs(p[:, :2]).max(1), 4 - abs(p[:, 2] - 4)).max())
+
+
+def own_head(d, shots, every, seen):
+    """Hands that go into the own head: one line per hand and time."""
+    temps, out = {x["id"]: x for x in d.get("templates", [])}, []
+    for m in (t for t in d["timelines"] if t["type"] == "char"):
+        name = temps.get(m.get("temp"), {}).get("model", {}).get("name", "")
+        parts = {t["model_part_name"]: every[t["id"]] for t in d["timelines"] if t.get("part_of") == m["id"] and t["type"] == "bodypart"}
+        for side in ("right", "left") if name.endswith(UPRIGHT) and "head" in parts else ():
+            ks, run = parts.get(f"{side}_arm"), []
+            for f in range(shots[0][0], shots[-1][1] + 2) if ks else ():
+                arm = [value(ks, f, k) for k in ("ROT_X", "ROT_Y", "ROT_Z", "BEND_ANGLE_X")]
+                deep = in_head(arm, [value(parts["head"], f, "ROT_" + a) for a in "XYZ"], side, 2 if name.endswith("skeleton") else 4) if abs(arm[0]) + abs(arm[3]) > 60 and f <= shots[-1][1] else 0  # else it hangs down
+                if deep > .75 and seen(m, f):
+                    run.append((deep, f))
+                elif run:
+                    out.append(f"frames {run[0][1]}-{run[-1][1]}: {m['name']}'s {side} hand is {max(run)[0]:.1f} units inside the head at {max(run)[1]}; bend that arm less or turn it further out")
+                    run = []
     return out
 
 
@@ -217,7 +253,7 @@ def project(d):
             # Mine-imator leaves out what the camera of the frame before did not have in its picture, and only looks again at things that are switched on
             if f in begins and v.get("VISIBLE", True) and u.get("VISIBLE", True) is False and aim(m, f, f)[2] and not aim(m, f, f - 1)[2]:
                 problems.append(f"frame {f}: {m['name']} is switched on right at a cut and will be missing in that one frame; make it visible at {f - 2}, already in its new place")
-    problems += stuck(d, shots, every, by, seen)
+    problems += stuck(d, shots, every, by, seen) + own_head(d, shots, every, seen)
     for t in lines:
         if t["type"] != "bodypart":
             continue
@@ -260,10 +296,23 @@ def ringing(folder, d, shots):
     return out
 
 
+def gone(folder, d):
+    """Files the project needs that are not beside it: Mine-imator shows their places pink and black, or not at all."""
+    out = []
+    for name in (r["filename"] for r in d["resources"] if r.get("filename") and r["type"] != "fromworld"):
+        if not (folder / name).is_file():
+            out.append(f"{name} is missing: no picture, model or sound there")
+        elif name.endswith((".mimodel", ".json")):  # a model names its own pictures
+            for picture in sorted(set(re.findall(r'"texture"\s*:\s*"([^"]+)"', (folder / name).read_text(encoding="utf-8-sig")))):
+                if not ((folder / name).parent / picture).is_file():
+                    out.append(f"{picture}, a texture of {name}, is missing: it will be pink and black")
+    return out
+
+
 def report(name):
     file, d = load(name)
     shots, problems = project(d)
-    problems += ringing(file.parent, d, shots)
+    problems = gone(file.parent, d) + problems + ringing(file.parent, d, shots)
     fps = d["project"]["tempo"]
     text = [f"{name}: {len(shots)} shots"] + [f"  {a}-{b} ({(b - a + 1) / fps:.1f} s): {', '.join(who[:8]) or 'nobody'}{f' and {len(who) - 8} more' if len(who) > 8 else ''}" for a, b, who in shots]
     return "\n".join(text + [f"{len(problems)} thing(s) to look at:" if problems else "nothing suspicious found; still look at a preview"] + [f"  {p}" for p in problems[:40]])

@@ -1,4 +1,4 @@
-"""Painted faces for every mob with a box for a head: eyes of its own for each, or one of seven styles; 24 feelings, blinking and talking.
+"""Painted faces for every mob with a box for a head: eyes of its own for each, or one of eight styles; 24 feelings, blinking and talking.
 
     f = PaintedFace(mob)            # its own face; PaintedFace(mob, "anime") for a style
     f.pose(24, "scared").pose(60, "relieved", gaze=(1, 0)).blink(80).say(90, "Get off my lawn!")
@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 from .config import assets_dir
+from .limbs import build
 from .scene import B, loudness
 
 S, M = 40, 2  # points per pixel of the head; room around the face, for brows and drops that stick out
@@ -57,13 +58,14 @@ FEELINGS = {k: {**NEUTRAL, **v} for k, v in {
 }.items()}
 
 # x, y: middle of an eye. w, h: its size. round: 0 square, 1 oval. iris: its size, 0 none. line: thickness of outlines, rim: their colour. tilt: outer corner up, degrees.
-# slot: shape of the pupil, dot: its colour. lid: colour of a lid one can see, droop: how far it always hangs. lashes: how many at the corner. glow: colour of a shine around the eye. facets: like an insect's
+# slot: shape of the pupil, dot: its colour. lid: colour of a lid one can see, droop: how far it always hangs. lashes: how many at the corner. glow: colour of a shine around the eye. facets: like an insect's. raised: brows are bars that stand out of the head
 _BASE = dict(x=2, y=4, w=2, h=2, round=1, white="#FFFFFF", line=.16, lash=.3, iris=1.4, pupil=.7, shine=.34, tall=1, brow=.62, long=2.4, gap=.65, taper=.35,
              mouth=1.7, size=3.2, lips=.24, ink="#1A0F0C", inside="#5A1016", tongue="#E0686E", blush="#FF6F6F", grid=0, flat=False, visor=False, fangs=False,
-             tilt=0, slot="round", dot=None, rim=None, lid=None, droop=0, lashes=0, glow=None, facets=None, core=None, mute=False, grim=0, shut=False, marks=None, kind="")
+             tilt=0, slot="round", dot=None, rim=None, lid=None, droop=0, lashes=0, glow=None, facets=None, core=None, mute=False, grim=0, shut=False, marks=None, kind="", raised=False)
 STYLES = {k: {**_BASE, **v} for k, v in {
     "pixel": dict(grid=2, round=0, y=3.5, line=0, lash=0, iris=1, pupil=0, mouth=1.25, shine=0, brow=.5, long=2, taper=0, gap=.75, lips=.5, size=3),
     "cartoon": dict(w=2.4, h=2.7, iris=1.5, brow=.75, long=2.7, y=3.75, gap=.6, mouth=1.35),
+    "block": dict(x=2.05, y=3.85, w=2.1, h=2.1, round=0, line=0, lash=.17, iris=0, pupil=1, slot="block", shine=0, brow=.55, long=2.5, gap=.42, taper=0, mouth=1.4, size=2.7, lips=.17, raised=True),
     "anime": dict(w=2.1, h=3, round=.75, y=3.5, iris=1.95, tall=1.45, pupil=.8, shine=.6, line=0, lash=.5, brow=.26, long=2, gap=.8, size=2, lips=.17, mouth=1.1, blush="#FF7A8A"),
     "comic": dict(x=1.4, w=2.8, h=2.9, y=4, iris=0, pupil=.75, shine=0, line=.2, lash=.22, brow=.5, long=2.4, taper=0, mouth=1.25, size=4.2),
     "dots": dict(x=2, y=3.6, w=1, h=1.6, white=None, line=0, lash=0, iris=0, pupil=0, shine=.34, brow=.28, long=1.4, gap=.7, size=1.9, lips=.24, mouth=1.9, blush="#FF8A8A"),
@@ -145,6 +147,8 @@ OWN = {k: {**_ANIMAL, **v} for k, v in {
 }.items()}
 _SIDEWAYS = "goat hoglin frog sniffer armadillo nautilus".split()  # their eyes are on top, or on the sides of a tilted head; what is in front is the nose
 
+_PEOPLE = "human zombie skeleton villager zombie_villager witch illager pillager wandering_trader".split()  # whose chin can go down; the others have a snout, a beak or no jaw
+
 # letters to mouth shapes: (open, wide, teeth)
 _SOUNDS = {**dict.fromkeys("mbp", (0, .8, "")), **dict.fromkeys("ah", (.8, 1.05, "top")), **dict.fromkeys("ei", (.4, 1.3, "top")), **dict.fromkeys("oqw", (.65, .6, "")), "u": (.35, .5, ""),
            **dict.fromkeys("fv", (.14, .9, "top")), **dict.fromkeys("lnt", (.35, .95, "top")), **dict.fromkeys("sczxjdgkry", (.25, 1.05, "clench"))}
@@ -162,7 +166,7 @@ def head_of(mob):
     """The mob's head: its part, size (w, h, d), place of the front (x, y, z), pictures of the front and sides cut out of its texture, and `noses`, what sticks out: (left, right, bottom, top, front, colour of its lower edge)."""
     p = mob.p
     temp = next(t for t in p.data["templates"] if t["id"] == mob.d["temp"])
-    from .scene import _find, _model_file
+    from .scene import _find, _model_file, _picture_of
     asset = _find("characters", temp["model"]["name"])
     model = json.loads((assets_dir() / "models/character" / _model_file(asset, temp["model"]["state"])).read_text(encoding="utf-8-sig"))
 
@@ -187,23 +191,25 @@ def head_of(mob):
     W, H, D = (b - a for a, b in zip(box["from"], box["to"]))
     u, v = box["uv"]
     file = p.files and next((f for f, (_, i) in p.files.items() if i == temp["model_tex"]), None)
-    source = p.files[file][0] if file else assets_dir() / "textures" / f"{model['texture']}.png"
+    source = p.files[file][0] if file else _picture_of(box, model, asset, state)
 
     def cut(source, u=u, v=v, w=W, h=H):
         img = Image.open(io.BytesIO(source) if isinstance(source, bytes) else source).convert("RGBA")
         k = img.width / model["texture_size"][0]
         return img.crop([round(c * k) for c in (u, v, u + w, v + h)])
 
+    outer = lambda s: "_outer_layer" in s.get("texture", "") and cut(assets_dir() / "textures" / f"{s['texture']}.png", *s["uv"]).getextrema()[3][1] > 0
+    layers = [s for q in (part, *part.get("parts", [])) for s in seen(q) if outer(s) or s.get("texture", "").endswith("_eyes") and s["uv"] == box["uv"]]  # glowing eyes and the outer skin of a drowned are pictures of their own
+
     def face(u, w):
         img = cut(source, u, v, w)
-        for s in part["shapes"]:  # glowing eyes are a picture of their own
-            if s.get("texture", "").endswith("_eyes") and s["uv"] == box["uv"]:
-                img.alpha_composite(cut(assets_dir() / "textures" / f"{s['texture']}.png", u, v, w).resize(img.size, Image.NEAREST))
+        for s in layers:
+            img.alpha_composite(cut(assets_dir() / "textures" / f"{s['texture']}.png", s["uv"][0] + u - box["uv"][0], s["uv"][1], w).resize(img.size, Image.NEAREST))
         return img.resize((round(w), round(H)), Image.NEAREST)
     mid, out, z2 = (x0 + x1) / 2, [], z1
     for shapes, (dx, dy, dz) in [(seen(part), (0, 0, 0)), *((seen(q), q.get("position", (0, 0, 0))) for q in part.get("parts", []) if q["name"] not in hidden)]:
         for s in shapes:
-            (l, b, _), (r, h, z) = place(s, (dx, dy, dz))
+            (l, b, _), (r, h, z) = place(s, (dx, dy, dz), s.get("inflate", 0) if outer(s) else 0)  # the face goes on top of an outer skin
             if s["type"] != "block" or z <= z1 or not l < mid < r or any(s.get("rotation", ())):
                 continue
             if r - l <= x1 - x0:  # a nose, beak or snout
@@ -221,15 +227,17 @@ def head_of(mob):
 
 
 class PaintedFace:
-    __doc__ = "A painted face; see FEELINGS and STYLES. clean=False keeps the face of the skin below, for a beard. skin='#C08A6A' when a mask or hood is taken for skin.\n`look` changes a style: iris_color, brow_color, x, y (place of the eyes), mouth (its height), or any other measure of it.\n\n" + HELP
+    __doc__ = "A painted face; see FEELINGS and STYLES. clean=False keeps the face of the skin below, for a beard. skin='#C08A6A' when a mask or hood is taken for skin.\n`look` changes a style: iris_color, brow_color, x, y (place of the eyes), mouth (its height), or any other measure of it.\njaw=True lets the chin of a person, zombie, skeleton or villager go down with the mouth.\n\n" + HELP
 
-    def __init__(self, mob, style="own", clean=True, skin=None, **look):
+    def __init__(self, mob, style="own", clean=True, skin=None, jaw=False, **look):
         if style not in STYLES:
             raise ValueError(f"no style {style!r}; there are {', '.join(STYLES)}")
         self.p, self.mob, self.style = mob.p, mob, {**STYLES[style]}
         name = next(t for t in self.p.data["templates"] if t["id"] == mob.d["temp"])["model"]["name"]
         if name in _SIDEWAYS:
             raise ValueError(f"a {name} has its eyes on the sides or on top of its head: a painted front looks wrong")
+        if jaw and (name not in _PEOPLE or self.style["flat"]):
+            raise ValueError(f"no jaw for {name} in this style; people, zombies, skeletons, villagers and their kin have one, in every style but screen")
         self.own, mine = OWN.get(name), {**EYES.get(name, {})} if style == "own" else {}
         eyes = mine.pop("eyes", self.own and self.own["eyes"])
         colors = {k: mine.pop(k) for k in ("iris_color", "brow_color") if k in mine}
@@ -253,7 +261,10 @@ class PaintedFace:
                 s["y"] -= .7
         side, eyes = own and own["side"], [(-1, None, None, 1), (1, None, None, 1)] if eyes is None else eyes
         self.eyes = [] if side and "eye" in side else [(0, 0, s["y"], e[3]) if not e[0] else e for e in eyes]
+        self.roof = self.h  # no mouth goes above this
         for left, right, low, top in ([v / unit for v in n[:4]] for n in noses):  # make room around it
+            if low < s["mouth"] + .5:
+                self.roof = min(self.roof, (low if low > .8 else top) - .3)  # under a nose, or behind one that hangs down to the chin
             if own:
                 if right > s["x"] - s["w"] / 2 + .5 and own["mouth"] != "painted":
                     s["y"] = max(s["y"], top + s["h"] / 2 - .5)
@@ -280,6 +291,16 @@ class PaintedFace:
             mob["eye"].key(0, visible=False)
         elif own and own["mouth"] not in ("", "painted"):
             self.jaw, self.gape = mob[own["mouth"]], 28
+        self.below, self.chin = 2 if jaw else 0, None  # room on the picture for a chin that goes down
+        if jaw:
+            low, size = np.array((x - w / 2, z, y - head.d)), np.array((w, h, head.d))
+
+            def pixel(side, at):
+                a, b, c = (at - low) / size
+                pic, across = {"right": (head.sides[-1], c), "left": (head.sides[1], 1 - c)}.get(side, (self.skin, a))
+                return pic.convert("RGB").getpixel((min(int(across * pic.width), pic.width - 1), min(int((1 - b) * pic.height), pic.height - 1)))
+            block = ((x - w / 2 + .03, z + .03, y - head.d * .7), (x + w / 2 - .03, z + 2 * unit, y - .02), pixel)
+            self.chin = build(mob, "chin", [{"name": "chin", "position": (0, 0, 0), "boxes": [block]}], mob[part])
         self.rim = rim = 0 if own else M  # from far away a see-through rim eats into the edge, and the old eyes show at the corner; .16 wider for the same reason
         self.cards, self.tag = [self] if self.eyes or not own else [], ""
         for s in (-1, 1) if side else ():
@@ -288,11 +309,18 @@ class PaintedFace:
             c.skin = self._wipe(np.array(head.sides[s].convert("RGB")).astype(float), side["rows"], side["cols"], None, -s)
             c.eyes = [(s, (side["eye"][0] - head.d / 2) / unit, (h - side["eye"][1]) / unit, 1)] if "eye" in side else []
             self.cards.append(c)
+        self.unit = unit
+        self.bars = []
+        if self.style["raised"] and self.style["brow"] and not (own and own["eyes"]):
+            hair = "#%02X%02X%02X" % tuple(map(int, _mix(self.colors["brow_color"], self.tone, .14)))  # or it is lost in front of the hair
+            self.bars = [(eye, self._cube(mob[part], "brow", hair, x, y + .27, z, self.style["long"] * unit, .5, self.style["brow"] * unit).set(shadows=True)) for eye in self.eyes]
+            self.foot = x, z
+            self._lift(0, self.now)
         for c in self.cards:
             s = getattr(c, "turn", 0)
             c.card = mob.p.shape("surface", "face", mob[part]).set(shadows=False, ssao=False, backfaces=False)
-            c.card.key(0, "instant", pos_x=x + s * (w / 2 + .05), pos_y=y + .05 - (head.d / 2 if s else 0), pos_z=z - rim * unit, rot_z=90 * s, texture_obj=c._picture(self.now),
-                       sca_x=((c.w + 2 * rim) * unit + .16) / B, sca_z=(c.h + 2 * rim) * unit / B, **(dict(emissive=1) if self.style["flat"] and c.eyes else {}))
+            c.card.key(0, "instant", pos_x=x + s * (w / 2 + .05), pos_y=y + .05 - (head.d / 2 if s else 0), pos_z=z - (rim + c.below) * unit, rot_z=90 * s, texture_obj=c._picture(self.now),
+                       sca_x=((c.w + 2 * rim) * unit + .16) / B, sca_z=(c.h + 2 * rim + c.below) * unit / B, **(dict(emissive=1) if self.style["flat"] and c.eyes else {}))
 
     # skin
     def _skin(self, front, clean, skin):
@@ -309,7 +337,7 @@ class PaintedFace:
         hsv = lambda c: colorsys.rgb_to_hsv(*c / 255)
         away = lambda c: abs((hsv(c)[0] - hsv(skin)[0] + .5) % 1 - .5) * hsv(c)[1]  # another colour than the skin, not just darker
         eye = max(a[h // 4 + 1:max(h // 4 + 2, h - 2), 1:-1].reshape(-1, 3), key=away)
-        eye = eye if away(eye) > .06 else (58, 110, 165)
+        eye = eye if away(eye) > .06 else (74, 74, 82) if self.style["slot"] == "block" else (58, 110, 165)  # black eyes stay black there
         top = a[0].mean(0)
         hair = top * .85 if top.sum() < skin.sum() * .75 else skin * .35
         if skin.sum() < 120:  # black lines on a black head
@@ -379,6 +407,13 @@ class PaintedFace:
             f.key(frame, ease, rot_y=s * 24 * st["open"])
 
     # painting
+    def _brow(self, st, s, x, y, size):
+        """Where the middle of the brow over an eye is, and how it leans."""
+        k = self.style
+        much = (st["right"] if s < 0 else st["left"]) * (1 - k["droop"])
+        up = (k["y"] if y is None else y) + k["h"] / 2 * size * max(1, .55 + .45 * much) + k["gap"] + st["lift"] + (st["cock"] if s > 0 else 0)
+        return s * (k["x"] if x is None else x), min(up, self.h - .3) if self.own else up, math.radians(st["brow"]) * s
+
     def _picture(self, st):
         if self.own and self.own["mouth"] != "painted":  # the mouth is no part of the picture
             st = {**st, **{k: NEUTRAL[k] for k in ("smile", "open", "wide", "skew", "teeth", "tongue")}}
@@ -394,14 +429,19 @@ class PaintedFace:
     def paint(self, st):
         """The face as a picture, with some empty room around it."""
         y, k, rim = self.style, 2 * S, self.rim
-        W, H = round((self.w + 2 * rim) * k), round((self.h + 2 * rim) * k)
+        W, H, fall = round((self.w + 2 * rim) * k), round((self.h + 2 * rim + self.below) * k), self._fall(st)
         at = lambda px, py: ((px + self.w / 2 + rim) * k, (self.h + rim - py) * k)
         img = Image.new("RGBA", (W, H))
         blank = self.tag and not self.eyes  # a side of the head that only covers old eyes
         if not y["flat"] or blank:
-            img.paste(self.skin.resize((round(self.w * k), round(self.h * k)), Image.NEAREST), (rim * k, rim * k))
+            skin = self.skin.resize((round(self.w * k), round(self.h * k)), Image.NEAREST)
+            img.paste(skin, (rim * k, rim * k))
+            if fall:  # the lowest two rows go down, the row above them fills the gap
+                top = skin.height - 2 * k
+                img.paste(skin.crop((0, top - k, skin.width, top)).resize((skin.width, k + round(fall * k))), (rim * k, rim * k + top - k))
+                img.paste(skin.crop((0, top, skin.width, skin.height)), (rim * k, rim * k + top + round(fall * k)))
         face = Image.new("L", (W, H))
-        ImageDraw.Draw(face).rectangle((rim * k, rim * k, W - rim * k - 1, H - rim * k - 1), fill=255)
+        ImageDraw.Draw(face).rectangle((rim * k, rim * k, W - rim * k - 1, round((rim + self.h + fall) * k) - 1), fill=255)
         ink, tone = _rgb(y["ink"]), self.tone
 
         def layer(fill, mask, strength=1.0):
@@ -523,6 +563,11 @@ class PaintedFace:
                             elif y["slot"] == "bar":
                                 u, v = min(rw * .72, r * 1.5), r * .5
                                 layer(dot, inside([(ix - u, iy - v * .6), (ix - u * .85, iy - v), (ix + u * .85, iy - v), (ix + u, iy - v * .6), (ix + u, iy + v * .6), (ix + u * .85, iy + v), (ix - u * .85, iy + v), (ix - u, iy + v * .6)]))
+                            elif y["slot"] == "block":  # as high as the eye and near the nose, one colour; small in fright
+                                r, high, color = r ** .6 * .5 ** .4, rh * min(1, .3 + .7 * wide) * (1 - .22 * abs(gy)), self.colors["iris_color"]
+                                bx, by = cx + max(-1, min(1, 1.6 * gx - s)) * (rw - r), cyy + gy * (rh - high)
+                                box = lambda low, up: inside([(bx - r, by + low * high), (bx + r, by + low * high), (bx + r, by + up * high), (bx - r, by + up * high)])
+                                layer(_mix(color, (0, 0, 0), .25), box(-1, 1))
                             elif y["slot"] == "square":
                                 layer(dot, inside([(ix - r, iy - r), (ix + r, iy - r), (ix + r, iy + r), (ix - r, iy + r)]))
                             elif y["slot"] == "wave":
@@ -540,11 +585,9 @@ class PaintedFace:
                         for i in range(max(y["lashes"], y["lash"] >= .5)):  # lashes outwards
                             a, b = lid[29 - 4 * i if s > 0 else 4 * i]
                             line([(a, b), (a + s * (.42 - .1 * i), b + .28 + .12 * i)], .2, ink)
-            if y["brow"] and not (self.own and self.own["eyes"]):
-                top_y = ey + grow * max(1, .55 + .45 * much) + y["gap"] + st["lift"] + (st["cock"] if s > 0 else 0)
-                if self.own:
-                    top_y = min(top_y, self.h - .3)
-                tilt, half = math.radians(st["brow"]) * s, y["long"] / 2
+            if y["brow"] and not y["raised"] and not (self.own and self.own["eyes"]):
+                _, top_y, tilt = self._brow(st, s, x_, y_, size)
+                half = y["long"] / 2
                 q = lambda u, v: (s * ex + u * math.cos(tilt) - v * math.sin(tilt), top_y + u * math.sin(tilt) + v * math.cos(tilt))
                 ts = np.linspace(-1, 1, 14)
                 bend = .16 if not y["grid"] else 0
@@ -613,7 +656,7 @@ class PaintedFace:
                 spots = [(half * 1.25 * v, 1.3 + smile * (.9 * v * v - .3) + st["skew"] * .4 * v) for v in np.linspace(-1, 1, 5)]
             return layer(ink, shape(*[[(a - .3, b - .3), (a + .3, b - .3), (a + .3, b + .3), (a - .3, b + .3)] for a, b in spots]))
         if y["kind"] == "arch":  # always a dark hole under an arch, taller when it roars
-            tall, edge = 2 + 2 * o, lambda v: max(0, 1 - abs(v) ** 2.6) ** .5
+            tall, edge = min(2 + 2 * o, self.roof - 1.6), lambda v: max(0, 1 - abs(v) ** 2.6) ** .5
             arch = lambda more: [(v * (half + more), 1.6 + (tall + more) * edge(v)) for v in np.linspace(-1, 1, 41)] + [(v * (half + more), 1.6 - more + .75 * (1 - o) * edge(v)) for v in np.linspace(1, -1, 41)]
             layer(ink, shape(arch(y["lips"]))), layer(y["inside"], shape(arch(0)))
             if o > .3:
@@ -627,13 +670,19 @@ class PaintedFace:
         ts = np.linspace(-1, 1, 33)
         mid = {t: y["mouth"] + smile * (.95 * t * t - .4) * min(1.2, .5 + scale / 2) + st["skew"] * .45 * t for t in ts}
         if o < .07:
-            return stroke([(t * half, mid[t]) for t in ts], y["lips"], ink)
+            drop = max(0, max(mid.values()) - self.roof)
+            return stroke([(t * half, mid[t] - drop) for t in ts], y["lips"], ink)
         tall = o * 2.3 * min(1.15, .45 + scale / 2)
         up = .5 - .38 * smile  # a smile opens downwards, a cry upwards
         edge = lambda t: max(0, 1 - abs(t) ** 2.4) ** .55
         top, low = [(t * half, mid[t] + tall * up * edge(t)) for t in ts], [(t * half, mid[t] - tall * (1 - up) * edge(t)) for t in ts]
-        rise = max(0, (1.3 if y["visor"] else .4) - min(b for _, b in low))  # it stays on the head
+        fall = self._fall(st)
+        low = [(a, b - fall * edge(t)) for t, (a, b) in zip(ts, low)]
+        rise = max(0, (1.3 if y["visor"] else .4) - fall - min(b for _, b in low))  # it stays on the head
         top, low = [(a, b + rise) for a, b in top], [(a, b + rise) for a, b in low]
+        floor, peak = min(b for _, b in low), max(b for _, b in top)
+        if peak > self.roof:  # flatter, not lower: it stays on the head too
+            top, low = ([(a, floor + (b - floor) * (self.roof - floor) / (peak - floor)) for a, b in row] for row in (top, low))
         inside = shape(top + low[::-1])
         if y["flat"]:
             return layer(ink, inside)
@@ -681,6 +730,16 @@ class PaintedFace:
         self.now = new
         return self
 
+    def _fall(self, st):
+        """How far down a chin that moves is."""
+        return 1.7 * min(1, st["open"]) if self.below else 0
+
+    def _lift(self, frame, st):
+        for eye, bar in self.bars:
+            across, up, tilt = self._brow(st, *eye)
+            half = self.style["brow"] / 2  # a cube stands on its lower side
+            bar.key(frame, "instant", pos_x=self.foot[0] + (across + half * math.sin(tilt)) * self.unit, pos_z=self.foot[1] + (up - half * math.cos(tilt)) * self.unit, rot_y=math.degrees(tilt))
+
     def _show(self, frame, st):
         if self.last is not None and frame < self.last:
             raise ValueError(f"the face already changes at frame {self.last}; {frame} comes too late")
@@ -688,6 +747,9 @@ class PaintedFace:
         for c in self.cards:
             if c.eyes or not c.tag:
                 c.card.key(frame, "instant", texture_obj=c._picture(st))
+        self._lift(frame, st)
+        if self.chin:
+            self.chin.key(frame, "instant", pos_z=-self._fall(st) * self.unit)
 
     def blink(self, frame):
         """Shut and open again in 6 frames."""

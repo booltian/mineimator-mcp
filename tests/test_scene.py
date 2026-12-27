@@ -1,5 +1,7 @@
 """Everything that can be checked without starting Mine-imator (it does have to be installed). python tests/test_scene.py"""
+import io
 import json
+import math
 import os
 import subprocess
 import sys
@@ -14,9 +16,11 @@ from PIL import Image
 import buildings
 from mineimator.background import find_button
 from mineimator import mods
-from mineimator import FEELINGS, STYLES, Face, PaintedFace, Project, hop, look
+from mineimator import FEELINGS, HANDS, MOVES, STYLES, Face, Hands, PaintedFace, Project, act, hop, look, place, run, walk
 from mineimator import check, server
+from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
+from mineimator.limbs import SHAPES
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.world_map import Land
@@ -64,6 +68,9 @@ def test_painted_faces():
     end = z.say(30, "Boom, papa!")
     keys = {int(k): v["TEXTURE_OBJ"] for k, v in z.card.d["keyframes"].items()}
     assert z.card.d["parent"] == z.mob["head"].d["id"] and end > 40 and len(set(keys.values())) > 8 and keys[14] == keys[end], "after talking the feeling is back"
+    block = PaintedFace(p.char("human"), "block").pose(10, "angry")
+    (_, right), (_, left) = block.bars
+    assert left.last["ROT_Y"] == 26 == -right.last["ROT_Y"] and left.last["POS_X"] > 1.5 and block.card.last["TEXTURE_OBJ"], "raised brows lean with the feeling"
     made = len(p.files)
     z.pose(end + 10, "scared", over=0)
     assert len(p.files) == made, "a face that was there is not painted again"
@@ -106,6 +113,80 @@ def test_own_faces():
     face("snow_golem", pumpkin="false")
 
 
+def test_mouths():
+    p = Project("selfcheck mouths", tempo=24)
+    inside = lambda f, **v: np.argwhere(np.abs(np.array(f.paint({**FEELINGS["neutral"], **v}).convert("RGB")).astype(int) - [int(f.style["inside"][i:i + 2], 16) for i in (1, 3, 5)]).sum(2) < 12)
+    for mob in ("villager", "witch", "illager", "iron_golem"):
+        for jaw in (False, True)[:1 + (mob != "iron_golem")]:
+            f = PaintedFace(p.char(mob), jaw=jaw)
+            nose = max(n[3] for n in head_of(f.mob).noses)
+            for mood in (dict(open=1), dict(open=1, smile=1), dict(open=1, smile=-1)):
+                top = f.h + f.rim - inside(f, **mood)[:, 0].min() / 20  # a picture has 20 points per pixel of the head
+                assert top <= nose, f"the mouth of a {mob} is at {top}, above its nose"
+    calm, chin = PaintedFace(p.char("human")), PaintedFace(p.char("human"), jaw=True)
+    assert len(inside(chin, open=1)) > 1.5 * len(inside(calm, open=1)), "with a chin that moves the mouth opens wider"
+    end = chin.say(10, "oh no")
+    down = {int(k): v["POS_Z"] for k, v in chin.chin.d["keyframes"].items()}
+    assert min(down.values()) < -.5 and down[end] == 0, "the chin goes down and comes back"
+    for variant in ("drowned", "drowned_baby"):
+        z = p.char("zombie", variant=variant)
+        assert PaintedFace(z).card.d["keyframes"]["0"]["POS_Y"] > max(3, head_of(z).d / 2) + .2, "the face lies on top of a drowned's outer skin"
+    for bad in (lambda: PaintedFace(p.char("cow"), jaw=True), lambda: PaintedFace(p.char("human"), "screen", jaw=True)):
+        try:
+            bad()
+        except ValueError:
+            continue
+        raise AssertionError("there is no jaw for this")
+
+
+def test_hands():
+    p = Project("selfcheck hands", tempo=24)
+    count = lambda h: sum(n.startswith("finger") for n in h.hands["right"].parts)
+    assert [count(Hands(p.char("human"), *n)) for n in ((), (3,), (1,))] == [4, 3, 1], "four fingers unless told otherwise"
+    steve = p.char("human")
+    h = Hands(steve)
+    for i, pose in enumerate(HANDS):
+        h.pose(10 * i, pose)
+    bare = next(r for r in p.data["resources"] if r["id"] == steve["left_arm"].last["TEXTURE_OBJ"])
+    assert bare["type"] == "skin", "any other type is ignored on a body part, and the arm's end covers the fingers"
+    keys = h.hands["left"]["finger1"].d["keyframes"]
+    assert all(keys[str(10 * i + 4)]["TRANSITION"] == "instant" for i in range(1, len(HANDS))), "a hand keeps its pose until the next one"
+    h.hold("right", sword := p.item("diamond_sword"))
+    grip = next(t for t in p.data["timelines"] if t["id"] == sword.d["parent"])
+    assert grip["parent"] == h["right"].id and h.now["right"] == HANDS["grip"] != h.now["left"], "it is in the hand, and the hand is shut"
+
+    def colors(mob, part, **state):
+        """Of the picture of one hand: how bright its points are."""
+        o = Hands(p.char(mob, **state)).hands["left"]
+        temp = next(t for t in p.data["templates"] if t["id"] == o.d["temp"])
+        name = next(r["filename"] for r in p.data["resources"] if r["id"] == temp["model"])
+        model = json.loads(p.files[name][0])
+        img = np.array(Image.open(io.BytesIO(p.files[model["texture"]][0])).convert("RGBA")).astype(int)
+        todo, found = [*model["parts"]], None
+        while todo:
+            q = todo.pop()
+            found, todo = q if q["name"] == part else found, todo + q["parts"]
+        (u, v), (w, high, _) = found["shapes"][0]["uv"], np.subtract(found["shapes"][0]["to"], found["shapes"][0]["from"])
+        k = img.shape[1] // model["texture_size"][0]
+        return img[int(v * k) + 1:int((v + high) * k) - 1, int(u * k) + 1:int((u + w) * k) - 1]
+    for mob in ("zombie", "skeleton"):
+        left = colors(mob, "finger2")
+        assert left[..., 3].min() == 255 and left[..., :3].mean() > 60, f"the left hand of a {mob} has its colours, though both arms share a picture"
+    wide = {style: Hands(p.char("human"), style=style).shape["palm"][0][0] for style in ("close", "spread", "block")}
+    assert wide["spread"] > 3.9 > wide["close"] and wide["block"] == 4, "the second kind is as thick as the arm, the third is the arm"
+    shape = SHAPES["block"]
+    assert shape["gap"] == 0 and shape["finger"][0] + shape["finger"][1] + shape["thumb"][0] == 4 and shape["palm"][1][2] + shape["finger"][0] == 3, "shut, it is as wide, thick and long as the end of the arm"
+    shut = Hands(p.char("human"), style="block").pose(0, "fist", over=0).hands["right"]
+    assert abs(shut["finger1"].last["BEND_ANGLE_Y"]) == 90 and shut["tip1"].last["BEND_ANGLE_Y"], "the joints bend, they are not boxes that turn"
+    assert (np.ptp(colors("piglin", "finger2")[..., :3], 2) < 45).all(), "a piglin has hooves: no pink in its fingers"
+    for bad in (*(lambda m=m: Hands(p.char(m)) for m in ("cow", "villager", "ender_dragon", "slime")), lambda: Hands(steve, 7), lambda: Hands(steve, style="long"), lambda: h.pose(500, "wave")):
+        try:
+            bad()
+        except ValueError:
+            continue
+        raise AssertionError("bad input was accepted")
+
+
 def film(mistakes):
     p = Project("checked", 1920, 1080, 24)
     z, c = p.char("zombie").at(0, 0, 0), p.char("creeper").at(5000, 5000, 0)
@@ -125,6 +206,57 @@ def film(mistakes):
     for v in (.9, .9 if mistakes else .3):
         t = p.sound(__file__, 20, v)
     return check.project(p.data)
+
+
+def test_moves():
+    p = Project("selfcheck moves", tempo=24)
+    pair = lambda gap, y=0: (p.char("human", "A").at(0, y, 0, rot_z=90), p.char("zombie", "B").at(gap, y, 0, rot_z=-90))
+
+    def sole(mob, side, f):
+        """How far under the ground, or over it, the foot is."""
+        leg = keys(mob[f"{side}_leg"].d)
+        a, b = (math.radians(value(leg, f, k)) for k in ("ROT_X", "BEND_ANGLE_X"))
+        return value(keys(mob.d), f, "POS_Z") + 12 - 6 * math.cos(a) - 6 * math.cos(a + b)
+    for n, move in enumerate(MOVES):
+        if move in ("fall", "rise"):
+            continue
+        a, b = pair(28, 100 * n)
+        end = act(a, 40, move, side="left")
+        assert not [x for x in check.project(p.data)[1] if "inside the head" in x], f"in a {move} no hand goes through the own head"
+        assert end > 40 and all(-.35 < min(sole(a, s, f) for s in ("right", "left")) < 1.7 for f in range(20, end)), f"in a {move} one foot stays on the ground, and none goes under it"
+    a, b = pair(30, -100)
+    act(a, 40, "punch", at=b)
+    far = lambda: value(keys(a.d), 40, "POS_X")
+    lunge = far()
+    act(a, 47, "hook", "left")
+    assert far() == lunge and max(map(int, a.d["keyframes"])) < 90, "the next blow breaks off the way back, not the blow before it"
+    for wrong in (lambda: act(a, 48, "kick"), lambda: act(a, 200, "wave"), lambda: act(p.char("cow"), 40, "punch"), lambda: act(pair(90)[0], 40, "punch", at=b), lambda: act(a, 200, "duck", at=b)):
+        try:
+            wrong()
+        except ValueError:
+            continue
+        raise AssertionError("busy, unknown, without arms, too far away or not meant for anybody: it has to say so")
+    w = p.char("human").at(0, 300, 0)
+    w["left_arm"].key(0, rot_x=-50)
+    end = walk(w, 10, (100, 340), free=("left_arm",), on="grass")
+    assert (w.last["POS_X"], w.last["POS_Y"]) == (100, 340) and round(w.last["ROT_Z"]) == 68, "it stands where it was sent, and looks there"
+    assert list(w["left_arm"].d["keyframes"]) == ["0"], "a free arm is left alone"
+    assert run(p.char("human").at(0, 400, 0), 10, (160, 400)) - 10 < .7 * (walk(p.char("human").at(0, 500, 0), 10, (160, 500)) - 10), "running is faster"
+    place(w, end + 20, (-50, 0), 180)
+    assert value(keys(w.d), end + 19, "POS_X") == 100 and value(keys(w.d), end + 20, "POS_X") == -50, "at a cut it is somewhere else at once"
+
+
+def test_own_head():
+    """A hand held to the ear is found; one in front of the mouth, or hanging down, is not. The deepest place is right: -1.9 was measured in a rendered film."""
+    assert abs(check.in_head((-100, 0, -26, 104), (16, 0, 14), "left") - 2.1) < .1
+    assert check.in_head((-60, 0, -28, 58), (16, 0, 14), "left") < .3 and check.in_head((0, 0, 0, 8), (0, 0, 0), "left") < -4
+    assert np.allclose(check._turn(-90, 0, 0) @ (0, 0, -1), (0, 1, 0)), "an arm turned by -90 points forwards"
+    p = Project("selfcheck")
+    p.camera().shot(0, 40, (0, 200, 20), (0, 0, 20))
+    m = p.char("human").at(0, 0, 0)
+    m["left_arm"].key(0, rot_x=0).key(20, "instant", rot_x=-100, bend_angle_x=104, rot_z=-26)
+    got = [x for x in check.project(p.data)[1] if "inside the head" in x]
+    assert len(got) == 1 and "left hand" in got[0] and got[0].startswith("frames 1") and "-40:" in got[0], got
 
 
 def test_depth():
@@ -150,6 +282,17 @@ def test_check():
     text = "\n".join(problems)
     for word in ("head drifts", "sounds together", "camera is inside zombie", "no mob in the middle", "runs on to frame 300"):
         assert word in text, (word, text)
+
+
+def test_missing_textures():
+    p = Project("selfcheck missing", tempo=24)
+    Hands(p.char("human"), style="spread")
+    with tempfile.TemporaryDirectory() as tmp:
+        out = p.save(tmp).parent
+        assert not check.gone(out, p.data)
+        next(out.glob("right_hand*.png")).unlink()
+        next(out.glob("left_hand*.mimodel")).unlink()
+        assert len(check.gone(out, p.data)) == 2, "the texture inside a model, and a file of the project"
 
 
 def test_switched_on_at_a_cut():
@@ -307,6 +450,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_painted_faces, test_depth, test_save_button, test_check, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_long_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (test_scene, test_painted_faces, test_own_faces, test_mouths, test_hands, test_moves, test_depth, test_save_button, test_check, test_missing_textures, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_long_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")

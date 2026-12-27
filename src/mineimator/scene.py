@@ -82,6 +82,12 @@ def _textures(model):
     return found.union(*(_textures(x) for x in (*model.get("parts", []), *model.get("shapes", []))))
 
 
+def _picture_of(shape, model, asset, state):
+    """The file a box is drawn with: its own, the one a state chooses for it (a player's variant, a villager's clothes), or the model's."""
+    chosen = {d: t for k, options in asset.get("states", {}).items() for o in options if isinstance(o, dict) and o["value"] == state.get(k) for d, t in o.get("shape_texture", {}).items()}
+    return assets_dir() / "textures" / f"{shape.get('texture') or chosen.get(shape.get('description')) or model['texture']}.png"
+
+
 def _slim(skin):
     """Skins for thin arms leave the fourth column of the arm empty."""
     if not Path(skin).is_file():

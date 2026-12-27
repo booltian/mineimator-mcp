@@ -41,7 +41,7 @@ Both settings can be left out. `MINEIMATOR_WORK` is the folder that holds `scene
 | `guide` | Tested values for posing, walking, camera, light, faces, worlds, particles, sound |
 | `catalog` | Names of 68 mobs, all blocks, items, particles, scenery and the sounds of your own Minecraft, with settings and body parts |
 | `build` | Runs a scene script, which writes the Mine-imator project |
-| `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall, limbs that drift, sounds that clip or go on for long, a camera inside a mob |
+| `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall, hands inside the own head, missing textures, limbs that drift, sounds that clip or go on for long, a camera inside a mob |
 | `preview` | Chosen frames, or the middle of every shot, as one picture. It renders everything between the first and the last one, so with `high` keep them close together |
 | `render`, `status`, `stop` | MP4 with sound in the background, with `draft` a small quick one for notes first; a finished film is checked for loudness, black and frozen parts |
 | `projects` | Lists the Mine-imator projects |
@@ -73,12 +73,16 @@ Or one of seven styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ![Seven kinds of painted faces with ten feelings each](docs/faces.jpg)
 
+**Hands and moves:** `Hands(steve, style="block")` cuts the end of the arms into four fingers and a thumb that point, make a fist and hold a sword. `walk(steve, 0, (0, 160))` and `run` bend the knees and keep the feet on the ground, and `act(steve, 90, "punch", at=zombie)` lands on its frame: thirteen moves, from a hook to getting up again.
+
+![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](docs/hands.jpg)
+
 ## Good to know
 - Times on the test computer: 45 to 80 s for the first preview, then about 12 s for another project; 60 frames in 1080p high quality about a minute.
 - **Building overwrites** the project of the same name. Previews and renders work on a copy; a render never overwrites a film.
 - If the hidden program gets stuck, the message names a picture of what it showed. Add that to a bug report.
 - A scene is a Python program and runs with your rights, like any script. Only build scenes you trust.
-- `check` finds bodies and legs inside blocks, not hands, faces or things that hide the joke. Look at a preview too.
+- `check` finds bodies and legs inside blocks and hands inside the own head, not hands in a wall or things that hide the joke. Look at a preview too.
 - It presses Mine-imator's buttons at measured places, so another version of the program can break rendering. Writing projects would still work.
 
 ## Tests
