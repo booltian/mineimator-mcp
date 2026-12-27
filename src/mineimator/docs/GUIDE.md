@@ -93,6 +93,20 @@ h["right"].key(70, rot_z=-90)                         # turns the hand at the wr
 - Not for villagers, witches and wandering traders (crossed arms) and not for old 64x32 skins: both say so. With a texture pack the arms keep Minecraft's own skin.
 - A picture for one body part (`TEXTURE_OBJ` in its keys) has to be a resource of type `skin`; Mine-imator ignores a `texture` there without a word.
 
+### Hair and clothes (wear reel)
+```python
+from mineimator import Wear
+Wear(alex, "long hair")                               # after the skin is set; nothing to key
+Wear(alex, "cape", "#3B6E8F")
+Wear(steve, "scarf", wind=(45, 10))                   # a wind to the right, in units a second
+```
+- Pieces: `hair` (the skin's own hair as thick locks), `long hair` (goes on down the back), `ponytail`, `cape`, `scarf`, `coat` (a tunic with a belt; without a colour it goes on in the shirt's own pixels).
+- **They swing by themselves.** `p.save()` works out how they move from what the mob does: they trail behind a runner, whip round in a hook, sway a little when nothing happens, stay outside the body and come along at a cut. So put everything on before `save()`, and never key it yourself.
+- Hair needs a player, with any skin that has hair; all nine of the game were looked at. The other pieces fit everything with an upright body and a head, a creeper too. Not cows and other bodies that lie.
+- One item takes about half a second to paint and one second per 600 frames.
+- A mob that rides along a `path` or on another mob does not feel that movement. Arms do not push the clothes away.
+- Built like the makers' tutorials do it: strips two pixels high, each hanging on the one above and bending in its own middle. Own hats and stiff things: `p.mesh` or `p.model` with `parent=steve["head"]`.
+
 ### Blocks (shots 1, 2)
 - One call makes a box: `p.block("wool", (x, y, z), (3, 2, 1), color="red")`.
 - Variants are settings: `planks`/`fence`/`slab`/`stairs` take `variant="oak"`, `wool`/`concrete`/`carpet` take `color=`. A wrong name or value stops with the list of allowed ones.

@@ -77,6 +77,10 @@ Or one of seven styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](docs/hands.jpg)
 
+**Hair and clothes:** `Wear(alex, "long hair")`, `Wear(alex, "cape", "#3B6E8F")`: hair out of the skin's own pixels, a ponytail, cape, scarf and tunic. They swing by themselves with everything the mob does.
+
+![Four players with long hair, a cape, a ponytail with a scarf and a long coat, a runner whose hair and cape stream behind, and a punch](docs/wear.jpg)
+
 ## Good to know
 - Times on the test computer: 45 to 80 s for the first preview, then about 12 s for another project; 60 frames in 1080p high quality about a minute.
 - **Building overwrites** the project of the same name. Previews and renders work on a copy; a render never overwrites a film.

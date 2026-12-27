@@ -210,7 +210,7 @@ class Face:
 class Project:
     def __init__(self, name, width=1920, height=1080, tempo=30, quality="performance"):
         self.rng = random.Random(name)  # same name, same ids: rebuilding gives the same file
-        self.name, self.ids, self.files, self.jars = name, set(), {}, {}
+        self.name, self.ids, self.files, self.jars, self.worn = name, set(), {}, {}, []
         self.data = {"format": 34, "created_in": "2.0.2",
                      "project": {"name": name, "author": "", "description": "", "video_width": width,
                                  "video_height": height, "video_keep_aspect_ratio": True, "tempo": tempo,
@@ -517,6 +517,8 @@ class Project:
         return Obj(self, "audio", Path(path).stem).key(frame, "linear", sound_obj=res, sound_volume=volume, sound_pitch=pitch)
 
     def save(self, folder=None):
+        for w in self.worn:  # hair and clothes move with what is keyed by now
+            w.swing()
         out = Path(folder or app() / "Projects") / self.name
         out.mkdir(parents=True, exist_ok=True)
         for name, (src, _) in self.files.items():

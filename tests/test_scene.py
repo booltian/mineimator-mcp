@@ -18,13 +18,14 @@ from PIL import Image
 import buildings
 from mineimator.background import find_button
 from mineimator import mesh, mods
-from mineimator import FEELINGS, HANDS, MOVES, STYLES, Face, Hands, PaintedFace, Project, act, hop, look, place, run, walk
+from mineimator import FEELINGS, HANDS, MOVES, STYLES, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
 from mineimator import check, server
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.limbs import SHAPES
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
+from mineimator.wear import places
 from mineimator.world_map import Land
 
 
@@ -438,6 +439,42 @@ def test_mods():
             raise AssertionError("a missing picture must be told")
         except (ValueError, FileNotFoundError) as e:
             assert "blue" in str(e)
+
+
+def test_wear():
+    """Hair and clothes: they hang at rest, trail behind a runner, stay outside the body and in one piece, and come along at a cut."""
+    p = Project("selfcheck", tempo=24)
+    m = p.char("human", "Steve").at(0, 0, 0, rot_z=90)
+    end = run(m, 10, (120, 0))
+    place(m, end + 40, (-300, 50), 0)
+    m.key(end + 60)
+    worn = {what: Wear(m, what) for what in WEAR}
+    with tempfile.TemporaryDirectory() as d:
+        p.save(d)
+        p.save(d)  # twice is fine: everything is keyed anew
+    assert not worn["hair"].chains, "short hair has nothing that swings"
+    where, _ = places(m, end + 61)
+    for what in ("cape", "ponytail", "long hair", "scarf"):
+        w = worn[what]
+        c, n = len(w.chains) - 1, w.chains[-1]["n"]  # the last one hangs at the back
+        turn, at = where[w.on + "'"]
+        own = np.array([turn[f].T @ (w.path[f, c, n] - at[f]) for f in range(end + 61)])
+        assert own[10:end, 1].min() < own[5, 1] - 4, f"{what}: trails behind while running"
+        assert abs(own[end + 38] - own[5]).max() < 1.5, f"{what}: hangs as before when it is over, {own[end + 38]} {own[5]}"
+        assert np.abs(own[end + 41] - own[end + 39]).max() < 2, f"{what}: comes along at a cut"
+        assert own[:, 1].max() < -2, f"{what}: never through the body"
+        step = np.linalg.norm(np.diff(w.path[:, c, :n + 1], axis=1), axis=2)
+        assert abs(step - 2).max() < .01, f"{what}: does not stretch"
+    assert worn["cape"].o["cape3"].d["keyframes"] and len(worn["cape"].o["cape3"].d["keyframes"]) < end + 61, "keyed, but not on every frame"
+    Wear(p.char("creeper"), "cape").swing()  # not only for players
+    assert not worn["coat"].o.d["lock_bend"], "a coat hangs from the half of the body that does not bend"
+    for mob, what, word in (("villager", "hair", "no hair"), ("human", "crown", "crown"), ("cow", "cape", "upright")):
+        try:
+            Wear(p.char(mob), what)
+        except ValueError as e:
+            assert word in str(e), e
+        else:
+            raise AssertionError(f"a {mob} with {what} is an error")
 
 
 def test_mesh():

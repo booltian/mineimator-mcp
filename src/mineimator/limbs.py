@@ -96,25 +96,35 @@ def build(mob, name, parts, parent):
     return mob.p._own_model(stem + ".mimodel", {"name": name, "texture": stem + ".png", "texture_size": [size, size], "parts": tree}, {stem + ".png": b.getvalue()}, name, parent)
 
 
-def _arms(mob):
-    """The mob's name, its two arms, and the boxes and the picture of each, clothes and all."""
+def colour(boxes, source, k, side, at):
+    """What the skin shows at a place on one side of a body part, the clothes over the skin."""
+    c = np.zeros(3)
+    for box in boxes:
+        u, v = box.spot(side, at)
+        got = source[min(int(v * k), source.shape[0] - 1), min(int(u * k), source.shape[1] - 1)]
+        c = got[:3] * (got[3] / 255) + c * (1 - got[3] / 255)
+    return c
+
+
+def body_of(mob):
+    """The mob's name, its body parts as {name: part}, each with its `owner`, and skin(part) -> its boxes and their picture, clothes and all, and the picture's points per pixel."""
     from .scene import _find, _model_file, _picture_of
     p = mob.p
     temp = next(t for t in p.data["templates"] if t["id"] == mob.d["temp"])
     name, state = temp["model"]["name"], temp["model"]["state"]
     asset = _find("characters", name)
     model = json.loads((assets_dir() / "models/character" / _model_file(asset, state)).read_text(encoding="utf-8-sig"))
-    parts, todo = {}, [*model["parts"]]
+    parts, todo = {}, [(q, None) for q in model["parts"]]
     while todo:
-        q = todo.pop(0)
-        parts[q["name"]] = q
-        todo += q.get("parts", [])
+        q, owner = todo.pop(0)
+        parts[q["name"]] = {**q, "owner": owner}
+        todo += [(r, q["name"]) for r in q.get("parts", [])]
     hidden = {d for k, options in asset.get("states", {}).items() for o in options if isinstance(o, dict) and o["value"] == state.get(k) for d in (*o.get("shape_hide", ()), *o.get("hide", ()))}
     given = next((source for source, i in p.files.values() if i and i == temp["model_tex"]), None)
-    out = {}
-    for side in ("right", "left"):
-        part, boxes, img = parts.get(f"{side}_arm", {}), [], None
-        for s in sorted((s for s in part.get("shapes", []) if s["type"] == "block" and s.get("description") not in hidden), key=lambda s: s.get("inflate", 0)):
+
+    def skin(part, more=()):
+        boxes, img, k = [], None, 1
+        for s in sorted((s for s in (*part.get("shapes", []), *more) if s["type"] == "block" and s.get("description") not in hidden), key=lambda s: s.get("inflate", 0)):
             source = given or _picture_of(s, model, asset, state)
             pic = Image.open(io.BytesIO(source) if isinstance(source, bytes) else source).convert("RGBA")
             at = np.array(s.get("position", (0, 0, 0)), float)
@@ -125,11 +135,22 @@ def _arms(mob):
                 for u, v, w, h, _ in box.sides().values():
                     img.alpha_composite(pic.crop([round(c * pic.width / model["texture_size"][0]) for c in (u, v, u + w, v + h)]).resize((round(w * k), round(h * k)), Image.NEAREST), (round(u * k), round(v * k)))
             boxes.append(box)
+        if img and img.width * model["texture_size"][1] != img.height * model["texture_size"][0]:
+            raise ValueError(f"the skin is {img.width}x{img.height}: an old one, it has to be converted to 64x64 first")
+        return boxes, img, k
+    return name, parts, skin
+
+
+def _arms(mob):
+    """The mob's two arms, and the boxes and the picture of each."""
+    name, parts, skin = body_of(mob)
+    out = {}
+    for side in ("right", "left"):
+        part = parts.get(f"{side}_arm", {})
+        boxes, img, k = skin(part)
         size = boxes[0].size if boxes else (1, 0, 1)
         if size[1] < 2.5 * max(size[0], size[2]) or name == "ender_dragon":  # none, or wings, paws and sticks
             raise ValueError(f"a {name} has no arms to put hands on")
-        if img.width * model["texture_size"][1] != img.height * model["texture_size"][0]:
-            raise ValueError(f"the skin is {img.width}x{img.height}: an old one, it has to be converted to 64x64 first")
         out[side] = part, boxes, img, k
     return out
 
@@ -181,11 +202,7 @@ class Hands:
             q = middle + (at - middle) * scale
             far = abs(at[1] - y0)  # what is longer than the arm was shows the same pixels again
             q[1] = y0 + (own - abs(far % (2 * own) - own) if own else far)
-            c = np.zeros(3)
-            for box in boxes:  # the sleeve over the skin
-                u, v = box.spot("bottom" if side_ == "top" else side_, q)  # the top is the shoulder, in the colour of the sleeve
-                got = source[min(int(v * k), source.shape[0] - 1), min(int(u * k), source.shape[1] - 1)]
-                c = got[:3] * (got[3] / 255) + c * (1 - got[3] / 255)
+            c = colour(boxes, source, k, "bottom" if side_ == "top" else side_, q)  # the top is the shoulder, in the colour of the sleeve
             if side_ in ("right", "left", "bottom", "top") and any(0 <= at[2] - z < 1 / K for z in seams):
                 c = c * .76 if c.sum() > 200 else c + 26  # a line between two fingers
             return tuple(int(v) for v in c)
