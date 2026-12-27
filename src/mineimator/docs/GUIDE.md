@@ -49,6 +49,7 @@ p.save()
 | Both arms | `rot_x=-180`, `rot_y` -15 right, +15 left | cheering; without the tilt the arms hide behind the head |
 | Right arm | `rot_x=-125, rot_z=35`, head `rot_x=14` | facepalm |
 | Arm | `bend_angle_x=90` | bent elbow, forearm forward. Negative does nothing |
+| Both arms | `rot_x=-60, bend_angle_x=30` | forearms flat on a table one block high, for a player at .9375 whose middle is .3 blocks from its edge |
 | Leg | `rot_x=-60, bend_angle_x=90` | raised knee |
 | Body | `bend_angle_x=40` or `rot_x=30` | leans forward, head and arms go along |
 | Head | `rot_x=30` / `-30` | looks down / up |
@@ -115,7 +116,7 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
 - `f.pose(frame, gaze=(0, -.6), lids=.5, brow=25, eyes=1.2, mouth=(4, 2))`: brow above 0 is angry, below 0 worried. Give only what changes; repeat a pose to hold it.
 
 ### Other skins (R18)
-- `p.char("human", variant="alex", type="slim")`: Minecraft's own nine players: steve, alex, zuri, sunny, noor, makena, kai, efe, ari. `type` is `"wide"` (arms of 4 pixels) or `"slim"` (3).
+- `p.char("human", variant="alex", type="slim")`: Minecraft's own nine players: steve, alex, zuri, sunny, noor, makena, kai, efe, ari. `type` is `"wide"` (arms of 4 pixels) or `"slim"` (3). Steve looks wrong with thin arms.
 - `p.char("human", skin="me.png")` takes any player skin. Thin arms are seen in the picture itself; say `type="wide"` or `"slim"` if it guesses wrong.
 
 ### Limbs that reach, and routes (R15, R16)

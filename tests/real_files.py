@@ -24,16 +24,18 @@ p.world(work() / "worlds/real-city/region", (-240, 60, -448), (0, 140, -300), or
 p.sky().key(0, bg_ground_show=False, bg_sky_time=-35, bg_sky_rotation=35, bg_sunlight_strength=1.2, bg_ambient_color="#8A8FA8", bg_fog_distance=5200, bg_fog_size=3500)
 
 NAMES = ("alex", "zuri", "noor", "kai", "steve", "sunny", "makena", "efe", "ari")
+SLIM = ("alex", "noor", "makena", "efe")  # Steve is known for wide arms, Alex for thin ones
 mine, class_ = next(PACKS.glob("*.png"), None), []
 for i, name in enumerate(NAMES):
     x, y = (i % 5 - 2) * 2.2 if i < 5 else (i - 5 - 1.5) * 2.2, -4 if i < 5 else -6.6
-    who = {"skin": mine} if i == 2 and mine else {"variant": name, "type": "slim" if i % 2 == 0 else "wide"}
+    who = {"skin": mine} if i == 2 and mine else {"variant": name, "type": "slim" if name in SLIM else "wide"}
     m = p.char("human", "Own skin" if "skin" in who else name.title(), **who).at(x * B, y * B, 0, sca_x=.9375, sca_y=.9375, sca_z=.9375)
     for part in m.parts.values():
         part.key(0, rot_x=0)
-    m["right_arm"].key(1, rot_x=-35, bend_angle_x=30), m["left_arm"].key(1, rot_x=-35, bend_angle_x=30)
+    for arm in ("right_arm", "left_arm"):  # forearms flat on the desk, whose top is 16 units high
+        m[arm].key(1, rot_x=-60, bend_angle_x=30)
     class_.append((m, x, y))
-    p.mod_block(HOME, f"cozyhome:{('oak', 'spruce', 'birch')[i % 3]}_desk", (x - .5, y + .55, 0), facing="north", horizontal_connection="single")
+    p.mod_block(HOME, f"cozyhome:{('oak', 'spruce', 'birch')[i % 3]}_desk", (x - .5, y + .3, 0), facing="north", horizontal_connection="single")
 p.mod_block(HOME, "cozyhome:dark_oak_desk", (-.5, 1.2, 0), "Teacher's desk", facing="south", horizontal_connection="single")
 for x in (-6.8, 6):
     p.mod_block(HOME, "cozyhome:oak_lamp", (x, -3.6, 0), facing="south", lit="true", vertical_connection="single")
@@ -79,7 +81,7 @@ goose["neck"].key(160).key(168, rot_x=-25).key(192).key(198, rot_x=0)
 for i, (m, x, y) in enumerate(class_):  # they all jump
     m.key(168 + i % 3, "easeoutquad").key(172 + i % 3, "easeinquad", pos_z=9).key(177 + i % 3, pos_z=0)
     for arm, s in (("right_arm", 1), ("left_arm", -1)):
-        m[arm].key(168 + i % 3).key(172 + i % 3, rot_x=-165, bend_angle_x=0).key(196).key(204, rot_x=-35, bend_angle_x=30)
+        m[arm].key(168 + i % 3).key(172 + i % 3, rot_x=-165, bend_angle_x=0).key(196).key(204, rot_x=-60, bend_angle_x=30)
 
 s = lambda *q: [c * B for c in q]
 cam = p.camera().look(0, s(-13, 13, 9), s(0, -8, 3)).look(71, s(-3, 9.5, 3.6), s(0, -7, 2), "instant")
