@@ -77,7 +77,7 @@ STYLES = {"own": STYLES["cartoon"], **STYLES}
 _BEAD = dict(iris=0, pupil=0, line=0, lash=0, brow=0)  # one dark spot with a shine
 _LAMP = dict(iris=0, pupil=0, shine=0, line=0, lash=0, brow=0)  # one light without a pupil
 EYES = {
-    "chicken": dict(x=2.7, w=2.1, h=2.1, white="#F6B93B", iris=0, pupil=.75, shine=.3, rim="#C23B22", line=.32, lash=0, brow=0),
+    "chicken": dict(_BEAD, x=2.55, w=1.75, h=2, white="#1B1410", shine=.68),
     "cow": dict(x=2.5, w=2.7, h=2.3, white="#F3E9DC", iris=2.1, iris_color="#4A2A17", pupil=1.2, shine=.6, lid="#4B3A2A", droop=.3, lashes=3, lash=.3, brow=0),
     "sheep": dict(x=2.5, w=2.2, h=1.9, white="#E3B23C", iris=0, pupil=1, slot="bar", shine=.3, line=.18, lash=.22, brow=.95, long=2.2, gap=.35, taper=0, brow_color="#F6F3EC"),
     "pig": dict(x=2.8, w=1.6, h=1.5, iris=1.15, iris_color="#6CA6CF", pupil=.55, shine=.28, rim="#A8505A", line=.2, lash=.2, lid="#E58C92", droop=.12, brow=0),
