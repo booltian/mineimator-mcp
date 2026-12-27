@@ -2,7 +2,7 @@
 
 Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
 2026-12-26. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
-(numbers with an R, exported with the `balanced` preset and high quality on) and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds) and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
 which are the `.py` files named below.
 
 ## Start
@@ -106,6 +106,7 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 - Mountains look right from 150 blocks or more; closer, they fill the picture. From low down, grass slopes look brown, because you see the dirt sides.
 
 ### Texture packs (yard fight)
+More, with mods, own models, posters and own worlds: `guide("mods")`, the file MODS.md.
 - `p.pack("some pack.zip")` just before `p.save()` puts a Minecraft resource pack on every mob, block, item and place. Shapes, sky and particles keep their own look. The `Face` pieces fit it as they are.
 - Bare Bones gives the plain "Mojang trailer" look: solid leaves, flat colours. Its licence is "all rights reserved" and the author asks people to write first for commercial use: fine for tests, get permission before posting a video that earns money.
 
@@ -137,7 +138,7 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 - Items (R19): `spin=True, bounce=True` for a floating pickup; `.set(glint_mode=1)` gives the purple enchanted shine.
 
 ### Colour and look (shot 9)
-- Flash white: `mix_color="#FFFFFF", mix_percent=.75`. Half see-through: `alpha=.4`. Tint: `rgb_add="#800000"`. Darken (soot): `rgb_mul="#6A6462"`.
+- Flash white: `mix_color="#FFFFFF", mix_percent=.75`. Half see-through: `alpha=.4` and `.set(depth=1)`, or the sky shows in place of the set behind it (slimes have it already). Tint: `rgb_add="#800000"`. Darken (soot): `rgb_mul="#6A6462"`.
 - `visible=False` hides an object and its parts.
 - On a character's own row these reach all its parts.
 
@@ -173,6 +174,7 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 - `p.sky().key(0, bg_sky_time=-45)`: -45 is day (default), 60 a low sun in front of the camera, 180 night with stars.
 - `p.light().at(x, y, z, light_color="#FFB060", light_range=120, light_strength=2)` is a lamp.
 - `p.light(spot=True)` with `rot_x` tipping it down makes a cone with a sharp pool of light.
+- **Lamps with shadows cost time.** In high quality each point lamp draws the whole scene six more times per sample, a spotlight once, a lamp with `.set(shadows=False)` hardly anything. A room with three shadow lamps rendered about eight times slower. Use one spotlight for the shadows and shadowless lamps for the rest, and hide lamps that are off (`visible=False`).
 
 - Three lamps at night (R12): warm key at the front side (strength 2), dim blue fill opposite (.4), strong blue behind (4). Gives a clear figure with an edge of light.
 - The blue Shorts look (R2) is `SHORTS` and `SHORTS_CAM` in `tests/feature_reel_2.py`: 9:24 on the clock, strong blue sky, blue fog that swallows the far houses.
@@ -206,6 +208,6 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 - The program's log fills with "invalid type String" warnings during export. Cause not found; no visible harm.
 
 ## Not tested yet
-Own-made worlds (`world_map.write` can make region files), Bedrock worlds, custom models, own fonts, wind, lens dirt, item slots, attaching the
+Mods downloaded from the internet, Bedrock worlds, GeckoLib animations, wind, lens dirt, item slots, attaching the
 camera to a mob or to nested folders, freezing or attracting particles, the `extreme` preset, the other special blocks and particle presets.
 Add a shot to a feature reel before using one in a film.

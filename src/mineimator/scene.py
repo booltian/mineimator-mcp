@@ -2,14 +2,18 @@
 
 Z is up, 16 units = 1 block, characters face +Y. Every feature here is shown in docs/GUIDE.md with how it was tested.
 """
+import io
 import json
 import math
 import random
+import re
 import shutil
 import zlib
 from pathlib import Path
 
-from .config import DATA, app, assets_dir, version
+import numpy as np
+
+from .config import DATA, app, assets_dir, version, work
 
 B = 16  # one block
 
@@ -65,6 +69,16 @@ def _model_file(asset, state):
             if isinstance(o, dict) and o.get("value") == state.get(k) and "file" in o:
                 return o["file"]
     raise ValueError(f"no model file for {asset['name']} {state}")
+
+
+def _textures(model):
+    """Every picture a .mimodel names, in its parts and shapes too."""
+    found = {model["texture"]} if "texture" in model else set()
+    return found.union(*(_textures(x) for x in (*model.get("parts", []), *model.get("shapes", []))))
+
+
+def _missing(what):
+    raise ValueError(f"there is no {what}")
 
 
 class Obj:
@@ -128,8 +142,11 @@ class Obj:
                         cam_rotate_distance=distance, cam_rotate_angle_xy=angle, cam_rotate_angle_z=height, **values)
 
     def set(self, **fields):
-        """Object settings that are not keyframed: glow, shadows, hide, backfaces, ..."""
+        """Object settings that are not keyframed: glow, shadows, hide, backfaces, depth, ..."""
         self.d.update(fields)
+        if "depth" in fields:  # a mob's own render depth does nothing: its parts are what is drawn
+            for part in self.parts.values():
+                part.d["depth"] = fields["depth"]
         return self
 
 
@@ -174,7 +191,7 @@ class Face:
 class Project:
     def __init__(self, name, width=1920, height=1080, tempo=30, quality="performance"):
         self.rng = random.Random(name)  # same name, same ids: rebuilding gives the same file
-        self.name, self.ids, self.files = name, set(), {}
+        self.name, self.ids, self.files, self.jars = name, set(), {}, {}
         self.data = {"format": 34, "created_in": "2.0.2",
                      "project": {"name": name, "author": "", "description": "", "video_width": width,
                                  "video_height": height, "video_keep_aspect_ratio": True, "tempo": tempo,
@@ -199,7 +216,10 @@ class Project:
         temp = self._temp(type_, model_tex="default", model_tex_material="default", model_tex_normal="default", model={"name": name, "state": state, "model_version": asset.get("version", 0)})
         root = Obj(self, type_, label or name, parent, temp=temp, parts=[], inherit=ROOT_INHERIT, scale_resize=True)
         folder = assets_dir() / "models" / ("character" if kind == "char" else "special_block")
-        model = json.loads((folder / _model_file(asset, state)).read_text(encoding="utf-8-sig"))
+        return self._parts(root, json.loads((folder / _model_file(asset, state)).read_text(encoding="utf-8-sig")))
+
+    def _parts(self, root, model):
+        temp = root.d["temp"]
 
         def add(parts, owner):
             for part in parts:
@@ -216,10 +236,88 @@ class Project:
         o = self._model("char", "char", name, label, parent, state)
         if skin:
             self.data["templates"][-1]["model_tex"] = self._resource("skin", skin, player_skin=name == "human")
+        if name == "slime":  # half see-through: at depth 0 it shows the sky instead of the set behind it
+            o.set(depth=1)
         return o
 
     def special(self, name, label="", parent=None, **state):
         return self._model("special", "spblock", name, label, parent, state)
+
+    def model(self, path, texture=None, label="", parent=None, geometry=None):
+        """A model of your own or out of a mod: .mimodel (its pictures next to it), a Java block .json from Blockbench, or .geo.json (Bedrock, GeckoLib) with its `texture`.
+
+        `path` can also be (jar, "assets/mod/geo/x.geo.json"), and `texture` a path inside the same jar. Its body parts work like a mob's: m["head"].
+        `geometry` picks one shape when a file holds several.
+        """
+        from . import mods  # here, so that `python -m mineimator.mods` works without a warning
+        files = mods.Files(path[0]) if isinstance(path, tuple) else None
+        name = path[1] if files else str(path)
+        raw = files.get(name) if files else Path(name).read_bytes()
+        stem = re.sub(r"[^a-z0-9_]+", "_", Path(name).name.partition(".")[0].lower())
+        if name.endswith(".mimodel"):
+            model = json.loads(raw.decode("utf-8-sig"))
+            pics = {t: (Path(name).parent / t).read_bytes() for t in _textures(model)}
+            return self._own_model(stem + ".mimodel", model, pics, label or stem, parent)
+        data = json.loads(raw.decode("utf-8-sig"))
+        if "elements" in data:
+            folder = Path(name).parent
+
+            def pic(t):  # Blockbench writes "block/x" or "x" and leaves the picture next to the model
+                return next((folder / n for n in (t + ".png", t.rpartition("/")[2] + ".png") if (folder / n).is_file()), None) or _missing(f"{t}.png next to {name}")
+            tex = {k: str(v).rpartition(":")[2] for k, v in data.get("textures", {}).items() if not str(v).startswith("#")}
+            pics = {f"{stem}_{i}.png": mods.png(mods.frame(pic(t).read_bytes())) for i, t in enumerate(tex.values())}
+            data = {"textures": {k: f"{stem}_{i}" for i, k in enumerate(tex)}, "elements": data["elements"]}
+            return self._own_model(stem + ".json", data, pics, label or stem, parent)
+        if texture is None:
+            raise ValueError("a .geo.json needs its texture= as well")
+        picture = io.BytesIO(files.get(texture)) if files and texture in files.names else texture
+        model, pics = mods.geo_model(data, picture, stem, geometry)
+        return self._own_model(stem + ".mimodel", model, pics, label or stem, parent)
+
+    def _own_model(self, name, model, pics, label, parent):
+        for n, b in pics.items():
+            self._made(n, b)
+        fresh = name not in self.files
+        res = self._made(name, json.dumps(model).encode(), "model")
+        if fresh:
+            self._temp("model", model=res)
+        temp = next(t["id"] for t in self.data["templates"] if t.get("model") == res)
+        root = Obj(self, "model", label, parent, temp=temp, parts=[], inherit=ROOT_INHERIT, scale_resize=True)
+        return self._parts(root, model) if "parts" in model else root
+
+    def mod_block(self, jar, name, corner=(0, 0, 0), label="", parent=None, tint="#7DB24C", **state):
+        """A block out of a mod's .jar (or a pack, or a Minecraft newer than Mine-imator's), as "mod:block", standing on `corner` (in blocks).
+
+        Directions are the world's: north is away from the camera, east is right. `tint` colours the parts the game colours by itself: leaves, grass.
+        One block per call. `python -m mineimator.mods list <jar>` lists what can be used. Blocks drawn by the mod's own program have no model file.
+        """
+        from . import mods
+        files = self.jars.setdefault(str(jar), mods.Files(jar))
+        x, y, z = ((c + s) * B for c, s in zip(corner, (.5, .5, 0)))
+        root = self.folder(label or name, parent).at(x, y, z)
+        for model, tilt, turn in mods.variant(files, name, state):
+            stem = re.sub(r"[^a-z0-9_]+", "_", model.lower())
+            data, pics = mods.flat_model(files, model, stem, tint) if stem + ".json" not in self.files else (json.loads(self.files[stem + ".json"][0]), {})
+            middle = self.folder("turn", root).at(0, 0, B / 2, rot_x=-tilt, rot_z=-turn) if tilt else root  # blocks tilt around their middle
+            self._own_model(stem + ".json", data, pics, model, middle).at(0, 0, -B / 2 if tilt else 0, rot_z=0 if tilt else -turn)
+        return root
+
+    def mod_blocks(self, jar, land, origin, turn=0, parent=None, most=400):
+        """Put the mod blocks of a modded world in place: every block of a Land that Mine-imator does not know. Same `origin` and `turn` as p.world()."""
+        from . import mods
+        strange = mods.unknown(land)
+        if sum(strange.values()) > most:
+            raise ValueError(f"{sum(strange.values())} blocks, more than {most}: cut a smaller piece of the world, or swap the common ones with land.swap(). {dict(list(strange.items())[:8])}")
+        spin, left = self.folder("Mod blocks", parent).at(0, 0, 0, rot_z=turn), {}
+        for i, s in enumerate(land.states):
+            if s["Name"] in strange:
+                for y, z, x in zip(*np.where(land.b == i)):
+                    spot = (int(x) + land.x0 - origin[0], int(z) + land.z0 - origin[2], int(y) + land.y0 - origin[1])
+                    try:
+                        self.mod_block(jar, s["Name"], spot, parent=spin, **s.get("Properties", {}))
+                    except ValueError as e:
+                        left[s["Name"]] = str(e)
+        return left
 
     def block(self, name, corner=(0, 0, 0), size=(1, 1, 1), label="", parent=None, **state):
         """A box of blocks. `corner` is its lowest corner in blocks, `size` is in blocks along X, Y, Z."""
@@ -230,10 +328,19 @@ class Project:
         return Obj(self, "block", label or name, parent, temp=temp).at(x, y, z - size[2] * B / 2)
 
     def scenery(self, name, label="", parent=None):
-        """A building or landscape: a name from Mine-imator's Schematics folder ("Hamlet") or a path to a .schematic/.nbt."""
+        """A building or landscape: a name from Mine-imator's Schematics folder ("Hamlet") or a path to a .schematic, .nbt, .schem or .litematic."""
         path = Path(name) if Path(name).suffix else next((app() / "Schematics").rglob(f"{name}.schematic"), None)
         if path is None:
             raise ValueError(f"no schematic named {name!r}")
+        if path.suffix != ".schematic":  # .nbt closes Mine-imator (build 1.0.14), and it does not know the others: go through a small world
+            from .world_map import Land
+            land, f = Land.file(path), self.folder(label or path.stem, parent)
+            w, h, d = land.size
+            region = work() / "worlds" / f"_{path.stem}_{zlib.crc32(path.read_bytes()):08x}" / "region"  # two files may have the same name
+            if not region.is_dir():
+                land.save(region)
+            self.world(region, (0, 64, 0), (w, 64 + h, d), origin=(w // 2, 64, d // 2), label=path.stem, parent=f)
+            return f
         res = self._resource("scenery", path, scenery_tl_add=True, scenery_download_skins=False)
         temp = self._temp("scenery", scenery=res, block={**TEX, "repeat_enable": False, "repeat": [1, 1, 1]})
         return Obj(self, "scenery", label or path.stem, parent, temp=temp)
@@ -274,12 +381,15 @@ class Project:
         return Obj(self, "item", label or name, parent,
                    temp=self._temp("item", item={**TEX, "name": name, "3d": thick, **flags}))
 
-    def shape(self, kind, label="", parent=None, **shape):
-        """cube, cone, cylinder, sphere or surface (a flat card)."""
+    def shape(self, kind, label="", parent=None, image=None, **shape):
+        """cube, cone, cylinder, sphere or surface (a flat card). `image` is a picture to put on it: a poster, a sign, a screen."""
+        if image:
+            shape["tex"] = self._resource("texture", image)
         return Obj(self, kind, label or kind, parent, temp=self._temp(kind, shape=shape))
 
-    def text(self, words, label="", parent=None, face_camera=False, thick=False):
-        temp = self._temp("text", text={"font": "default", "3d": thick, "face_camera": face_camera})
+    def text(self, words, label="", parent=None, face_camera=False, thick=False, font=None):
+        """`font` is a .ttf or .otf file; without it, Minecraft's own letters."""
+        temp = self._temp("text", text={"font": self._resource("font", font) if font else "default", "3d": thick, "face_camera": face_camera})
         o = Obj(self, "text", label or words, parent, temp=temp, text=words)
         o.last["TEXT"] = words
         return o
@@ -333,6 +443,16 @@ class Project:
             self.files[path.name] = (path, r["id"])
         return self.files[path.name][1]
 
+    def _made(self, name, data, type_=None):
+        """The same for a file made here, from its bytes."""
+        if self.files.setdefault(name, (data, None))[0] != data:
+            raise ValueError(f"two different files are called {name}: rename one")
+        if type_ and self.files[name][1] is None:
+            r = {"id": self.new_id(), "type": type_, "filename": name, "material_format": 0}
+            self.data["resources"].append(r)
+            self.files[name] = (data, r["id"])
+        return self.files[name][1]
+
     def pack(self, path):
         """Use a Minecraft resource pack (.zip) on everything made so far that has the standard textures; call it last."""
         res = self._resource("pack", path)
@@ -349,8 +469,8 @@ class Project:
     def save(self, folder=None):
         out = Path(folder or app() / "Projects") / self.name
         out.mkdir(parents=True, exist_ok=True)
-        for src, _ in self.files.values():
-            shutil.copy2(src, out / src.name)
+        for name, (src, _) in self.files.items():
+            (out / name).write_bytes(src) if isinstance(src, bytes) else shutil.copy2(src, out / name)
         f = out / f"{self.name}.miproject"
         f.write_text(json.dumps(self.data, indent="\t"), encoding="utf-8")
         return f

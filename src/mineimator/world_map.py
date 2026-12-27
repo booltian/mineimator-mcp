@@ -78,6 +78,12 @@ def state(text):
     return block({"Name": "minecraft:" + name, "Properties": dict(p.split("=") for p in props.split(",") if p)})
 
 
+def _entry(text):
+    """Like state(), but a mod's block may have settings nobody knows here."""
+    name, _, props = text.rstrip("]").partition("[")
+    return {"Name": name, **({"Properties": dict(p.split("=") for p in props.split(",") if p)} if props else {})}
+
+
 def pack(v):
     """The other way round from nbt(): int is 32-bit, np.int8 a byte, an array a list of longs."""
     def kind(v):
@@ -162,6 +168,57 @@ class Land:
             land.b[low - land.y0:high + 1 - land.y0] = land.id(state(name))
         return land
 
+    @classmethod
+    def file(cls, path):
+        """A building saved as .nbt (structure block), .schem (WorldEdit, Axiom) or .litematic (Litematica), with its lowest corner on block 0, 64, 0. Of a .litematic all parts are taken."""
+        raw = Path(path).read_bytes()
+        d = nbt(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
+        d = d.get("Schematic", d)
+        parts = []  # (corner, size x y z, palette, numbers in the order y z x)
+        if "blocks" in d and "size" in d:
+            w, h, l = d["size"]
+            v = np.zeros((h, l, w), int)
+            pal = [{"Name": "minecraft:air"}, *(d["palette"] if "palette" in d else d["palettes"][0])]
+            for b in d["blocks"]:
+                x, y, z = b["pos"]
+                v[y, z, x] = b["state"] + 1
+            parts.append(((0, 0, 0), (w, h, l), pal, v.ravel()))
+        elif "Regions" in d:
+            for r in d["Regions"].values():
+                size, at = ([r[k][a] for a in "xyz"] for k in ("Size", "Position"))
+                corner = [p + min(0, s + 1) for p, s in zip(at, size)]
+                size = [abs(s) for s in size]
+                pal, n = r["BlockStatePalette"], size[0] * size[1] * size[2]
+                bits = max(2, (len(pal) - 1).bit_length())  # here a number may lie across two longs
+                stream = np.unpackbits(r["BlockStates"].astype("<i8").view("u1"), bitorder="little")[:n * bits].reshape(n, bits)
+                parts.append((corner, size, pal, stream @ (1 << np.arange(bits))))
+        elif "Width" in d:
+            box = d.get("Blocks", d)
+            data, v, now, shift = box.get("Data", box.get("BlockData")).view("u1").tolist(), [], 0, 0
+            for b in data:  # varints: 7 bits at a time
+                now |= (b & 127) << shift
+                shift += 7
+                if b < 128:
+                    v.append(now)
+                    now = shift = 0
+            names = {i: k for k, i in box["Palette"].items()}
+            pal = [_entry(names.get(i, "minecraft:air")) for i in range(max(names) + 1)]
+            parts.append(((0, 0, 0), [d[k] & 0xFFFF for k in ("Width", "Height", "Length")], pal, np.array(v)))
+        else:
+            raise ValueError(f"{path} is not a building file this can read (.nbt, .schem, .litematic)")
+        low = [min(p[0][i] for p in parts) for i in range(3)]
+        high = [max(p[0][i] + p[1][i] for p in parts) for i in range(3)]
+        if high[1] - low[1] > 256:
+            raise ValueError("higher than 256 blocks")
+        land = cls.blank(0, 0, high[0] - low[0], high[2] - low[2])
+        land.size = tuple(h - l for h, l in zip(high, low))
+        for corner, (w, h, l), pal, v in parts:
+            x, y, z = (c - o for c, o in zip(corner, low))
+            ids = np.array([land.id(block(e)) if block(e)["Name"] not in ("minecraft:structure_void", "minecraft:jigsaw") else 0 for e in pal], "u2")[v].reshape(h, l, w)
+            spot = land.b[64 - land.y0 + y:64 - land.y0 + y + h, z:z + l, x:x + w]
+            spot[ids != 0] = ids[ids != 0]
+        return land
+
     def id(self, state):
         key = state["Name"] + "".join(f",{k}={v}" for k, v in sorted(state.get("Properties", {}).items()))
         if key not in self.ids:
@@ -172,6 +229,16 @@ class Land:
     def like(self, *words):
         """For every block: does its name end with one of the words?"""
         return np.array([s["Name"].endswith(words) for s in self.states])[self.b]
+
+    def swap(self, **blocks):
+        """Another block in place of one Mine-imator does not know: land.swap(**{"mod:marble": "quartz_block", "mod:rope": "air"}). Returns how many."""
+        n = 0
+        for i, s in enumerate(list(self.states)):
+            if new := blocks.get(s["Name"]) or blocks.get(s["Name"].removeprefix("minecraft:")):
+                here = self.b == i
+                n += int(here.sum())
+                self.b[here] = 0 if new == "air" else self.id(state(new))
+        return n
 
     def ground(self):
         """Height of the soil or rock in every column, below plants, trees and water."""

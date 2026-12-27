@@ -56,12 +56,19 @@ class Worker(threading.Thread):
             if job["state"] == "stopped":
                 continue
             try:
+                from .background import App  # Windows only; the other tools work without it
                 if not self.app or not self.app.alive():
-                    from .background import App  # Windows only; the other tools work without it
                     job["state"] = "starting Mine-imator"
                     self.app = App()
                 job["state"] = "opening the project"
-                self.app.open(name, **changes)
+                try:
+                    self.app.open(name, **changes)
+                except TimeoutError:  # now and then it misses a click: once more with a fresh copy
+                    if job["state"] == "stopped":
+                        raise
+                    self.close()
+                    self.app = App()
+                    self.app.open(name, **changes)
                 job["state"] = "starting the export"
                 job["result"] = self.app.export(out, high, lambda s: job.update(state=s))
                 if not str(out).startswith(str(TMP)):
@@ -70,9 +77,19 @@ class Worker(threading.Thread):
                 job["state"] = "done"
             except Exception as e:
                 if job["state"] != "stopped":
-                    job["state"] = f"failed: {e}"
+                    job["state"] = f"failed: {e}{self.picture()}"
                 self.close()  # start clean next time
             job["done"].set()
+
+    def picture(self):
+        """What the hidden program shows, saved for finding out why something failed."""
+        try:
+            from PIL import Image
+            out = TMP / f"failed-{time.time_ns()}.png"
+            Image.fromarray(self.app.shot(self.app.h)).save(out)
+            return f" (what it showed: {out})"
+        except Exception:
+            return ""  # closed already, or not started
 
     def close(self):
         app, self.app = self.app, None
@@ -101,11 +118,13 @@ def doctor():
 
 
 def guide(topic=""):
-    text = "\n".join((HERE / "docs" / f).read_text(encoding="utf-8") for f in ("GUIDE.md", "APP.md"))
+    text = "\n".join((HERE / "docs" / f).read_text(encoding="utf-8") for f in ("GUIDE.md", "MODS.md", "APP.md"))
     parts = [p for p in re.split(r"(?m)^(?=#{2,3} )", text) if p.startswith("##")]
     titles = [p.splitlines()[0].lstrip("# ") for p in parts]
     if topic == "all":
         return text
+    if topic.lower() in ("mods", "app"):
+        return (HERE / "docs" / f"{topic.upper()}.md").read_text(encoding="utf-8")
     if not topic:
         return parts[0] + "\nTopics: " + "; ".join(titles[1:]) + "\nAsk for one or more with `topic`, by a word from the title or the text, or 'all'."
     hits = [p for p, n in zip(parts, titles) if topic.lower() in n.lower()] or [p for p in parts if topic.lower() in p.lower()]
@@ -256,7 +275,7 @@ TOOLS = {  # function: what it does, its inputs, which are required
     build: ("Run a scene script, which writes its Mine-imator project. Give `script` (a file in scenes/, or a full path) with optional `args`, or `code` for a quick test. Overwrites that project.",
             {"script": S, "args": {**S, "description": "Space-separated, for example '1920 1080'"}, "code": {**S, "description": "Python, starting with: from mineimator import B, Project"}}, []),
     check: ("Look through a project for mistakes, at once and without rendering: every shot with who is in it, forgotten limbs that drift, sounds that clip, a camera inside a mob or under the ground.", {"project": S}, ["project"]),
-    preview: ("See frames of a project as one picture; without `frames`, the middle of every shot. Asking for more frames inside the same stretch is instant until the project is rebuilt.",
+    preview: ("See frames of a project as one picture; without `frames`, the middle of every shot. Everything from the first to the last of them is rendered: more frames inside that stretch are instant until the project is rebuilt, and with `high` keep them within about 40 frames.",
               {"project": S, "frames": {"type": "array", "items": I, "minItems": 1, "maxItems": 20}, "high": {**B, "description": "With real shadows and light; slower"}}, ["project"]),
     render: ("Render a project to an MP4 with sound, in the background. Never overwrites a file.",
              {"project": S, "out": {**S, "description": "New file name; lands in scenes/"}, "first": {**I, "description": "Only from this frame"}, "last": {**I, "description": "up to and including this one"}, "draft": {**B, "description": "Fast, without high quality light"}}, ["project", "out"]),

@@ -275,8 +275,12 @@ class App:
         self.click(h, x, y)
         self.dialog(out)
         self.wait(lambda: "%" in text(h) or out.exists(), 60, "the export to start")
-        while "%" in text(h):
-            tell(text(h).split(" - ")[0])
+        quiet = 0
+        while quiet < 6:  # a heavy frame can leave the title empty for a moment: only two seconds without % mean finished
+            now = text(h)
+            quiet = 0 if "%" in now else quiet + 1
+            if not quiet:
+                tell(now.split(" - ")[0])
             time.sleep(.3)
         got = self.wait(lambda: probe(out), 20, "the finished video")
         if "24/1" not in got:

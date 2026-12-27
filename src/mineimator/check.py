@@ -84,6 +84,9 @@ def project(d):
     if len(ck) == 1:  # a camera that never moves films until the last thing has happened
         end = max(ks[-1][0] for t in lines if t["type"] != "audio" and (ks := every[t["id"]]))
         shots = [(ck[0][0], end)]
+    late = max(((ks[-1][0], t["name"]) for t in lines if t["type"] != "audio" and (ks := every[t["id"]])), default=(0, ""))
+    if len(ck) > 1 and late[0] > end + fps:
+        problems.append(f"the film runs on to frame {late[0]}, {(late[0] - end) / fps:.1f} s after the camera's last key, because of {late[1]}")
     if ck[0][0] > 0:
         problems.append(f"the camera's first key is at frame {ck[0][0]}, not 0")
 

@@ -42,7 +42,7 @@ Both settings can be left out. `MINEIMATOR_WORK` is the folder that holds `scene
 | `catalog` | Names of 68 mobs, all blocks, items, particles and scenery, with settings and body parts |
 | `build` | Runs a scene script, which writes the Mine-imator project |
 | `check` | Finds mistakes at once, without rendering: who is in every shot, limbs that drift, sounds that clip, a camera inside a mob |
-| `preview` | Chosen frames, or the middle of every shot, as one picture |
+| `preview` | Chosen frames, or the middle of every shot, as one picture. It renders everything between the first and the last one, so with `high` keep them close together |
 | `render`, `status`, `stop` | MP4 with sound in the background; a finished film is checked for loudness, black and frozen parts |
 | `projects` | Lists the Mine-imator projects |
 
@@ -61,9 +61,14 @@ p.save()
 The result is a normal project: open it in Mine-imator and go on by hand if you like. The whole guide: [GUIDE.md](src/mineimator/docs/GUIDE.md).
 Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures`.
 
+**Mods, texture packs, skins, your own world, downloaded buildings, models from Blockbench:** [MODS.md](src/mineimator/docs/MODS.md) says how, with what works and what doesn't.
+
+![Six test shots: mod blocks, a mob model that acts, a poster and a font, a skin, a world with mod blocks, building files](docs/mods.jpg)
+
 ## Good to know
 - Times on the test computer: 45 to 80 s for the first preview, then about 12 s for another project; 60 frames in 1080p high quality about a minute.
 - **Building overwrites** the project of the same name. Previews and renders work on a copy; a render never overwrites a film.
+- If the hidden program gets stuck, the message names a picture of what it showed. Add that to a bug report.
 - A scene is a Python program and runs with your rights, like any script. Only build scenes you trust.
 - `check` knows positions, not walls. Look at a preview too.
 - It presses Mine-imator's buttons at measured places, so another version of the program can break rendering. Writing projects would still work.

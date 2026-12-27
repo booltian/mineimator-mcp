@@ -1,8 +1,17 @@
 """Everything that can be checked without starting Mine-imator (it does have to be installed). python tests/test_scene.py"""
 import json
+import os
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
+from unittest import mock
 
+import numpy as np
+from PIL import Image
+
+import buildings
+from mineimator import mods
 from mineimator import Face, Project, hop, look
 from mineimator import check, server
 from mineimator.scene import assets
@@ -46,6 +55,8 @@ def film(mistakes):
     if not mistakes:
         z["head"].key(90)
     z["head"].key(100, rot_z=80)
+    if mistakes:
+        c["head"].key(0).key(300)
     cam = p.camera().look(0, (0, 100, 30), (0, 0, 16)).look(49, (0, 90, 30), (0, 0, 16), "instant")
     if mistakes:
         cam.look(50, (0, 0, 20), (0, -50, 20)).look(80, (0, 0, 20), (0, -50, 20), "instant")
@@ -58,18 +69,62 @@ def film(mistakes):
     return check.project(p.data)
 
 
+def test_depth():
+    p = Project("selfcheck")
+    assert p.char("slime")["body"].d["depth"] == 1 and "depth" not in p.char("zombie")["head"].d
+
+
 def test_check():
     shots, problems = film(False)
     assert shots == [(0, 49, ["zombie"]), (50, 100, ["creeper"])] and not problems, (shots, problems)
     shots, problems = film(True)
     text = "\n".join(problems)
-    for word in ("head drifts", "sounds together", "camera is inside zombie", "no mob in the middle"):
+    for word in ("head drifts", "sounds together", "camera is inside zombie", "no mob in the middle", "runs on to frame 300"):
         assert word in text, (word, text)
 
 
 def test_land():
     land = Land.flat(0, 0, 32, 32, 70)
     assert (land.ground() == 70).all() and land.level((16, 16), (4, 4)) == 70
+
+
+def test_buildings():
+    made = buildings.house()
+    names = lambda land: np.array([s["Name"] + str(sorted(s.get("Properties", {}).items())) for s in land.states])[land.b]
+    with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, MINEIMATOR_WORK=folder):
+        for f in buildings.write(made, Path(folder)):
+            assert (names(Land.file(f)) == names(made)).all(), f"{f.name} came back different"
+            assert len(Project("selfcheck").scenery(f).p.data["resources"]) == 1, "a building goes in as a small world"
+
+
+def test_mods():
+    land = Land.flat(0, 0, 16, 16)
+    land.b[70, 3, 3] = land.id({"Name": "somemod:marble"})
+    assert mods.unknown(land) == {"somemod:marble": 1}
+    land.swap(**{"somemod:marble": "quartz_block"})
+    assert not mods.unknown(land) and land.states[land.b[70, 3, 3]]["Name"] == "minecraft:quartz_block"
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        Image.new("RGBA", (16, 16), "red").save(folder / "red.png")
+        (folder / "box.json").write_text(json.dumps({"textures": {"a": "block/red"}, "elements": [{"from": [0, 0, 0], "to": [8, 8, 8], "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#a"}}}]}))
+        geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.x", "texture_width": 16, "texture_height": 16}, "bones": [
+            {"name": "body", "pivot": [0, 0, 0], "cubes": [{"origin": [-2, 0, -2], "size": [4, 4, 4], "uv": [0, 0]}]}, {"name": "head", "parent": "body", "pivot": [0, 4, 0], "cubes": [{"origin": [-2, 4, -2], "size": [4, 4, 4], "uv": [0, 8]}]}]}]}
+        (folder / "x.geo.json").write_text(json.dumps(geo))
+        p = Project("selfcheck")
+        p.model(folder / "box.json")
+        m = p.model(folder / "x.geo.json", texture=folder / "red.png")
+        assert m["head"].d["parent"] == m["body"].id
+        model = next(json.loads(v[0]) for k, v in p.files.items() if k.endswith(".mimodel"))
+        for k, v in p.files.items():  # the converted one, saved by hand, opens as a .mimodel of one's own
+            (folder / k).write_bytes(v[0])
+        q = Project("selfcheck 2")
+        assert "head" in q.model(folder / next(k for k in p.files if k.endswith(".mimodel"))).parts and model["name"]
+        try:
+            (folder / "lost.json").write_text(json.dumps({"textures": {"a": "block/blue"}, "elements": []}))
+            Project("selfcheck 3").model(folder / "lost.json")
+            raise AssertionError("a missing picture must be told")
+        except (ValueError, FileNotFoundError) as e:
+            assert "blue" in str(e)
 
 
 def test_server():
@@ -84,6 +139,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_check, test_land, test_server, check_structures):
+    for f in (test_scene, test_depth, test_check, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")
