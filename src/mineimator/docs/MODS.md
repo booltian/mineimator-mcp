@@ -1,6 +1,6 @@
 # Mods, texture packs, skins and your own worlds
 
-Everything here was seen in a picture on 2026-12-26: `tests/feature_reel_3.py` makes its own small mod, pack, skin and world, so nothing has to be downloaded to try it.
+Everything here was seen in a picture on 2026-12-26: `tests/feature_reel_3.py` makes its own small mod, pack, skin and world, so nothing has to be downloaded to try it. `tests/real_files.py` does the same with two mods, a skin and a city by other people; it says where they are.
 **First ask who made it.** A mod, pack, skin or map keeps its author's licence, also inside a film. Never put someone's files in a repository.
 
 ### Which one do I need
@@ -33,10 +33,12 @@ owl = p.model((mod, "assets/birds/geo/owl.geo.json"), texture="assets/birds/text
 ```
 - `python -m mineimator.mods list the-mod.jar` lists the blocks that work, the ones that don't with the reason, and the mobs.
 - Nothing in the `.jar` is run. Only pictures and `.json` files are read.
-- `tint="#7DB24C"` colours what the game colours by itself, such as leaves and grass.
+- `tint="#7DB24C"` colours what the game colours by itself. Without it plants turn green and dyed things white, so give a lampshade its colour here: `tint="#B02E26"`.
+- Blocks with several states want all of them: `facing="north", horizontal_connection="single"`. Leave one out and the message lists what there is.
 - **Only works when the shape is a file.** Many mods build their mobs, chests and machines in program code; those can't be read. Nearly all plain blocks and mobs made with GeckoLib can.
-- A mod's own animations are not taken over: act it yourself, like any mob.
-- Tried with a made-up mod and with 2802 of Minecraft 26.3's own block models (114 more are drawn by the game's code: air, chests, skulls). A downloaded mod was not tried yet.
+- A mod's own animations are not taken over: act it yourself, like any mob. A wing that disappears has turned into the body: other sign.
+- Tried with a made-up mod and with 2802 of Minecraft 26.3's own block models (114 more are drawn by the game's code: air, chests, skulls).
+- Real mods: [Untitled Duck Mod](https://modrinth.com/mod/untitled-duck-mod) 2.0.0, goose and duck with every part moving. [Lucky's Cozy Home](https://modrinth.com/mod/cozy-home) 1.1.20: 218 of 277 blocks (desks, lamps, tables); its chairs, sofas and wall clocks are drawn by the mod's code.
 
 ### Texture packs
 - The pack goes on every block, mob, item and place; not on shapes, sky and particles.
@@ -53,6 +55,7 @@ A skin is 64 x 64. Take a player's from the game's own textures and paint on it:
 2. Stand in the place, press F3, and note the block position. Then copy the part you need: `python -m mineimator.world_map convert <region> worlds/mine/region x0 z0 x1 z1`.
 3. A map of it: `python -m mineimator.world_map worlds/mine/region map.png`.
 4. `p.world("worlds/mine/region", (x0, y0, z0), (x1, y1, z1), origin=(x, y, z))`. More in "Real Minecraft worlds" of this guide: levelling, villages, turning.
+- Builders' worlds often hold marker blocks for tools (ore blocks at corners, striped edges). Take them out of your copy: `land.swap(emerald_block="air")`, `land.save(...)`. It changes that block everywhere, so look for it in the walls first.
 - A server's world: ask its owner for the world folder. Bedrock worlds have to be converted to Java first (not tried).
 
 ### A world with mods in it

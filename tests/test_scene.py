@@ -95,6 +95,46 @@ def test_check():
         assert word in text, (word, text)
 
 
+def test_block_size():
+    """Mine-imator drops the part of a size behind the point."""
+    p = Project("selfcheck")
+    o = p.block("planks", (5.6, 0, 1), (6.2, 1, 4.6))
+    assert p.data["templates"][-1]["block"]["repeat"] == [7, 5, 1] and abs(o.last["SCA_X"] * 7 - 6.2) < .01 and abs(o.last["SCA_Z"] * 5 - 4.6) < .01 and "SCA_Y" not in o.last
+    assert not any(k.startswith("SCA") for k in p.block("planks", (0, 0, 0), (2, 1, 3)).last)
+
+
+def test_slim_skin():
+    with tempfile.TemporaryDirectory() as folder:
+        for kind in ("wide", "slim"):
+            img = Image.new("RGBA", (64, 64), "red")
+            if kind == "slim":
+                img.paste((0, 0, 0, 0), (54, 20, 56, 32))
+            img.save(Path(folder) / f"{kind}.png")
+            p = Project("selfcheck")
+            p.char("human", skin=str(Path(folder) / f"{kind}.png"))
+            assert next(t for t in p.data["templates"] if t["type"] == "char")["model"]["state"]["type"] == kind
+
+
+def test_walls():
+    """Steve half in a step, once as a block and once in a turned world; beside it he is fine."""
+    with tempfile.TemporaryDirectory() as folder:
+        land = Land.blank(-8, -8, 8, 8)
+        land.b[64 - land.y0, 3 - land.z0, 4 - land.x0] = land.id({"Name": "minecraft:oak_planks"})  # x 4 to 5, z 3 to 4
+        land.b[64 - land.y0, 0 - land.z0, 0 - land.x0] = land.id({"Name": "minecraft:poppy"})
+        land.save(Path(folder))
+        for turn, at in ((0, (4.5, 3.5)), (90, (3.5, -4.5)), (-90, (-3.5, 4.5)), (None, (4.5, 3.5))):
+            for away, found in ((0, 1), (1.5, 0)):
+                p = Project("walls")
+                if turn is None:
+                    p.block("planks", (4, 3, 0))
+                else:
+                    p.world(Path(folder), (-8, 63, -8), (8, 70, 8), (0, 64, 0), turn=turn)
+                p.char("human", "Steve").at((at[0] + away) * 16, at[1] * 16, 0), p.char("human", "Alex").at(8, 8, 0)
+                p.camera().look(0, (0, 200, 30), (0, 0, 16)).key(10)
+                got = [x for x in check.project(p.data)[1] if "stands in" in x]
+                assert len(got) == found and all("Steve stands in" in x and "planks" in x for x in got), (turn, away, got)
+
+
 def test_land():
     land = Land.flat(0, 0, 32, 32, 70)
     assert (land.ground() == 70).all() and land.level((16, 16), (4, 4)) == 70
@@ -151,6 +191,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_depth, test_save_button, test_check, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (test_scene, test_depth, test_save_button, test_check, test_block_size, test_slim_skin, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")

@@ -115,7 +115,8 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
 - `f.pose(frame, gaze=(0, -.6), lids=.5, brow=25, eyes=1.2, mouth=(4, 2))`: brow above 0 is angry, below 0 worried. Give only what changes; repeat a pose to hold it.
 
 ### Other skins (R18)
-- `p.char("human", skin=path)` takes any player skin `.png`. Minecraft's own (alex, zuri, makena and more) are in `textures/entity/player/wide`.
+- `p.char("human", variant="alex", type="slim")`: Minecraft's own nine players: steve, alex, zuri, sunny, noor, makena, kai, efe, ari. `type` is `"wide"` (arms of 4 pixels) or `"slim"` (3).
+- `p.char("human", skin="me.png")` takes any player skin. Thin arms are seen in the picture itself; say `type="wide"` or `"slim"` if it guesses wrong.
 
 ### Limbs that reach, and routes (R15, R16)
 - `steve["right_arm"].key(0, ik_target=ball)`: the hand follows the object `ball` and the elbow bends by itself. Works for legs too. Out of reach, the arm just points at it.

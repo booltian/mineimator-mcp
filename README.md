@@ -41,7 +41,7 @@ Both settings can be left out. `MINEIMATOR_WORK` is the folder that holds `scene
 | `guide` | Tested values for posing, walking, camera, light, faces, worlds, particles, sound |
 | `catalog` | Names of 68 mobs, all blocks, items, particles and scenery, with settings and body parts |
 | `build` | Runs a scene script, which writes the Mine-imator project |
-| `check` | Finds mistakes at once, without rendering: who is in every shot, limbs that drift, sounds that clip, a camera inside a mob |
+| `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall, limbs that drift, sounds that clip, a camera inside a mob |
 | `preview` | Chosen frames, or the middle of every shot, as one picture. It renders everything between the first and the last one, so with `high` keep them close together |
 | `render`, `status`, `stop` | MP4 with sound in the background; a finished film is checked for loudness, black and frozen parts |
 | `projects` | Lists the Mine-imator projects |
@@ -70,7 +70,7 @@ Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures
 - **Building overwrites** the project of the same name. Previews and renders work on a copy; a render never overwrites a film.
 - If the hidden program gets stuck, the message names a picture of what it showed. Add that to a bug report.
 - A scene is a Python program and runs with your rights, like any script. Only build scenes you trust.
-- `check` knows positions, not walls. Look at a preview too.
+- `check` finds bodies and legs inside blocks, not hands, faces or things that hide the joke. Look at a preview too.
 - It presses Mine-imator's buttons at measured places, so another version of the program can break rendering. Writing projects would still work.
 
 ## Tests

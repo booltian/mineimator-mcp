@@ -3,7 +3,8 @@
 python -m mineimator.check "Project name"      shots, who is in the picture, likely mistakes
 python -m mineimator.check film.mp4            loudness, black and frozen parts
 
-It knows positions, not walls: a mob behind a house counts as seen. Moves are taken as straight and folders as not turned, so "who" is a good guess.
+"Who" is a good guess: a mob behind a house counts as seen, moves are taken as straight and folders as not turned.
+Mobs standing in walls, steps and pillars are found in worlds (p.world) and plain blocks (p.block), not in ready-made scenery; reaching arms are not looked at.
 """
 import json
 import math
@@ -11,6 +12,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import numpy as np
 
 from .config import HIDE, app
 
@@ -55,6 +58,75 @@ def cuts(ks):
         if b - a == 1 and any(abs(u.get(k, 0) - v.get(k, 0)) > 1 for k in ("POS_X", "POS_Y", "POS_Z", "ROT_X", "ROT_Z")):
             starts.append(b)
     return [(a, b - 1) for a, b in zip(starts, [*starts[1:], ks[-1][0] + 1])] if ks else []
+
+
+SOFT = ("air", "grass", "fern", "flower", "poppy", "dandelion", "cornflower", "tulip", "torch", "carpet", "rail", "fence", "door", "pane", "bars", "button", "lever", "sign", "slab", "stairs",
+        "vine", "sapling", "ladder", "water", "lantern", "chain", "banner", "rug", "candle", "pot", "plate", "string", "fire", "cobweb", "snow", "bush", "roots", "wheat", "carrots", "potatoes", "beetroots", "cane", "wall")
+BODY = {"enderman": (6, 42), "creeper": (3, 24), "slime": (3, 7), "spider": (6, 9), "chicken": (2, 9)}  # half as wide as this, this tall, in units; a little less than the real mob
+UPRIGHT = ("human", "zombie", "skeleton", "villager", "witch", "piglin", "husk", "stray", "drowned", "pillager", "vindicator", "evoker", "illusioner")
+
+
+def soft(name):
+    name = name.split(":")[-1]
+    return name != "grass_block" and any(re.search(rf"(^|_){w}(_|$)", name) for w in SOFT)
+
+
+def walls(d, every, by):
+    """For every land and block box: when it is there, and a function that names the solid block at a point of the scene, or None."""
+    from .world_map import Land
+    temps, res = ({x["id"]: x for x in d.get(k, [])} for k in ("templates", "resources"))
+    lands, out = {}, []
+    for t in d["timelines"]:
+        temp, ks = temps.get(t.get("temp"), {}), every[t["id"]]
+        up, at = by.get(t["parent"]), [value(ks, 0, "POS_" + a) for a in "XYZ"]
+        if t["type"] == "scenery" and (r := res.get(temp.get("scenery"), {})).get("type") == "fromworld" and any(Path(r["world_regions_dir"]).glob("*.mca")):
+            (x0, z0, y0), (x1, z1, _) = r["world_box_start"], r["world_box_end"]
+            where = r["world_regions_dir"]
+            land = lands[where] = lands.get(where) or Land(Path(where))
+            hard = np.array([not soft(s["Name"]) for s in land.states])
+            turn, base = (math.radians(value(every[up["id"]], 0, "ROT_Z")), [value(every[up["id"]], 0, "POS_" + a) for a in "XYZ"]) if up else (0, (0, 0, 0))
+
+            def block(x, y, z, land=land, hard=hard, turn=turn, base=base, at=at, mid=((x0 + x1) / 2, (z0 + z1) / 2, y0)):
+                x, y = x - base[0], y - base[1]
+                x, y = x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn)
+                i = [math.floor(v) for v in ((z - base[2] - at[2]) / 16 + mid[2] - land.y0, (y - at[1]) / 16 + mid[1] - land.z0, (x - at[0]) / 16 + mid[0] - land.x0)]
+                if all(0 <= k < n for k, n in zip(i, land.b.shape)) and hard[n := land.b[tuple(i)]]:
+                    return land.states[n]["Name"].split(":")[-1]
+        elif t["type"] == "block" and not up and not soft(temp.get("block", {}).get("name", "air")) and len(ks) < 3 and not any(value(ks, 0, "ROT_" + a) for a in "XYZ"):
+            b = temp["block"]
+            w, h, l = (n * value(ks, 0, "SCA_" + a, 1) for n, a in zip(b["repeat"] if b.get("repeat_enable") else (1, 1, 1), "XZY"))
+
+            def block(x, y, z, at=at, w=w * 8, l=l * 8, h=h * 16, name=b["name"]):
+                return name if abs(x - at[0]) < w and abs(y - at[1]) < l and 0 < z - at[2] < h else None
+        else:
+            continue
+        out.append((t, block))
+    return out
+
+
+def stuck(d, shots, every, by, seen):
+    """Mobs that stand in something solid: one line per mob and shot."""
+    solid, temps, out = walls(d, every, by), {x["id"]: x for x in d.get("templates", [])}, []
+    for m in d["timelines"]:
+        if m["type"] != "char" or m["parent"] not in ("root", None):
+            continue
+        name, ks = temps.get(m.get("temp"), {}).get("model", {}).get("name", ""), every[m["id"]]
+        half, tall = BODY.get(name) or ((6, 28) if name.endswith(UPRIGHT) else (2, 8))
+        for a, b in shots:
+            hits = {}
+            for f in sorted({*range(a, b, 6), b}):
+                if not seen(m, f) or max(abs(value(ks, f, k)) for k in ("ROT_X", "ROT_Y")) > 30:
+                    continue
+                x, y, z = (value(ks, f, "POS_" + k) for k in "XYZ")
+                turn, wide, high = math.radians(value(ks, f, "ROT_Z")), half * value(ks, f, "SCA_X", 1), tall * value(ks, f, "SCA_Z", 1)
+                for side in (-1, 0, 1):
+                    for up in (17 if name == "enderman" else 3, high / 2, high):  # crouching, his folded legs are under the floor
+                        for t, block in solid:
+                            if seen(t, f) and (what := block(x + side * wide * math.cos(turn), y - side * wide * math.sin(turn), z + up)):
+                                hits.setdefault(what, []).append(f)
+            for what, fs in hits.items():
+                out.append(f"frames {min(fs)}-{max(fs)}: {m['name']} stands in {what}")
+    return out
 
 
 def forward(ks, f):
@@ -131,6 +203,7 @@ def project(d):
         if value(every.get(next((t["id"] for t in lines if t["type"] == "background"), ""), []), mid, "BG_GROUND_SHOW", True) and at[2] < 0:
             problems.append(f"frame {mid}: the camera is under the ground")
 
+    problems += stuck(d, shots, every, by, seen)
     for t in lines:
         if t["type"] != "bodypart":
             continue

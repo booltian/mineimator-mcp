@@ -12,6 +12,7 @@ import zlib
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from .config import DATA, app, assets_dir, version, work
 
@@ -75,6 +76,14 @@ def _textures(model):
     """Every picture a .mimodel names, in its parts and shapes too."""
     found = {model["texture"]} if "texture" in model else set()
     return found.union(*(_textures(x) for x in (*model.get("parts", []), *model.get("shapes", []))))
+
+
+def _slim(skin):
+    """Skins for thin arms leave the fourth column of the arm empty."""
+    if not Path(skin).is_file():
+        return False  # _resource() says so, with the path
+    img = Image.open(skin).convert("RGBA")
+    return img.size[0] == img.size[1] and img.getpixel((54 * img.width // 64, 24 * img.width // 64))[3] == 0
 
 
 def _missing(what):
@@ -232,7 +241,9 @@ class Project:
         return root
 
     def char(self, name, label="", parent=None, skin=None, **state):
-        """`skin` is a player skin .png of your own, or the path of one of Minecraft's textures."""
+        """`skin` is a player skin .png of your own, or the path of one of Minecraft's textures. Thin arms (type="slim") are seen in the picture itself."""
+        if skin and name == "human" and "type" not in state and _slim(skin):
+            state["type"] = "slim"
         o = self._model("char", "char", name, label, parent, state)
         if skin:
             self.data["templates"][-1]["model_tex"] = self._resource("skin", skin, player_skin=name == "human")
@@ -285,13 +296,14 @@ class Project:
         root = Obj(self, "model", label, parent, temp=temp, parts=[], inherit=ROOT_INHERIT, scale_resize=True)
         return self._parts(root, model) if "parts" in model else root
 
-    def mod_block(self, jar, name, corner=(0, 0, 0), label="", parent=None, tint="#7DB24C", **state):
+    def mod_block(self, jar, name, corner=(0, 0, 0), label="", parent=None, tint=None, **state):
         """A block out of a mod's .jar (or a pack, or a Minecraft newer than Mine-imator's), as "mod:block", standing on `corner` (in blocks).
 
-        Directions are the world's: north is away from the camera, east is right. `tint` colours the parts the game colours by itself: leaves, grass.
+        Directions are the world's: north is away from the camera, east is right. `tint` colours the parts the game colours by itself: plants are green without it, dyed things such as a lampshade white.
         One block per call. `python -m mineimator.mods list <jar>` lists what can be used. Blocks drawn by the mod's own program have no model file.
         """
         from . import mods
+        tint = tint or ("#7DB24C" if re.search("leaves|grass|fern|vine|bush|cane|lily|stem|clover|petals", name) else "#FFFFFF")
         files = self.jars.setdefault(str(jar), mods.Files(jar))
         x, y, z = ((c + s) * B for c, s in zip(corner, (.5, .5, 0)))
         root = self.folder(label or name, parent).at(x, y, z)
@@ -320,12 +332,14 @@ class Project:
         return left
 
     def block(self, name, corner=(0, 0, 0), size=(1, 1, 1), label="", parent=None, **state):
-        """A box of blocks. `corner` is its lowest corner in blocks, `size` is in blocks along X, Y, Z."""
+        """A box of blocks. `corner` is its lowest corner in blocks, `size` is in blocks along X, Y, Z; 5.6 blocks are 6, a little squeezed."""
+        whole = [max(1, math.ceil(s - 1e-6)) for s in size]  # Mine-imator only repeats whole blocks and drops the rest without a word
+        squeeze = {f"sca_{a}": s / n for a, s, n in zip("xyz", size, whole) if abs(s - n) > 1e-6}
         temp = self._temp("block", block={
             **TEX, "name": name, "state": _state(_find("blocks", name), state), "randomize": False,
-            "repeat_enable": tuple(size) != (1, 1, 1), "repeat": [size[0], size[2], size[1]]})  # saved as X, up, Y
+            "repeat_enable": whole != [1, 1, 1], "repeat": [whole[0], whole[2], whole[1]]})  # saved as X, up, Y
         x, y, z = ((c + s / 2) * B for c, s in zip(corner, size))
-        return Obj(self, "block", label or name, parent, temp=temp).at(x, y, z - size[2] * B / 2)
+        return Obj(self, "block", label or name, parent, temp=temp).at(x, y, z - size[2] * B / 2, **squeeze)
 
     def scenery(self, name, label="", parent=None):
         """A building or landscape: a name from Mine-imator's Schematics folder ("Hamlet") or a path to a .schematic, .nbt, .schem or .litematic."""
