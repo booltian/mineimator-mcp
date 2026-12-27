@@ -45,6 +45,8 @@ owl = p.model((mod, "assets/birds/geo/owl.geo.json"), texture="assets/birds/text
 - Own pack: a `.zip` with `pack.mcmeta` and pictures under Minecraft's names, `assets/minecraft/textures/block/oak_planks.png`. Only the changed ones are needed. `texture_pack()` in `feature_reel_3.py` makes one in ten lines.
 - The game colours grass and leaves itself: a white `grass_block_top` turns out light green.
 - Packs in high resolution work, but load slower. Packs that need OptiFine or shaders lose that part.
+- **Flat colours without a downloaded pack**: `flat_pack()` in the skill's `blue_village.py` makes one from the textures of the game on this PC, 3 plain colours per block. For films; the pack itself holds Mojang's pictures and must not be passed on.
+- Untitled Duck Mod's goose brings its own honk: `assets/untitledduckmod/sounds/goose_honk_1.ogg` to 3 in the jar.
 - One pack for the whole film. Two looks in one film: render twice and cut.
 
 ### Your own skin

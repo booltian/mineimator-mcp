@@ -95,6 +95,14 @@ def test_check():
         assert word in text, (word, text)
 
 
+def test_switched_on_at_a_cut():
+    for on, before, told in ((10, 900, True), (8, 900, False), (10, 0, False)):  # the camera before the cut looked elsewhere; switched on in time; it looked there already
+        p = Project("selfcheck")
+        p.char("creeper").at(0, 0, 0, visible=False, ease="instant").key(on, "instant", visible=True).key(20)
+        p.camera().look(0, (before, 100, 20), (before, 0, 20)).look(9, (before, 100, 20), (before, 0, 20), "instant").look(10, (50, 100, 20), (0, 0, 20)).key(20)
+        assert any("switched on" in x for x in check.project(p.data)[1]) == told, (on, before)
+
+
 def test_block_size():
     """Mine-imator drops the part of a size behind the point."""
     p = Project("selfcheck")
@@ -219,6 +227,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_depth, test_save_button, test_check, test_block_size, test_slim_skin, test_game_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (test_scene, test_depth, test_save_button, test_check, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")

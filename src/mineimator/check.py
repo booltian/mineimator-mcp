@@ -177,22 +177,28 @@ def project(d):
         return True
     mobs = [t for t in lines if t["type"] == "char"]
     wide = d["project"]["video_width"] / d["project"]["video_height"]
+
+    def aim(m, f, then):
+        """Where the mob of frame f is for the camera of frame `then`: (the way to it, how deep in the picture, is it in the picture)."""
+        at, (fx, fy, fz) = eye(ck, then)
+        flat = math.hypot(fx, fy) or 1e-9
+        right, up = (fy / flat, -fx / flat, 0), (-fx * fz / flat, -fy * fz / flat, flat)
+        tan = math.tan(math.radians(value(ck, then, "CAM_FOV", 45)) / 2)
+        x, y, z = place(m, f)
+        v = x - at[0], y - at[1], z + 20 * value(every[m["id"]], f, "SCA_Z", 1) - at[2]  # about chest height
+        deep = v[0] * fx + v[1] * fy + v[2] * fz
+        return v, deep, deep > 0 and abs(sum(p * q for p, q in zip(v, right))) < deep * tan * wide and abs(sum(p * q for p, q in zip(v, up))) < deep * tan
     out = []
     for a, b in shots:
         mid, names = (a + b) // 2, []
-        at, (fx, fy, fz) = eye(ck, mid)
-        flat = math.hypot(fx, fy) or 1e-9
-        right, up = (fy / flat, -fx / flat, 0), (-fx * fz / flat, -fy * fz / flat, flat)
-        tan = math.tan(math.radians(value(ck, mid, "CAM_FOV", 45)) / 2)
+        at = eye(ck, mid)[0]
         for m in mobs:
             if not seen(m, mid):
                 continue
-            x, y, z = place(m, mid)
-            v = x - at[0], y - at[1], z + 20 * value(every[m["id"]], mid, "SCA_Z", 1) - at[2]  # about chest height
-            deep = v[0] * fx + v[1] * fy + v[2] * fz
+            v, deep, inside = aim(m, mid, mid)
             if deep < 4 and math.hypot(v[0], v[1]) < 8 and abs(v[2]) < 20:
                 problems.append(f"frame {mid}: the camera is inside {m['name']}")
-            elif deep > 0 and abs(sum(p * q for p, q in zip(v, right))) < deep * tan * wide and abs(sum(p * q for p, q in zip(v, up))) < deep * tan:
+            elif inside:
                 names.append((deep, m["name"]))
         names = [n for _, n in sorted(names)]
         out.append((a, b, names))
@@ -203,6 +209,12 @@ def project(d):
         if value(every.get(next((t["id"] for t in lines if t["type"] == "background"), ""), []), mid, "BG_GROUND_SHOW", True) and at[2] < 0:
             problems.append(f"frame {mid}: the camera is under the ground")
 
+    begins = {a for a, _ in shots[1:]}
+    for m in mobs:
+        for (_, u), (f, v) in zip(every[m["id"]], every[m["id"]][1:]):
+            # Mine-imator leaves out what the camera of the frame before did not have in its picture, and only looks again at things that are switched on
+            if f in begins and v.get("VISIBLE", True) and u.get("VISIBLE", True) is False and aim(m, f, f)[2] and not aim(m, f, f - 1)[2]:
+                problems.append(f"frame {f}: {m['name']} is switched on right at a cut and will be missing in that one frame; make it visible at {f - 2}, already in its new place")
     problems += stuck(d, shots, every, by, seen)
     for t in lines:
         if t["type"] != "bodypart":

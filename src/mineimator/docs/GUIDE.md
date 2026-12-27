@@ -142,6 +142,7 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
 ### Colour and look (shot 9)
 - Flash white: `mix_color="#FFFFFF", mix_percent=.75`. Half see-through: `alpha=.4` and `.set(depth=1)`, or the sky shows in place of the set behind it (slimes have it already). Tint: `rgb_add="#800000"`. Darken (soot): `rgb_mul="#6A6462"`.
 - `visible=False` hides an object and its parts.
+- **A mob switched on exactly at a camera cut is missing in that one frame**, if the camera before the cut didn't have its place in the picture: make it visible 2 frames earlier, already in its new place. `check` reports it. Pictures and worlds came on time.
 - On a character's own row these reach all its parts.
 
 ### Text and shapes (shot 10)
@@ -204,6 +205,7 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
   subprocess.run(["ffmpeg", "-y", "-ss", "20", "-t", "15", "-i", str(song), "-af", "afade=t=out:st=13:d=2", "-c:a", "libvorbis", "music.ogg"], check=True)
   p.sound("music.ogg", 0, .4)
   ```
+- **Music that fits the steps**: note blocks, `minecraft:note/bd`, `snare`, `bass`, `flute`, `trumpet`, `bell`, one note every 4 frames with `pitch=2 ** ((n - 12) / 12)` for a note block clicked `n` times. No song to cut, no rights to ask for.
 - One key per sound: every further key on it starts it again, so volume can't be faded with keys.
 - Loud sounds on the same frame add up and clip: keep the total under about 1.6.
 
