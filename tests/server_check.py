@@ -61,8 +61,8 @@ try:
     assert "1920,1080,24/1,10" in tool("status", wait=60)[0]["text"]
     whole = film.replace("check-", "check-whole-")
     tool("render", project="Server check", out=whole, draft=True)  # must not keep the selection of the one before
-    got = tool("status", wait=60)[0]["text"].split(whole)[1].split(",")[3].split(";")[0]
-    assert int(got) >= 48, got
+    got = tool("status", wait=60)[0]["text"].split(whole)[1]
+    assert "960,540,24/1" in got and int(got.split(",")[3].split(";")[0]) >= 48, got
     tool("render", bad=True, project="Server check", out=film)
     tool("preview", bad=True, project="No such project", frames=[1])
     tool("build", bad=True, code="1 / 0")

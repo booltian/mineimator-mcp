@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from . import __version__, check as checks, config
-from .config import HERE, HIDE, app, game_sounds, work as folder
+from .config import HERE, HIDE, app, game_sounds, small, work as folder
 
 IDLE = 600  # seconds without work before the hidden Mine-imator is closed
 TMP = Path(tempfile.mkdtemp(prefix="mineimator-"))
@@ -208,9 +208,7 @@ def preview(project, frames=None, high=False):
     frames = sorted({int(i) for i in frames})
     if not frames or frames[0] < 0 or len(frames) > 20:
         raise ValueError("give 1 to 20 frame numbers")
-    w, h = p["video_width"], p["video_height"]
-    k = 960 / max(w, h)
-    w, h = round(w * k / 2) * 2, round(h * k / 2) * 2
+    w, h = small(p["video_width"], p["video_height"])
     stamp = f.stat().st_mtime_ns
     film, first = next((v for (n, s, q, a, b), v in cache.items() if (n, s, q) == (project, stamp, high) and a <= frames[0] and b >= frames[-1]), (None, 0))
     if not film:
@@ -241,7 +239,7 @@ def preview(project, frames=None, high=False):
 
 
 def render(project, out, first=None, last=None, draft=False):
-    info(project)
+    _, p, _ = info(project)
     if (first is None) != (last is None):
         raise ValueError("give both first and last, or neither")
     if first is not None and not 0 <= first <= last:
@@ -251,7 +249,8 @@ def render(project, out, first=None, last=None, draft=False):
         raise ValueError(f"out must be an .mp4 in an existing folder; {path.parent} was looked for")
     if path.exists() or any(j["out"] == str(path) and not j["done"].is_set() for j in work.jobs):
         raise ValueError(f"{path} exists already; choose a new name")
-    work.add(project, path, not draft, first=first, last=last)
+    size = dict(zip(("width", "height"), small(p["video_width"], p["video_height"]))) if draft else {}
+    work.add(project, path, not draft, first=first, last=last, **size)
     return f"Started: {path}. Ask status for progress."
 
 
@@ -281,8 +280,8 @@ TOOLS = {  # function: what it does, its inputs, which are required
     check: ("Look through a project for mistakes, at once and without rendering: every shot with who is in it, forgotten limbs that drift, sounds that clip, a camera inside a mob or under the ground.", {"project": S}, ["project"]),
     preview: ("See frames of a project as one picture; without `frames`, the middle of every shot. Everything from the first to the last of them is rendered: more frames inside that stretch are instant until the project is rebuilt, and with `high` keep them within about 40 frames.",
               {"project": S, "frames": {"type": "array", "items": I, "minItems": 1, "maxItems": 20}, "high": {**B, "description": "With real shadows and light; slower"}}, ["project"]),
-    render: ("Render a project to an MP4 with sound, in the background. Never overwrites a file.",
-             {"project": S, "out": {**S, "description": "New file name; lands in scenes/"}, "first": {**I, "description": "Only from this frame"}, "last": {**I, "description": "up to and including this one"}, "draft": {**B, "description": "Fast, without high quality light"}}, ["project", "out"]),
+    render: ("Render a project to an MP4 with sound, in the background. Never overwrites a file. First with `draft` for the user's notes; in full quality only when they are happy with it.",
+             {"project": S, "out": {**S, "description": "New file name; lands in scenes/"}, "first": {**I, "description": "Only from this frame"}, "last": {**I, "description": "up to and including this one"}, "draft": {**B, "description": "Small (960 on the long side) and with plain light, but with all sound: a film of 30 s takes about a minute. Show the user this one first"}}, ["project", "out"]),
     status: ("How far the renders are.", {"wait": {**I, "description": "Wait up to this many seconds (100 at most) for them to finish"}}, []),
     stop: ("Stop all renders and close the hidden Mine-imator.", {}, []),
 }

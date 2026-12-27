@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import wave
 from pathlib import Path
 from unittest import mock
 
@@ -151,6 +152,29 @@ def test_game_sounds():
             config.game_sounds.cache_clear()
 
 
+def test_long_sounds():
+    """A sound of 5 s is reported; a piece of it is short and quiet at both ends."""
+    with tempfile.TemporaryDirectory() as folder:
+        song = Path(folder) / "mc_song.wav"
+        with wave.open(str(song), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(8000)
+            w.writeframes((np.sin(np.arange(40000) / 3) * 20000).astype("<i2").tobytes())
+        for cut, told in (({}, True), ({"start": 1, "length": 1.5}, False)):
+            p = Project("selfcheck")
+            p.camera().look(0, (0, 100, 20), (0, 0, 20)).key(200)
+            p.sound(song, 10, **cut)
+            file = Path(p.save(Path(folder) / str(told)))
+            said = check.ringing(file.parent, p.data, [(0, 40), (41, 200)])
+            assert bool(said) == told and (not told or "5.0 s, until frame 160, over 1 cut" in said[0]), said
+        piece = next(file.parent.glob("*.ogg"))
+        assert abs(check.seconds(piece) - 1.5) < .05
+        try:
+            p.sound(song, 0, length=.1)
+            raise AssertionError("too short to fade must be refused")
+        except ValueError as e:
+            assert "too short" in str(e)
+
+
 def test_walls():
     """Steve half in a step, once as a block and once in a turned world; beside it he is fine."""
     with tempfile.TemporaryDirectory() as folder:
@@ -227,6 +251,6 @@ def test_server():
 
 
 if __name__ == "__main__":
-    for f in (test_scene, test_depth, test_save_button, test_check, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
+    for f in (test_scene, test_depth, test_save_button, test_check, test_switched_on_at_a_cut, test_block_size, test_slim_skin, test_game_sounds, test_long_sounds, test_walls, test_land, test_buildings, test_mods, test_server, check_structures):
         f()
     print("ok")

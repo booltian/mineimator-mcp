@@ -15,6 +15,12 @@ DATA = HERE / "data"
 HIDE = 0x08000000 if sys.platform == "win32" else 0  # no console window for helper programs
 
 
+def small(w, h):
+    """The size of previews and drafts: 960 on the long side."""
+    k = min(1, 960 / max(w, h))
+    return round(w * k / 2) * 2, round(h * k / 2) * 2
+
+
 def work():
     return Path(os.environ.get("MINEIMATOR_WORK") or Path.cwd()).resolve()
 

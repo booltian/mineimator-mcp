@@ -41,9 +41,9 @@ Both settings can be left out. `MINEIMATOR_WORK` is the folder that holds `scene
 | `guide` | Tested values for posing, walking, camera, light, faces, worlds, particles, sound |
 | `catalog` | Names of 68 mobs, all blocks, items, particles, scenery and the sounds of your own Minecraft, with settings and body parts |
 | `build` | Runs a scene script, which writes the Mine-imator project |
-| `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall, limbs that drift, sounds that clip, a camera inside a mob |
+| `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall, limbs that drift, sounds that clip or go on for long, a camera inside a mob |
 | `preview` | Chosen frames, or the middle of every shot, as one picture. It renders everything between the first and the last one, so with `high` keep them close together |
-| `render`, `status`, `stop` | MP4 with sound in the background; a finished film is checked for loudness, black and frozen parts |
+| `render`, `status`, `stop` | MP4 with sound in the background, with `draft` a small quick one for notes first; a finished film is checked for loudness, black and frozen parts |
 | `projects` | Lists the Mine-imator projects |
 
 ## A scene

@@ -11,6 +11,7 @@ import math
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ import numpy as np
 from .config import HIDE, app
 
 LOUD = 1.6       # sounds that start together add up; above this they clip
+LONG = 3.0       # seconds: a sound that plays longer than this was probably meant to be shorter
 DRIFT = 2.0      # seconds: a limb that takes longer than this for one move was probably forgotten
 MIXED = 25       # degrees a limb has to turn in that time to count
 
@@ -238,9 +240,30 @@ def project(d):
     return out, problems
 
 
+def seconds(path):
+    """How long a sound file is; 0 if ffprobe can't tell."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, stdin=subprocess.DEVNULL, creationflags=HIDE)
+    return float(r.stdout) if re.fullmatch(r"[\d.]+\s*", r.stdout) else 0
+
+
+def ringing(folder, d, shots):
+    """Sounds that go on for long: their first frame says nothing about how loud they get later."""
+    files, fps, out = {r["id"]: r["filename"] for r in d["resources"] if r["type"] == "sound"}, d["project"]["tempo"], []
+    with ThreadPoolExecutor() as pool:
+        long = dict(zip(files, pool.map(lambda f: seconds(folder / f), files.values())))
+    for t in d["timelines"]:
+        for f, v in keys(t) if t["type"] == "audio" else ():
+            time = long.get(v.get("SOUND_OBJ"), 0) / (v.get("SOUND_PITCH") or 1)
+            last = round(f + time * fps)
+            if time > LONG:
+                out.append(f"frame {f}: {t['name']} goes on for {time:.1f} s, until frame {last}, over {sum(f < s[0] <= last for s in shots)} cut(s); fine for music, else cut it: p.sound(..., length=1.5)")
+    return out
+
+
 def report(name):
-    _, d = load(name)
+    file, d = load(name)
     shots, problems = project(d)
+    problems += ringing(file.parent, d, shots)
     fps = d["project"]["tempo"]
     text = [f"{name}: {len(shots)} shots"] + [f"  {a}-{b} ({(b - a + 1) / fps:.1f} s): {', '.join(who[:8]) or 'nobody'}{f' and {len(who) - 8} more' if len(who) > 8 else ''}" for a, b, who in shots]
     return "\n".join(text + [f"{len(problems)} thing(s) to look at:" if problems else "nothing suspicious found; still look at a preview"] + [f"  {p}" for p in problems[:40]])

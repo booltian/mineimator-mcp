@@ -1,7 +1,7 @@
 """Runs Mine-imator on a second Windows desktop, so it never takes the user's screen, mouse or keyboard.
 
     python -m mineimator.background "Mob knocking" scenes/film.mp4          full quality
-    python -m mineimator.background "Mob knocking" scenes/draft.mp4 draft   without high quality rendering
+    python -m mineimator.background "Mob knocking" scenes/draft.mp4 draft   small and quick, to judge before the full quality
 
 Everything goes to that one copy as window messages. Only the copy started here is ever touched or closed.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .config import HIDE, app
+from .config import HIDE, app, small
 
 user, gdi, kernel = c.WinDLL("user32", use_last_error=True), c.WinDLL("gdi32"), c.WinDLL("kernel32", use_last_error=True)
 NAME = "Mineimator"
@@ -308,6 +308,11 @@ class App:
         return got
 
 
+def size(name):
+    p = json.loads((app() / "Projects" / name / f"{name}.miproject").read_text(encoding="utf-8-sig"))["project"]
+    return p["video_width"], p["video_height"]
+
+
 def probe(film):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height,r_frame_rate,nb_frames", "-of", "csv=p=0", str(film)], capture_output=True, text=True, stdin=subprocess.DEVNULL, creationflags=HIDE)
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -317,6 +322,7 @@ if __name__ == "__main__":
     name, out = sys.argv[1:3]
     if Path(out).exists():
         raise FileExistsError(out)
+    draft = "draft" in sys.argv[3:]
     with App() as a:
-        a.open(name)
-        print(out, a.export(out, "draft" not in sys.argv[3:], lambda s: print(s, end="\r", flush=True)))
+        a.open(name, *(small(*size(name)) if draft else ()))
+        print(out, a.export(out, not draft, lambda s: print(s, end="\r", flush=True)))

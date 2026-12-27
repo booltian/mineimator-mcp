@@ -3,19 +3,22 @@
 Z is up, 16 units = 1 block, characters face +Y. Every feature here is shown in docs/GUIDE.md with how it was tested.
 """
 import difflib
+import functools
 import io
 import json
 import math
 import random
 import re
 import shutil
+import subprocess
+import tempfile
 import zlib
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from .config import DATA, app, assets_dir, game_sounds, version, work
+from .config import DATA, HIDE, app, assets_dir, game_sounds, version, work
 
 B = 16  # one block
 
@@ -477,13 +480,22 @@ class Project:
                     if d.get(k) == "default":
                         d[k] = res
 
-    def sound(self, path, frame=0, volume=1.0, pitch=1.0):
-        """`path` is a sound file of your own, or one of Minecraft's as "minecraft:mob/villager/no1", taken from the game on this PC."""
-        if str(path).startswith("minecraft:"):
+    def sound(self, path, frame=0, volume=1.0, pitch=1.0, start=0, length=None, fade=.1):
+        """`path` is a sound file of your own, or one of Minecraft's as "minecraft:mob/villager/no1", taken from the game on this PC.
+
+        `start` and `length` (seconds of the file) take a piece out of a long one, music too; it comes and goes over `fade` seconds.
+        """
+        if game := str(path).startswith("minecraft:"):
             name, sounds = str(path).removeprefix("minecraft:").removesuffix(".ogg"), game_sounds()
             if name not in sounds:
                 raise ValueError(f"Minecraft has no sound {name}; nearest: {', '.join(difflib.get_close_matches(name, sounds, 6, .4))}")
-            res = self._made(f"mc_{name.replace('/', '_')}.ogg", sounds[name].read_bytes(), "sound")
+            source, label = sounds[name], f"mc_{name.replace('/', '_')}"
+        else:
+            source, label = Path(path), Path(path).stem
+        if start or length:
+            res = self._made(f"{label}_{start}_{length}_{fade}.ogg", _piece(source, start, length, fade), "sound")
+        elif game:
+            res = self._made(f"{label}.ogg", source.read_bytes(), "sound")
         else:
             res = self._resource("sound", path)
         return Obj(self, "audio", Path(path).stem).key(frame, "linear", sound_obj=res, sound_volume=volume, sound_pitch=pitch)
@@ -496,6 +508,24 @@ class Project:
         f = out / f"{self.name}.miproject"
         f.write_text(json.dumps(self.data, indent="\t"), encoding="utf-8")
         return f
+
+
+@functools.cache
+def _piece(source, start, length, fade):
+    """A piece of a sound file as .ogg, faded in and out."""
+    if not Path(source).is_file():
+        raise ValueError(f"no file {source}")
+    if length is not None and length < 2 * fade:
+        raise ValueError(f"length={length} is too short for fading in and out over {fade} s")
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "piece.ogg"
+        # turned round to fade the end, so that it also works without knowing how long the file is
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), *(["-t", str(length)] if length else []), "-i", str(source), "-vn",
+                            "-af", f"afade=d={float(fade)},areverse,afade=d={float(fade)},areverse", "-c:a", "libvorbis", "-q:a", "5", str(out)],
+                           capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL, creationflags=HIDE)
+        if r.returncode or not out.is_file():
+            raise ValueError(f"ffmpeg could not cut {source}: {r.stderr[-300:]}")
+        return out.read_bytes()
 
 
 def look(src, dst, roll=0):

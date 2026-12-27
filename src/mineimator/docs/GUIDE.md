@@ -95,7 +95,7 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 - **Players, villagers and witches are drawn at `sca_x=sca_y=sca_z=.9375` in the game**; Mine-imator shows them full size. A villager is then 34 units high and his head sticks into the wall over a 2-block (32 units) door. Set the scale.
 - A door that opens: two `p.block("door", half="lower"/"upper", facing="north", hinge="right")` in a folder that sits on the hinge; turn the folder with `rot_z=-92`. A second folder at the foot of the door, `rot_y=90`, makes it fall in. `facing="north"` here looks to the right of the picture.
 - A mob that only acts later: key all its parts at frame 0 and again just before it starts, or it drifts slowly into the first pose.
-- **Exporting without the screen**: `python -m mineimator.background "Mob knocking" scenes/x.mp4 [draft]`. It runs its own Mine-imator on a second Windows desktop and presses the buttons with window messages. Same picture and sound as an export by hand. It never overwrites a video. The `mineimator` tools do the same and keep Mine-imator loaded between calls; `preview` shows chosen frames as one picture. Both work on a copy, `_hidden.miproject`, so the project itself is never touched. The screen must be 1920x1080 or larger, with Windows scaling at 100%.
+- **Exporting without the screen**: `python -m mineimator.background "Mob knocking" scenes/x.mp4 [draft]`. It runs its own Mine-imator on a second Windows desktop and presses the buttons with window messages. Same picture and sound as an export by hand. It never overwrites a video. `draft` makes it small (960 on the long side) with plain light and all sound, about ten times as quick: for notes, before the full quality. The `mineimator` tools do the same and keep Mine-imator loaded between calls; `preview` shows chosen frames as one picture. Both work on a copy, `_hidden.miproject`, so the project itself is never touched. The screen must be 1920x1080 or larger, with Windows scaling at 100%.
 - **Render only one shot**: put `region_start` and `region_end` (both included) in `p.data["project"]["timeline"]`; the export box then does only those frames. `python mob_knocking.py 1920 1080 348 397` is the enderman shot, about a minute.
 - Tall mob behind a low door: crouch him, don't sink him into the floor. `CROUCH` in `mob_knocking.py` has the angles; tilt the `mouth` part back, not the `head`, because the head hangs on it.
 - A villager's folded arms are 15 units wide and an open door leaves 13: `villager["arms"]` with `sca_x=.8`, standing 1.6 away from the door.
@@ -197,14 +197,8 @@ More, with mods, own models, posters and own worlds: `guide("mods")`, the file M
 ### Sound (shot 12)
 - `p.sound(path, frame, volume, pitch)` starts on the exact frame. The file is copied into the project folder. `.ogg`, `.mp3` and `.wav` work.
 - **Minecraft's own sounds:** `p.sound("minecraft:mob/villager/no1", 24)`, taken from the game on this PC (start it once in its launcher). `catalog("sound", "villager")` finds names; a creeper's fuse is `random/fuse`, a blast `random/explode1`. Nothing of them belongs in a repository; the files are Mojang's.
-- **A sound that still plays makes the film longer**: a song of 3 minutes gives a film of 3 minutes. Cut and fade music first, then use the new file:
-  ```python
-  import subprocess
-  from mineimator.config import game_sounds
-  song = game_sounds()["records/cat"]       # or the path of a file of your own
-  subprocess.run(["ffmpeg", "-y", "-ss", "20", "-t", "15", "-i", str(song), "-af", "afade=t=out:st=13:d=2", "-c:a", "libvorbis", "music.ogg"], check=True)
-  p.sound("music.ogg", 0, .4)
-  ```
+- **Only a piece of it:** `p.sound("minecraft:records/cat", 0, .4, start=20, length=15, fade=2)` takes 15 s from second 20 on, and it comes and goes over 2 s. For files of your own too. Without `length` a song of 3 minutes makes a film of 3 minutes.
+- **Some of Minecraft's sounds are long and get louder**: an enderman's `mob/endermen/stare` goes on for 14.5 s and is loudest after 9. Give it the length of its moment: `start=3, length=1.6, fade=.25`. `check` names every sound of more than 3 s, with the frame it ends on.
 - **Music that fits the steps**: note blocks, `minecraft:note/bd`, `snare`, `bass`, `flute`, `trumpet`, `bell`, one note every 4 frames with `pitch=2 ** ((n - 12) / 12)` for a note block clicked `n` times. No song to cut, no rights to ask for.
 - One key per sound: every further key on it starts it again, so volume can't be faded with keys.
 - Loud sounds on the same frame add up and clip: keep the total under about 1.6.
