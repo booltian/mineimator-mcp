@@ -18,7 +18,7 @@ from PIL import Image
 import buildings
 from mineimator.background import find_button
 from mineimator import mesh, mods, scene
-from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
+from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
 from mineimator import check, server
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
@@ -253,6 +253,35 @@ def test_hands():
         except ValueError:
             continue
         raise AssertionError("bad input was accepted")
+
+
+def test_stiff():
+    """The straight arm points at a thing that hangs on a moving head, while its own body moves; before and after, the own keys are as they were."""
+    from mineimator.check import keys
+    from mineimator.wear import places, stand
+    p = Project("selfcheck stiff", tempo=24)
+    a, b = p.char("human").at(3, 0, 0, rot_z=20), p.char("human").at(0, 16, 0, rot_z=180)
+    spot = p.folder("spot", b["head"]).at(0, 4, 4)
+    act(a, 30, "slam"), act(b, 34, "dodge")
+    a["right_arm"].key(90, rot_x=-20, bend_angle_x=40, rgb_add="#200000").key(100, rot_x=0, bend_angle_x=0)
+    before = keys(a["right_arm"].d)
+    arm = Stiff(a, "right_arm", spot, 10, 48)
+    p.save(Path(tempfile.mkdtemp()))
+    n, after = 101, keys(a["right_arm"].d)
+    where, goal = places(a, n)[0], stand(p, spot.d, n)[1]
+    (turn, joint), (low, _) = where["right_arm"], where["right_arm'"]
+    for f in (16, 24, 30, 36, 48):
+        way = goal[f] - joint[f]
+        assert -turn[f][:, 2] @ way / np.linalg.norm(way) > .9999, f"not on it at {f}"
+        assert np.allclose(turn[f], low[f], atol=1e-3), f"bent at {f}"
+    assert [k for k in after if k[0] >= 90] == [k for k in before if k[0] >= 90] and [k for k in after if k[0] < 1] == [k for k in before if k[0] < 1]
+    assert abs(arm.miss[30] - (np.linalg.norm(goal[30] - joint[30]) - 10)) < 3, "about an arm's length is taken off"
+    try:
+        Stiff(b, "left_arm", spot, 9, 3)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("letting go before it starts was accepted")
 
 
 def test_both_hands():

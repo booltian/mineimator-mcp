@@ -189,6 +189,65 @@ def bend_to(way, elbow, upper, lower):
     return np.column_stack((np.cross(front, -down), front, -down)), bend, far - d
 
 
+def _around(axis, angle):
+    """The turn by an angle around a line; without a line, forwards and up."""
+    x, y, z = _unit(axis) if np.linalg.norm(axis) > 1e-6 else (1, 0, 0)
+    k = np.array(((0, -z, y), (z, 0, -x), (-y, x, 0)))
+    return np.eye(3) + math.sin(angle) * k + (1 - math.cos(angle)) * k @ k
+
+
+class Stiff:
+    """An arm or leg that points at something and never bends, as in old block animations. Nothing to key: p.save() works it out in every frame, whatever the body does.
+
+        Stiff(grubb, "right_arm", balloon, 20, 96)
+
+    target: any object, folder or body part (fenn["head"]), or a folder that hangs on one. From `first` on the limb swings there in `over` frames, from `last` on back to your own keys.
+    The hand reaches what is 10 from the shoulder, the foot 12 from the hip. After save(), `miss` says for every frame how far the target is from the hand: above 0 too far away, below 0 the hand goes through it.
+    """
+    def __init__(self, mob, limb, target, first=0, last=None, over=6):
+        if last is not None and last < first:
+            raise ValueError(f"the {limb} lets go at {last}, before it starts at {first}")
+        self.mob, self.name, self.limb, self.target, self.first, self.last, self.over = mob, limb, mob[limb], target, first, last, over
+        mob.p.worn.append(self)
+
+    def swing(self):
+        from .wear import _ease, _turns, places, stand, track  # here, because wear needs this file
+        p, ks, parts = self.mob.p, keys(self.limb.d), body_of(self.mob)
+        if any("IK_TARGET" in k for _, k in ks):
+            raise ValueError(f"the {self.name} has an ik_target already: take that or Stiff, not both")
+        end = last_frame(p) if self.last is None else self.last + self.over
+        own = [f for f, _ in ks]
+        start, end = max((f for f in own if f <= self.first), default=self.first), min((f for f in own if f >= end), default=end)  # from key to key, so that the eases of your own keys stay
+        n = end + 1
+        where, size = places(self.mob, n)
+        body, joint = where[f"{parts[1][self.name]['owner']}'"][0], where[self.name][1]
+        way = np.einsum("fji,fj->fi", body, stand(p, self.target.d, n)[1] - joint) / size[:, None]
+        self.miss = np.linalg.norm(way, axis=1) + parts[2](parts[1][self.name])[0][0].low[1]
+        ramp = lambda f: _ease("easeinoutsine", np.clip((np.arange(n) - f) / max(self.over, 1e-6), 0, 1))
+        on = ramp(self.first) * (1 if self.last is None else 1 - ramp(self.last))
+        names = {k for _, v in ks for k in v} - {"TRANSITION"}
+        still = {k for k in names if any(isinstance(v.get(k), (str, bool)) for _, v in ks)}  # colours, pictures and switches: as they were
+        moved = {k: track(ks, k, n, 1 if k.startswith(("SCA_", "ALPHA")) else 0) for k in names - still}
+        turns, rows = _turns(ks, n), {}
+        for f in range(start, n):
+            down = _unit(way[f])
+            aim = _around(np.cross((0, 0, -1), down), math.acos(max(-1, min(1, -down[2]))))
+            rest = turns[f].T @ aim
+            half = math.acos(max(-1, min(1, (np.trace(rest) - 1) / 2)))
+            turn = turns[f] @ _around((rest[2, 1] - rest[1, 2], rest[0, 2] - rest[2, 0], rest[1, 0] - rest[0, 1]), half * on[f])
+            now = next((v for g, v in reversed(ks) if g <= f), ks[0][1] if ks else {})
+            rows[f] = {**{k: now[k] for k in still if k in now}, **{k: round(float(v[f] * (1 - on[f] if k.startswith("BEND_") else 1)), 4) for k, v in moved.items()},
+                       **{f"ROT_{a}": round(v, 4) for a, v in zip("XYZ", _angles(turn))}, "TRANSITION": "linear"}
+        keep = {f: v for f, v in rows.items() if not (start < f < end and rows[f - 1] == v == rows[f + 1])}
+        if end in own:
+            keep[end] = dict(ks)[end]
+        self.limb.d["keyframes"] = {str(f): v for f, v in sorted({**dict(ks), **keep}.items()) if f in keep or not start <= f <= end}
+
+
+def last_frame(p):
+    return max(int(f) for t in p.data["timelines"] for f in t["keyframes"] if t["type"] != "audio")
+
+
 class Hands:
     def __init__(self, mob, fingers=4, style="block"):
         if fingers not in LONG:
@@ -332,7 +391,7 @@ class Hands:
         ks = keys(self.weapon.d)
         if not ks:
             raise ValueError("the weapon in both hands has no keys: say where it is, with rig.at(0, 7, 18, rot_x=-45)")
-        last = self.until or max(int(f) for t in self.p.data["timelines"] for f in t["keyframes"] if t["type"] != "audio")
+        last = self.until or last_frame(self.p)
         frames = range(ks[0][0], last + 1)
         spots, turns, worst = _spots(ks, last + 1), _turns(ks, last + 1), (0, "", 0)
         for side, (shoulder, upper, lower, off) in self.arms.items():

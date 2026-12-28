@@ -2,7 +2,7 @@
 
 Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
 2026-12-26 and 27. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
-(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py`, `tests/stiff_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
 which are the `.py` files named below.
 
 ## Start
@@ -234,6 +234,17 @@ steve["right_arm"].key(0, ik_target=hand, ik_target_angle=elbow)
 - Lead a hand round the head and body with a key out to the side, `(-12, 1, 24)`: it takes the straight way otherwise, right through them.
 - **Two layers** make a stiff move lively: `life = p.folder("life", hand)`, the arm follows `life`. `hand` gets the plain keys, `life` starts and ends at 0 and adds the rest: 5 back in the 7 frames before the start, 4 up halfway, 1.5 too far at the end, back to 0 within 11 frames. The plain poses stay exact.
 - **Both hands on one sword:** `Hands(m).both(...)`, see Hands. It needs no `ik_target`.
+- **Reaching with a straight arm or leg** (stiff reel), the look of old block animations: the limb stays on its target and never bends, whatever the body does.
+```python
+from mineimator import Stiff
+brow = p.folder("brow", grubb["head"]).at(2.5, 4.4, 5)       # any object, or a folder that hangs on a moving head or a crate
+hold = Stiff(fenn, "right_arm", brow, 20, 96)                # swings there in 6 frames (over=), and from 96 on back to its own keys
+```
+  - Nothing to key, `p.save()` works it out. It starts on frame 0 too, and at a cut: begin 6 frames before it. Own keys outside that stretch, bent ones too, stay as they were.
+  - A straight arm has one length: the hand touches what is 10 from the shoulder, a foot what is 12 from the hip. After `p.save()`, `hold.miss[40]` says how far the target is from the hand at frame 40 (below 0: the hand goes through it). Move the mob until it is near 0.
+  - The arm goes the shortest way. For a target high above or behind, lead it round with a target that moves.
+  - Good for holding somebody off, pushing a crate, pointing at what flies past. For hips, a chin or a bite the elbow has to bend: `ik_target`. A limb can have one or the other.
+  - Seen from the side, somebody who looks to the right shows his **right** arm, one who looks to the left his left one: Mine-imator's world is a mirror.
 - On frame 0 of a film the arm does not reach yet: pose it by hand there too, or start one frame later.
 - `route = p.path([(x, y, z), ...])`, then `pig.key(f0, "linear", path_obj=route, path_offset=0).key(f1, path_offset=420)`. The offset is distance along the route in units, and the pig turns with the curve.
 - Keep the traveller **out of the path's folder**, or the folder's position counts twice and it ends up far away.

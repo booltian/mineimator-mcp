@@ -7,6 +7,7 @@
 Hair comes out of the skin's own pixels, and so does a coat without a colour. Each piece is a chain of strips two pixels high that bend, one hanging on the other.
 """
 import math
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -67,21 +68,28 @@ def _up(v):
     return np.array((v[0], v[2], v[1]), float)
 
 
+def stand(p, d, n):
+    """Where a row of the timeline is in the first n frames: turn, place and size, with all that it hangs on."""
+    if d is None:
+        return np.tile(np.eye(3), (n, 1, 1)), np.zeros((n, 3)), np.ones(n)
+    lines = {t["id"]: t for t in p.data["timelines"]}
+    if d["type"] == "bodypart":  # what hangs on it goes with the half that bends, and counts from the bend
+        mob = SimpleNamespace(p=p, d=lines[d["part_of"]], parts={t["model_part_name"]: SimpleNamespace(d=t) for t in lines.values() if t.get("part_of") == d["part_of"]})
+        where, size = places(mob, n)
+        turn, at = where[d["model_part_name"] + "'"]
+        return turn, at + turn @ (0, 0, body_of(mob)[1][d["model_part_name"]].get("bend", {}).get("offset", 0)) * size[:, None], size
+    turn, at, size = stand(p, lines.get(d["parent"]), n)
+    ks = keys(d)  # shortcut: what goes along a path (path_obj) does not feel that movement
+    return turn @ _turns(ks, n), at + np.einsum("fij,fj->fi", turn, _spots(ks, n)) * size[:, None], size * track(ks, "SCA_Z", n, 1)
+
+
 def places(mob, n):
     """Where every body part is in the first n frames: {name: (turn, place)} for the half at its joint, {name + "'"} for the half that bends; and how big the mob is."""
-    lines = {t["id"]: t for t in mob.p.data["timelines"]}
-    above, t = [], mob.d
-    while t:
-        above.append(keys(t))
-        t = lines.get(t["parent"])
-    turn, at, size = np.tile(np.eye(3), (n, 1, 1)), np.zeros((n, 3)), np.ones(n)
-    for ks in reversed(above):  # shortcut: a mob on a path (path_obj) or riding on another one's body part does not feel that movement
-        at = at + np.einsum("fij,fj->fi", turn, _spots(ks, n)) * size[:, None]
-        turn, size = turn @ _turns(ks, n), size * track(ks, "SCA_Z", n, 1)
+    turn, at, size = stand(mob.p, mob.d, n)
     out = {None: (turn, at), "None'": (turn, at)}
     for name, part in body_of(mob)[1].items():
         turn, at = out[f"{part['owner']}'"]
-        ks = keys(mob[name].d) if name in mob.parts else []
+        ks = keys(mob.parts[name].d) if name in mob.parts else []
         at = at + np.einsum("fij,fj->fi", turn, _spots(ks, n) + _up(part.get("position", (0, 0, 0)))) * size[:, None]
         turn = turn @ _turns(ks, n)
         out[name] = out[name + "'"] = turn, at
