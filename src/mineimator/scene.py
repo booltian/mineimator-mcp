@@ -397,14 +397,36 @@ class Project:
         from . import mesh
         path = Path(path)
         place, normal, uv, sheet = mesh.read(path)
-        data = mesh.cache(place * size, normal, uv)
-        name = f"{re.sub(r'[^a-z0-9_]+', '_', path.stem.lower())} {zlib.crc32(data):08x}"
+        return self._mesh(path.stem, place * size, normal, uv, sheet, label, parent)
+
+    def _mesh(self, stem, place, normal, uv, sheet, label="", parent=None):
+        from . import mesh
+        data = mesh.cache(place, normal, uv)
+        name = f"{re.sub(r'[^a-z0-9_]+', '_', stem.lower())} {zlib.crc32(data):08x}"
         self._made(name + ".meshcache", data)  # Mine-imator takes what it finds here and never looks for the world itself
         res = {"id": self.new_id(), "type": "fromworld", "filename": name, "material_format": 0, "scenery_tl_add": False, "scenery_download_skins": False,
                "world_regions_dir": "", "world_box_start": [0, 0, 0], "world_box_end": [1, 1, 1], "world_filter_mode": 0, "world_filter_array": []}
         self.data["resources"].append(res)
         temp = self._temp("scenery", scenery=res["id"], block={**TEX, "tex": self._made(name + ".png", mesh.png(sheet), "blocksheet"), "repeat_enable": False, "repeat": [1, 1, 1]})
-        return Obj(self, "scenery", label or path.stem, parent, temp=temp)
+        return Obj(self, "scenery", label or stem, parent, temp=temp)
+
+    def studio(self, color="#FF7F9C", at=(0, 0, 0), sky=None, frame=0):
+        """A photo studio for one figure that stands at `at` and looks to +Y: a pale floor that runs up into the wall without an edge, and five lamps. Turn the figure, not the camera; the figure gets subsurface=.3 for the light along its edges.
+
+        color: of the lamp for the wall. The lamps are room["wall"], ["key"], ["fill"], ["left edge"] and ["right edge"]: key them like any lamp. sky: the film's sky if it has one already; from `frame` on it is dark.
+        """
+        room = self.folder("studio").at(*at)
+        room.parts = {"backdrop": self._mesh("backdrop", *_backdrop(), "backdrop", room).at(0, 0, 0)}
+        for name, spot, place, to, shadows, v in (
+                ("wall", False, (0, -120, 46), None, False, dict(light_color=color, light_strength=2.4, light_range=360)),
+                ("key", True, (-85, 120, 95), (0, 0, 18), True, dict(light_color="#FFF4E6", light_strength=1.35, light_range=420, light_spot_radius=60, light_spot_sharpness=.2, light_size=8)),
+                ("fill", False, (100, 90, 40), None, False, dict(light_color="#DCE6FF", light_strength=.25, light_range=300)),
+                ("left edge", True, (22, -30, 34), (0, 0, 22), True, dict(light_color="#FFFFFF", light_strength=14, light_range=47, light_size=0, light_fade_size=0, light_spot_radius=50, light_spot_sharpness=.5)),
+                ("right edge", True, (-22, -30, 34), (0, 0, 22), True, dict(light_color="#FFFFFF", light_strength=14, light_range=47, light_size=0, light_fade_size=0, light_spot_radius=50, light_spot_sharpness=.5))):
+            lamp = room.parts[name] = self.light(name, spot, room).set(shadows=shadows)
+            lamp.look(0, place, to, "instant", **v) if to else lamp.at(*place, ease="instant", **v)  # another colour comes at a cut, it does not creep in
+        (sky or self.sky()).key(frame, "instant", bg_sunlight_strength=0, bg_ambient_color="#2C2A32", bg_ground_show=False, bg_sky_clouds_show=False)
+        return room
 
     def path(self, points, label="path", parent=None, closed=False):
         """A smooth route. Send something along it with .key(f, path_obj=route, path_offset=distance in units).
@@ -416,8 +438,11 @@ class Project:
             Obj(self, "pathpoint", f"point {i + 1}", o).at(*xyz)
         return o
 
-    def item(self, name, label="", parent=None, thick=True, **flags):
-        if (name := f"item/{name}") not in assets()["item_textures"]:
+    def item(self, name, label="", parent=None, thick=True, image=None, **flags):
+        """One of Minecraft's items, or your own: `image` is a square picture of it, see-through around it. A blade has its handle in the lower left corner."""
+        if image:
+            flags["tex"], label = self._resource("texture", image), label or name
+        if (name := "item/stick" if image else f"item/{name}") not in assets()["item_textures"]:
             raise ValueError(f"no {name}")
         return Obj(self, "item", label or name, parent,
                    temp=self._temp("item", item={**TEX, "name": name, "3d": thick, **flags}))
@@ -447,13 +472,13 @@ class Project:
     def folder(self, label, parent=None):
         return Obj(self, "folder", label, parent)
 
-    def impact(self, cam, frame, fighters, at, white=1, lines=6):
+    def impact(self, cam, frame, fighters, at, white=1, lines=6, push=0):
         """The flash of a heavy blow: `white` frames of white, `lines` frames of white figures on black with lines that run to the point `at`, then the colours again. Returns the frame they are back at.
 
-        fighters: the folder both of them are in, and nothing else. For these frames it is lifted into the empty sky, with the camera, so the set is gone. The camera needs a key before `frame`, and stands still from there.
+        fighters: the folder both of them are in, and nothing else. For these frames it is lifted into the empty sky, with the camera, so the set is gone. The camera needs a key before `frame`, and stands still from there. push=.2: over the lines it glides a fifth of the way to the blow.
         """
         from .check import _turn, eye  # here, because check needs the config only
-        old, over = {k: cam.last.get(k, v) for k, v in dict(POS_Z=0, CAM_COLOR_CORRECTION=False, CAM_CONTRAST=0, CAM_BRIGHTNESS=0, CAM_SATURATION=1).items()}, frame + white + lines
+        old, over = {k: cam.last.get(k, v) for k, v in dict(POS_X=0, POS_Y=0, POS_Z=0, CAM_COLOR_CORRECTION=False, CAM_CONTRAST=0, CAM_BRIGHTNESS=0, CAM_SATURATION=1).items()}, frame + white + lines
         for o in (cam, fighters):
             o.key(frame - 1, "instant")
         place, ahead = eye([(0, cam.last)], 0)
@@ -476,7 +501,9 @@ class Project:
         fighters.key(frame, "instant", pos_z=z + LIFT).key(over, "instant", pos_z=z)
         flat = dict(pos_z=old["POS_Z"] + LIFT, cam_color_correction=True, cam_saturation=0)
         cam.key(frame, "instant", **flat, cam_contrast=0, cam_brightness=1)
-        cam.key(frame + white, "instant", cam_contrast=8, cam_brightness=3.86)  # everything that is not quite black turns white
+        cam.key(frame + white, "linear" if push else "instant", cam_contrast=8, cam_brightness=3.86)  # everything that is not quite black turns white
+        if push:
+            cam.key(over - 1, "instant", **{f"pos_{a}": float(cam.last.get(f"POS_{a.upper()}", 0) + push * w) for a, w in zip("xyz", way)})
         cam.key(over, "instant", **{k.lower(): v for k, v in old.items()})
         return over
 
@@ -602,6 +629,22 @@ def _piece(source, start, length, fade):
         if r.returncode or not out.is_file():
             raise ValueError(f"ffmpeg could not cut {source}: {r.stderr[-300:]}")
         return out.read_bytes()
+
+
+def _backdrop(floor=10, curve=5, high=20, steps=16):
+    """The round wall and floor of studio(), in blocks, as mesh.read() gives a shape: places, normals, places on the picture, the picture. Open to the front."""
+    a = np.radians(np.linspace(0, 90, steps))
+    r = np.concatenate(([0, floor], floor + curve * np.sin(a[1:]), [floor + curve]))
+    z = np.concatenate(([0, 0], curve * (1 - np.cos(a[1:])), [high]))
+    lean = np.concatenate(([0, 0], a[1:], [np.pi / 2]))  # of the normal, from up to inwards
+    quads = []
+    for i in range(len(r) - 1):
+        turns = np.radians(np.linspace(0, 360, 73) if i == 0 else np.linspace(-30, 210, 49))  # from the figure's left over the back to its right
+        for t, u in zip(turns, turns[1:]):
+            corner = lambda j, w: ((r[j] * np.cos(w), -r[j] * np.sin(w), z[j]), (-np.sin(lean[j]) * np.cos(w), np.sin(lean[j]) * np.sin(w), np.cos(lean[j])))
+            quads += [corner(i, t), corner(i + 1, t), corner(i + 1, u), corner(i, t), corner(i + 1, u), corner(i, u)]
+    place, normal = (np.array(q) for q in zip(*quads))
+    return place, normal, np.full((len(place), 2), .5), Image.new("RGBA", (16, 16), (168, 166, 168, 255))
 
 
 @functools.cache

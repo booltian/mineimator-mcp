@@ -17,7 +17,7 @@ from PIL import Image
 
 import buildings
 from mineimator.background import find_button
-from mineimator import mesh, mods
+from mineimator import mesh, mods, scene
 from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
 from mineimator import check, server
 from mineimator.check import keys, value
@@ -262,9 +262,9 @@ def test_both_hands():
     p = Project("selfcheck both hands", tempo=24)
     m = p.char("human").at(40, -30, 0, rot_z=70)
     h = Hands(m)
-    rig = h.both(p.item("diamond_sword")).at(0, 5.5, 18.5, frame=0, rot_x=-65)
+    rig = h.both(p.item("diamond_sword")).at(0, 7, 18, frame=0, rot_x=-45)
     act(m, 30, "slam")
-    rig.key(20, pos_y=5.5, pos_z=27, rot_x=-130, rot_y=10).key(30, pos_y=6, pos_z=18, rot_x=-42)
+    rig.key(16, pos_y=7.5, pos_z=21, rot_x=-70, rot_y=90).key(20, pos_y=7, pos_z=23.5, rot_x=-96).key(30, pos_y=7, pos_z=18, rot_x=-42, rot_y=0)
     p.save(Path(tempfile.mkdtemp()))
     n = 31
     where = places(m, n)[0]
@@ -284,6 +284,14 @@ def test_both_hands():
         assert "out of reach" in str(e)
     else:
         raise AssertionError("a sword nobody can reach was accepted")
+    rig.d["keyframes"] = {}
+    rig.at(0, 5.5, 18.5, frame=0, rot_x=-65)  # the cross-guard in his chin, as the user saw it
+    try:
+        h.swing()
+    except ValueError as e:
+        assert "inside the head" in str(e), e
+    else:
+        raise AssertionError("a sword in the mouth was accepted")
     o = Hands(p.char("human")).pose(0, "relaxed", over=0).pose(10, "open")
     pad = {int(f): k["VISIBLE"] for f, k in o.hands["left"]["pad"].d["keyframes"].items()}
     assert pad == {0: True, 10: False, 14: False}, "a resting hand is solid, and hollow from the moment it opens"
@@ -297,12 +305,13 @@ def test_impact():
     p.char("human", parent=ring)
     cam = p.camera().look(0, (40, 90, 60), (0, 0, 10), "linear", cam_fov=30, cam_saturation=1.2)
     before, at = dict(cam.last), (3, -2, 20)
-    assert p.impact(cam, 20, ring, at, white=2, lines=4) == 26
+    assert p.impact(cam, 20, ring, at, white=2, lines=4, push=.5) == 26
     ks = {int(f): k for f, k in cam.d["keyframes"].items()}
-    assert [*ks] == [0, 19, 20, 22, 26] and all(ks[f]["TRANSITION"] == "instant" for f in (19, 20, 22, 26))
+    assert [*ks] == [0, 19, 20, 22, 25, 26] and all(ks[f]["TRANSITION"] == "instant" for f in (19, 20, 25, 26))
     assert all(ks[26][k] == v for k, v in before.items()) and ks[26]["CAM_COLOR_CORRECTION"] is False, "the colours of before come back"
     assert {f: k.get("POS_Z", 0) for f, k in ring.d["keyframes"].items()} == {"19": 0, "20": 8000, "26": 0}
     assert ks[20]["POS_Z"] - ks[19]["POS_Z"] == 8000, "camera and fighters rise together"
+    assert np.allclose([ks[25][f"POS_{a}"] for a in "XYZ"], np.add((40, 90, 60), at) / 2 + (0, 0, 8000), atol=.01), "halfway to the blow"
     card = next(t for t in p.data["timelines"] if t["name"] == "impact")["keyframes"]
     assert [f for f, k in card.items() if k["VISIBLE"]] == ["22", "24"]
     place, _ = eye([(0, before)], 0)
@@ -668,6 +677,24 @@ def test_mesh():
             assert "red.png" in str(e)
         else:
             raise AssertionError("a missing picture is told by name")
+
+
+def test_studio_and_own_item():
+    p = Project("selfcheck")
+    room, m = p.studio("#123456"), p.char("human")
+    assert set(room.parts) == {"backdrop", "wall", "key", "fill", "left edge", "right edge"} and room["wall"].d["keyframes"]["0"]["LIGHT_COLOR"] == "#123456"
+    place, normal, *_ = scene._backdrop()
+    assert np.allclose(np.linalg.norm(normal, axis=1), 1) and place[:, 2].min() == 0
+    side = np.cross(place[1::3] - place[::3], place[2::3] - place[::3])
+    inside = np.einsum("ij,ij->i", side, normal[::3])
+    assert (inside > -1e-9).all() or (inside < 1e-9).all(), "all faces look the same way"
+    with tempfile.TemporaryDirectory() as d:
+        pic = Image.new("RGBA", (16, 16))
+        pic.putpixel((8, 7), (255, 0, 0, 255))
+        pic.save(Path(d) / "dot.png")
+        h = Hands(m)
+        h.both(p.item("dot", image=Path(d) / "dot.png"))
+        assert len(h.pixels) == 1, "measured from its own picture"
 
 
 def test_server():

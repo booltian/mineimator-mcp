@@ -110,12 +110,13 @@ h["right"].key(70, rot_z=-90)                         # turns the hand at the wr
 - `tilt=15` in `hold` leans the blade forward.
 - **One sword in both hands** (reach reel, impact reel): key only the sword; arms and wrists follow by themselves and both fists stay shut around the handle, in every frame.
 ```python
-sword = Hands(steve).both(p.item("diamond_sword")).at(0, 5.5, 18.5, rot_x=-65)   # before the chest; rot_x: 0 points the blade forward, -90 up
+sword = Hands(steve).both(p.item("diamond_sword")).at(0, 7, 18, rot_x=-45)       # a guard clear of the face; rot_x: 0 points the blade forward, -90 up
 act(steve, 60, "slam")                                # the body moves, and the sword with it
-sword.key(40, "easeinoutsine").key(51, "easeinoutsine", pos_y=7, pos_z=25, rot_x=-104).key(57, "easeinquad", rot_x=-110)
-sword.key(60, "easeoutsine", pos_y=6, pos_z=18, rot_x=-42)
+sword.key(40, "easeinoutsine").key(46, "linear", pos_y=7.5, pos_z=21, rot_x=-70, rot_y=90).key(51, "easeinoutsine", pos_y=7.5, pos_z=23.5, rot_x=-94).key(57, "easeinquad", rot_x=-99)
+sword.key(60, "easeoutsine", rot_y=0, pos_y=7, pos_z=18, rot_x=-42)
 ```
   - Its place counts from the ground under him as if he stood upright. His arms are short: 5.5 to 7 before him and 17 to 25 high can be reached, less far the more the blade leans back. Out of reach, `save` says at which frame and by how much.
+  - **Nothing in his mouth:** a weapon inside the head or the chest is refused by `save`, with the frame. Hold it 7 before him and lean it forward. Raised, roll it flat to the front with `rot_y=90`, or the guard goes through the forehead.
   - `check` measures the end of a straight arm, not the turned hand: with the sword held high it may report a hand in the head by up to 2 units. Look at that frame.
   - `until=90` gives the arms back to your own keys after that frame.
 - A handshake: 17 units apart, both right arms `rot_x=-76, bend_angle_x=10, rot_z=24`. Look at it from above too: hands that pass each other look joined from the side. A bite: `rot_x=-60, bend_angle_x=58, rot_z=28` for the right arm, for the left one `rot_z=-28`; the hand stops in front of the chin.
@@ -247,6 +248,7 @@ steve["right_arm"].key(0, ik_target=hand, ik_target_angle=elbow)
 - A flip: turn the whole character with `rot_x` and move the feet round the middle of the body (see `flip`).
 
 ### Items and held things (shot 8)
+- An item of your own: `p.item("ember", image="ember.png")`, a square picture, see-through around it, 16 x 16 like the game's. A blade has its handle in the lower left corner; `hold` and `both` take it too.
 - Held in a fist: `Hands(...).hold(...)`, see Hands. Without fingers, `p.item("diamond_sword", parent=steve["right_arm"]).at(0, 0, -10)` hangs the middle of the picture on the end of the arm, and it follows the arm.
 - An open lesson book on the palm: `.at(0, 3, -10, rot_x=90, sca_x=.6, sca_y=.6, sca_z=.6)`.
 - Special blocks (R20), empty air as a `p.block`: `p.special("chest")`, `boat`, `minecart`, `sign`, `lever`, `banner` (plain white), `armor_stand`, `piston`.
@@ -264,7 +266,7 @@ act(zombie, back, "fall")                             # he flies only when the c
   - The camera makes the colours, so skin, hands, faces and swords all turn white by themselves. The two are lifted into the empty sky for these frames, which is why the set is gone.
   - It lives on the outline: film from the side, with air between the two and the weapon against black. Seen from behind the zombie the sword was gone.
   - Leave the sword where it hit until `back`, then let it go on. The shake starts at `back` too, 6 frames.
-  - `white=2, lines=12` is slower and grander. Once per fight, and never more than three flashes in a second: some viewers get fits from it.
+  - `white=2, lines=16, push=.25` is slower and grander: three quarters of a second, and the camera glides a quarter of the way to the blow. The one who strikes has to stay down for as long: `*slam, stay, home = MOVES["slam"]; MOVES["held slam"] = *slam, (stay[0] + 20, *stay[1:]), (home[0] + 20, *home[1:])`. Once per fight, and never more than three flashes in a second: some viewers get fits from it.
 - **A mob switched on exactly at a camera cut is missing in that one frame**, if the camera before the cut didn't have its place in the picture: make it visible 2 frames earlier, already in its new place. `check` reports it. Pictures and worlds came on time.
 - On a character's own row these reach all its parts.
 
@@ -313,6 +315,17 @@ act(zombie, back, "fall")                             # he flies only when the c
 - `p.light(spot=True)` with `rot_x` tipping it down makes a cone with a sharp pool of light.
 - **Lamps with shadows cost time.** In high quality each point lamp draws the whole scene six more times per sample, a spotlight once, a lamp with `.set(shadows=False)` hardly anything. A room with three shadow lamps rendered about eight times slower. Use one spotlight for the shadows and shadowless lamps for the rest, and hide lamps that are off (`visible=False`).
 
+- **Photo studio** (studio reel), to show one figure or for a thumbnail: a pale floor that runs up into the wall without an edge, and five lamps.
+```python
+room = p.studio("#FF7F9C")                            # the colour of the lamp for the wall
+m = p.char("human", skin="me.png").key(0, subsurface=.3, rot_z=-20)   # .3 is for the light along the edges
+p.camera().look(0, (0, 122, 24), (0, 0, 18), cam_fov=25)
+room["wall"].key(72, "instant", light_color="#38D0B0")   # another colour at a cut
+```
+  - Turn the figure, not the camera: the wall is open to the front, and the edge lamps stand close behind the middle, for one figure of Steve's size.
+  - Lamps: `room["wall"]`, `["key"]`, `["fill"]`, `["left edge"]`, `["right edge"]`. Stronger edges: `light_strength=20` for the last two.
+  - A draft shows neither shadows nor light edges: look with `preview` and `high`, and render small instead of as a draft. 9 s at 960 x 540 took a few minutes.
+  - The film has a sky already: `p.studio(sky=that_sky, frame=100)` makes it dark from there on.
 - Three lamps at night (R12): warm key at the front side (strength 2), dim blue fill opposite (.4), strong blue behind (4). Gives a clear figure with an edge of light.
 - The blue Shorts look (R2) is `SHORTS` and `SHORTS_CAM` in `tests/feature_reel_2.py`: 9:24 on the clock, strong blue sky, blue fog that swallows the far houses.
 - Fog (R2, R3): `bg_fog_distance` is where it is full, `bg_fog_size` how long it takes to build. The distance must be more than the camera's distance to the subject, or everything is white. Own colours: `bg_fog_custom_color=True, bg_fog_color=...` for the sky, `bg_fog_custom_object_color=True, bg_fog_object_color=...` for things.

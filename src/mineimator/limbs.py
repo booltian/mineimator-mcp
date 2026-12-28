@@ -290,7 +290,7 @@ class Hands:
     def both(self, item, until=None, at=(.7, -3.1)):
         """Hold a sword or tool in both hands. Returns the weapon to key; p.save() then turns arms and wrists so that both hands stay closed around it, up to the frame `until`.
 
-        Its place counts from the ground under the mob, as if it stood upright, and goes along with its body: (0, 5.5, 17) is before the chest. rot_x: 0 points the blade forward, -90 up.
+        Its place counts from the ground under the mob, as if it stood upright, and goes along with its body: (0, 7, 18) with rot_x=-45 is a guard before the chest, clear of the face. rot_x: 0 points the blade forward, -90 up; rot_y=90 rolls it flat to the front, for a blade raised before the head.
         at: where on the handle the right and the left hand are.
         """
         body = body_of(self.mob)[1]["body"]
@@ -300,15 +300,38 @@ class Hands:
         self.weapon, self.until, self.on = self.p.folder("weapon", foot), until, dict(zip(("right", "left"), at))
         item.d["parent"] = self.p.folder("turned", self.weapon).at(0, 0, 0, rot_z=-90).id
         item.at(1.3, 0, -5.65, rot_y=-45)  # as in hold()
+        temp = next(t for t in self.p.data["templates"] if t["id"] == item.d["temp"])
+        own = next((path for path, id_ in self.p.files.values() if id_ and id_ == temp["item"]["tex"]), None)  # a picture of your own
+        high, wide = np.nonzero(np.array(Image.open(own or assets_dir() / f"textures/{temp['item']['name']}.png").convert("RGBA").resize((16, 16), 0))[..., 3])
+        flat = np.column_stack((wide - 7.5, 0 * wide, 15.5 - high)) @ _turn(0, -45, 0).T + (1.3, 0, -5.65)
+        self.pixels = flat @ _turn(0, 0, -90).T  # of the weapon's picture, around the place where it is held
         self.p.worn.append(self)
         return self.weapon
+
+    def inside(self, frames):
+        """How deep the weapon is inside the head or the chest: (units, which, frame), the worst of all frames. Below 0 it is that far away."""
+        from .wear import _spots, _turns, places
+        n, ks = frames[-1] + 1, keys(self.weapon.d)
+        where, size = places(self.mob, n)
+        turn, at = where["body'"]
+        points = np.einsum("fij,fpj->fpi", turn, np.einsum("fij,pj->fpi", _turns(ks, n), self.pixels) + (_spots(ks, n) - (0, 0, self.foot))[:, None]) + (at / size[:, None])[:, None]
+        out, (_, parts, skin) = [], body_of(self.mob)
+        for name, half in (("head", "head"), ("body", "body'")):
+            box = skin(parts[name])[0][0]
+            low, high = np.array(box.low, float)[[0, 2, 1]], np.array(box.high, float)[[0, 2, 1]]
+            low[2] = max(low[2], parts[name].get("bend", {}).get("offset", low[2]))  # only what is above the waist
+            turn, at = where[half]
+            q = np.einsum("fji,fpj->fpi", turn, points - (at / size[:, None])[:, None])
+            deep = np.minimum(q - low, high - q).min(2).max(1)[frames[0]:]
+            out.append((float(deep.max()), name.replace("body", "chest"), frames[0] + int(deep.argmax())))
+        return max(out)
 
     def swing(self):
         """Key both arms and wrists after the weapon; p.save() does this, when all acting is there."""
         from .wear import _spots, _turns  # here, because wear needs this file
         ks = keys(self.weapon.d)
         if not ks:
-            raise ValueError("the weapon in both hands has no keys: say where it is, with rig.at(0, 5.5, 17, rot_x=-70)")
+            raise ValueError("the weapon in both hands has no keys: say where it is, with rig.at(0, 7, 18, rot_x=-45)")
         last = self.until or max(int(f) for t in self.p.data["timelines"] for f in t["keyframes"] if t["type"] != "audio")
         frames = range(ks[0][0], last + 1)
         spots, turns, worst = _spots(ks, last + 1), _turns(ks, last + 1), (0, "", 0)
@@ -345,6 +368,9 @@ class Hands:
             arm.d["keyframes"].update(later)
         if worst[0] > .3:
             raise ValueError(f"at frame {worst[2]} the weapon is {worst[0]:.1f} units out of reach of the {worst[1]} hand: bring it nearer to the body")
+        deep, part, f = self.inside(frames)
+        if deep > 0:
+            raise ValueError(f"at frame {f} the weapon is {deep:.1f} units inside the {part}: hold it further out or lower, or lean the blade forward")
         return self
 
     def pose(self, frame, name, side=None, over=4):

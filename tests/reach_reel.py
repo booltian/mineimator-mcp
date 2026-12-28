@@ -3,6 +3,7 @@ import math
 import sys
 
 from mineimator import B, Hands, PaintedFace, Project, act
+from own_cast import blade, fenn, grubb
 
 w, h = map(int, sys.argv[1:3]) if len(sys.argv) > 2 else (1280, 720)
 p = Project("Reach reel", w, h, 24, "balanced")
@@ -32,9 +33,9 @@ def dot(name, parent, color):
 # 1. Both hands go the same way twice, on the right with a point for each elbow: hands on the hips, behind the head, down again
 x, s = shot(104, (0, 90, 26), (0, 0, 20.5))
 for far, title in ((-20, "hands only"), (20, "hands and elbows")):
-    m = p.char("human", title).at(x + far, 0, 0)
+    m = (fenn if far < 0 else grubb)(p, title).at(x + far, 0, 0)
     words(title, x + far, -14, 38)
-    PaintedFace(m).pose(s, "happy", over=0)
+    PaintedFace(m, depth=True).pose(s, "happy", over=0)
     Hands(m).pose(s, "relaxed", over=0)
     for side, d in (("right", -1), ("left", 1)):
         hand = p.folder(f"{side} hand", m).at(6 * d, 1, 11, frame=s)
@@ -51,7 +52,7 @@ for far, title in ((-20, "hands only"), (20, "hands and elbows")):
 # 2. The same three keys twice; on the right a second folder inside the first adds the wind-up, the arc and the overshoot
 x, s = shot(120, (-90, 0, 26), (0, 2, 20.5))
 for far, title in ((-22, "one layer"), (22, "two layers")):
-    m = p.char("human", title).at(x, far, 0)
+    m = (fenn if far < 0 else grubb)(p, title).at(x, far, 0)
     words(title, x + 14, far, 38, -90)
     Hands(m).pose(s, "relaxed", over=0)
     hand = p.folder("hand", m).at(-6, 3, 13, frame=s)
@@ -67,15 +68,15 @@ for far, title in ((-22, "one layer"), (22, "two layers")):
 
 # 3. Both hands on one sword: only the sword is keyed, arms and wrists follow. The body does a "slam"
 x, s = shot(98, (-60, 62, 24), (0, 6, 19))
-m = p.char("human", "both hands").at(x, 0, 0)
+m = fenn(p, "both hands").at(x, 0, 0)
 words("one sword, both hands", x + 14, -16, 42, -44)
-PaintedFace(m).pose(s, "angry", over=0)
-sword = Hands(m).both(p.item("diamond_sword")).at(0, 5.5, 18.5, frame=s, rot_x=-65)
+PaintedFace(m, depth=True).pose(s, "angry", over=0)
+sword = Hands(m).both(p.item("ember", image=blade())).at(0, 7, 18, frame=s, rot_x=-45)
 act(m, s + 1, "guard")
 for blow in (s + 30, s + 72):
     act(m, blow, "slam")
-    sword.key(blow - 20, "easeinoutsine").key(blow - 9, "easeinoutsine", pos_y=7, pos_z=25, rot_x=-104).key(blow - 3, "easeinquad", rot_x=-110)
-    sword.key(blow, "easeoutsine", pos_y=6, pos_z=18, rot_x=-42).key(blow + 3, rot_x=-48).key(blow + 9, "easeinoutsine").key(blow + 20, pos_y=5.5, pos_z=18.5, rot_x=-65)
+    sword.key(blow - 20, "easeinoutsine").key(blow - 14, "linear", pos_y=7.5, pos_z=21, rot_x=-70, rot_y=90).key(blow - 9, "easeinoutsine", pos_y=7.5, pos_z=23.5, rot_x=-94).key(blow - 3, "easeinquad", rot_x=-99)
+    sword.key(blow, "easeoutsine", rot_y=0, pos_y=7, pos_z=18, rot_x=-42).key(blow + 3, rot_x=-48).key(blow + 9, "easeinoutsine").key(blow + 20, pos_y=7, pos_z=18, rot_x=-45)
 
 cam.key(f, "instant")
 p.save()
