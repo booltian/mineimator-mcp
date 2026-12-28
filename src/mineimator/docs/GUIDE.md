@@ -83,10 +83,14 @@ for j in range(6):                                    # a pose is dead without a
     steve["right_arm"].key(27 + 5 * j, "easeinoutsine", bend_angle_x=(60, 14)[j % 2])
 act(steve, 70, "stand")
 ```
-- wave, point, think (hand on the chin), scratch (the back of the head), look_up, shrug, cheer, dance, push, carry, sit, sit_floor. The right arm acts; `act(steve, 24, "wave", "left")` is the mirror image. For the bodies `act` works for, in any size.
+- wave, point, think (hand on the chin), scratch (the back of the head), look_up, shrug, cheer, dance, push, carry, sit, sit_floor, open, torch, sleep, climb. The right arm acts; `act(steve, 24, "wave", "left")` is the mirror image. For the bodies `act` works for, in any size.
 - To keep them alive: `dance` right and left in turn every 11 frames; `cheer` with small jumps (`key(pos_z=6)`); `push` with `rot_z` 1 and -1 on the body every 2 frames; else a turn of the head after a second.
 - `carry` and walk: `act(m, 0, "carry")`, the load as a child of `m["body"]` at `(0, 10.5, -1.5)`, then `walk(m, 8, to, free=("right_arm", "left_arm"), home="carry")`.
 - `sit` is for a slab or a stair behind him: its front edge 2 units behind his middle (a slab at y -10 when he looks to +Y). His feet hang.
+- `open`: hands on the lid of `chest = p.special("chest").at(x, 17, 0, rot_z=180)` before him. The lid is `chest["top"]` and `chest["lock"]`, both `rot_x=-70` when open; the arms go up with it to `rot_x=-62, bend_angle_x=66`.
+- `torch`: `p.block("torch", parent=m["right_arm"]).at(0, -3, -8.6, rot_x=90)` stands in his fist, with fingers or without. It gives no light: add a `pointlight`.
+- `sleep`: on his back on a bed, `p.block("bed", color="red", part="head").at(x, -24, 0)` with the pillow away from +Y; he stands at its foot, at `(x, 0)`. Lie him down in a cut: `place(m, 48, (x, 0), pose="sleep")`.
+- Up a ladder: `climb(m, 24, 40)`, 40 units in 48 frames, down with -40; `home="stand"` at the top. The ladder is in his own block, `p.block("ladder", size=(1, 1, 5), facing="east").at(x, 0, 0)`, the wall at y 16.
 - His arms are short: a hand reaches the chin, the brow and the back of the head, not the top of it.
 - An own one: `POSES["bow"] = dict(root=..., ...)`, written like those in `moves.py`. Feet are `(forwards, up, out to the side)`, the knees follow.
 

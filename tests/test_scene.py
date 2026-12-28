@@ -18,7 +18,7 @@ from PIL import Image
 import buildings
 from mineimator.background import find_button
 from mineimator import mesh, mods
-from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
+from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
 from mineimator import check, server
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
@@ -330,6 +330,14 @@ def test_calm_poses():
             assert m["right_arm" if sign > 0 else "left_arm"].last["ROT_Z"] == sign * pose["right_arm"][1] and m["head"].last["ROT_Y"] == sign * pose["head"][2], f"{name}: left is the mirror image"
         assert min(pose["right_foot"][1], pose["left_foot"][1]) < .5 or "sit" in name, f"{name}: one foot is on the ground"
     assert not [x for x in check.project(p.data)[1] if "inside the head" in x], check.project(p.data)[1]
+    c = p.char("human").at(0, 900, 0)
+    end = climb(c, 10, 32)
+    hands = lambda f: {s: c.d["keyframes"][str(f)]["POS_Z"] + (28.6 if (f - 18) // 8 % 2 == (s == "left") else 20.6) for s in ("right", "left")}  # how high each hand is
+    assert end == 50 and [c.d["keyframes"][str(f)]["POS_Z"] + 1 for f in (18, 26, 34, 42, 50)] == [0, 8, 16, 24, 32], "8 units at a time"
+    assert hands(18)["right"] == hands(26)["right"] and hands(26)["left"] == hands(34)["left"], "the hand that pulls stays on its rung"
+    act(c, end + 10, "wave")
+    assert c.last["POS_Z"] > 30, "he stays up there"
+    assert climb(c, end + 30, -32, home="stand") and abs(c.last["POS_Z"]) < .01, "and comes down again"
     m = act(d := p.char("human").at(0, 500, 0), 20, "dance") and d
     walk(m, 24, (0, 600))
     assert abs(m["left_leg"].last["ROT_Y"]) < .01, "its feet are side by side again"

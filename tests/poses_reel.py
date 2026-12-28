@@ -1,14 +1,20 @@
-"""Moving test of the calm poses: each is reached from standing, and kept alive with a small movement. python tests/poses_reel.py [width height], then render "Poses reel" """
+"""Moving test of the calm poses: each is reached from standing, and kept alive with a small movement. python tests/poses_reel.py [width height] [plain], then render "Poses reel"; plain: Minecraft's own arms, without fingers, as "Poses reel plain" """
 import math
 import sys
 
-from mineimator import B, Hands, PaintedFace, Project, act, walk
+from mineimator import B, Hands, PaintedFace, Project, act, climb, place, walk
 
+plain = "plain" in sys.argv
 w, h = map(int, sys.argv[1:3]) if len(sys.argv) > 2 else (1280, 720)
-p = Project("Poses reel", w, h, 24, "balanced")
+p = Project("Poses reel plain" if plain else "Poses reel", w, h, 24, "balanced")
 p.sky().key(0, bg_sky_time=-40, bg_sky_rotation=-25, bg_sunlight_strength=1.1, bg_ambient_color="#8090B0")
 cam = p.camera()
 f = i = 0
+
+
+class NoHands:
+    """In the place of Hands: does nothing."""
+    pose = lambda self, *a, **k: self
 
 
 def shot(title, long, src=(24, 84, 25), dst=(0, 0, 17), mob="human", skin=None, feel="neutral", then=None):
@@ -20,7 +26,7 @@ def shot(title, long, src=(24, 84, 25), dst=(0, 0, 17), mob="human", skin=None, 
     away = [(d - s) / math.dist(src[:2], dst[:2]) for s, d in zip(src[:2], dst[:2])]  # the words stand behind the mob and face the camera
     p.text(title.replace("_", " ")).at(x + dst[0] + 30 * away[0], dst[1] + 30 * away[1], dst[2] + 23, rot_z=math.degrees(math.atan2(-away[0], -away[1])), sca_x=.55, sca_y=.55, sca_z=.55, rgb_mul="#202838")
     m = p.char(mob, title.replace("_", " ").title(), **({"skin": skin} if skin else {})).at(x, 0, 0)
-    face, hands = PaintedFace(m).pose(start, feel, over=0), Hands(m).pose(start, "relaxed", over=0)
+    face, hands = PaintedFace(m).pose(start, feel, over=0), NoHands() if plain else Hands(m).pose(start, "relaxed", over=0)
     if then:
         face.pose(start + 6, then)
     f, i = f + long, i + 1
@@ -85,6 +91,33 @@ m, hands, x, s = shot("sit_floor", 60, (40, 74, 24), (0, 6, 10), then="relieved"
 p.block("campfire", label="Fire", lit=True).at(x, 34, 0)
 act(m, s + 16, "sit_floor")
 m["head"].key(s + 28, "easeinoutsine").key(s + 42, rot_z=-10, rot_x=2)
+
+m, hands, x, s = shot("open", 48, (70, 62, 26), (0, 8, 11), then="excited")
+chest = p.special("chest", label="Loot").at(x, 17, 0, rot_z=180)
+act(m, s + 12, "open")
+for part in ("top", "lock"):
+    chest[part].key(s).key(s + 16, "easeoutback", rot_x=0).key(s + 26, rot_x=-70)
+for side, m1 in (("right", 1), ("left", -1)):  # the hands go up with the lid
+    m[f"{side}_arm"].key(s + 16, "easeoutback").key(s + 25, rot_x=-62, bend_angle_x=66)
+m["body"].key(s + 26, "easeinoutsine").key(s + 38, rot_x=46)
+
+m, hands, x, s = shot("torch", 48, (-40, 76, 25), then="worried")
+hands.pose(s, "grip", "right", over=0)
+p.block("torch", parent=m["right_arm"], label="Light").at(0, -3, -8.6, rot_x=90)
+act(m, s + 12, "torch")
+m["head"].key(s + 18, "easeinoutsine").key(s + 28, rot_z=-34).key(s + 34, "easeinoutsine").key(s + 44, rot_z=30)
+
+m, hands, x, s = shot("sleep", 48, (70, 46, 34), (0, -12, 10), feel="sleepy")
+p.block("bed", label="Bed", color="red", part="head").at(x, -24, 0)
+place(m, s, (x, 0), pose="sleep")
+for j in range(4):  # he breathes
+    m["right_arm"].key(s + 2 + 11 * j, "easeinoutsine", rot_x=(-4, -10)[j % 2])
+
+m, hands, x, s = shot("climb", 60, (-84, -30, 30), (0, 4, 30))
+p.block("cobblestone", label="Wall", size=(1, 1, 5)).at(x, 16, 0)
+p.block("ladder", label="Ladder", size=(1, 1, 5), facing="east").at(x, 0, 0)
+hands.pose(s, "grip", over=0)
+climb(m, s + 4, 40)
 
 cam.key(f)
 print(p.save(), f, "frames")

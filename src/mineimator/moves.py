@@ -37,6 +37,12 @@ POSES = {
     # on the slab or stair behind him, 8 high, its front edge 2 behind his middle; his feet hang
     "sit": dict(root=(-5, 2, 0, 0), right_foot=(1, 4, .6), left_foot=(.2, 4, .6), body=(7, 0, 0), head=(-4, 6, 3), right_arm=(-18, 8, 35, 0), left_arm=(-18, -8, 35, 0)),
     "sit_floor": dict(root=(0, 10, 0, 0), right_foot=(8.4, 2, 1), left_foot=(11, 2, 1.4), body=(-16, 0, 0), head=(6, 8, 4), right_arm=(45, 4, 2, -8), left_arm=(45, -4, 2, 8)),
+    # both hands on the lid of a chest whose middle is 17 before him
+    "open": dict(root=(-2, 3, 0, 0), right_foot=(-5.5, 0, .8), left_foot=(3, 0, .8), body=(38, 0, 0), head=(-4, 0, 4), right_arm=(2, 21, 106, -5), left_arm=(2, -21, 106, 5)),
+    "torch": dict(root=(0, .3, 0, 0), right_foot=(-1, 0, .6), left_foot=(1.5, 0, 1), body=(-2, 8, 0), head=(-2, 14, -4), right_arm=(-48, -27, 55, -6), left_arm=(5, 0, 18, 9)),
+    # on his back on a bed 9 high, his feet where he stands, his head behind him
+    "sleep": dict(root=(0, 0, 11, -90), right_foot=(0, 2.4, .8), left_foot=(0, 0, 1), body=(0, 0, 0), head=(4, 22, 5), right_arm=(-4, 67, 51, -22), left_arm=(-2, 0, 10, 12)),
+    "climb": dict(root=(0, 1, 0, 0), right_foot=(4.4, 0, .4), left_foot=(4.4, 8, .4), body=(6, 0, 0), head=(-20, 0, 0), right_arm=(-122, 7, 34, 2), left_arm=(-27, -13, 93, -2)),
 }
 # Moves: (frames before or after the blow, how it goes there, what changes). What strikes is the right arm or leg; "left" mirrors it. The last step is the way home, "root" its distance from where it began
 _out, _in, _back, _soft = "easeoutcubic", "easeincubic", "easeoutback", "easeinoutsine"
@@ -291,6 +297,23 @@ def go(mob, frame, to, gait="walk", home="stand", free=(), on=None, volume=.35):
     b.track = {k: [(end + 5, "linear", v)] for k, v in POSES[home].items()}
     b.write(free)
     return end + 5
+
+
+def climb(mob, frame, high, home="climb"):
+    """Up a ladder or a vine right in front of him, `high` units from where he is, 8 at a time with hand and foot in turn; down if below 0. Returns the frame when he is there, in the pose `home`."""
+    b = _body(mob)
+    b.start(frame)
+    n = max(1, round(abs(high) / 8 / b.big))
+    for i in range(n + 1):
+        pose = POSES["climb"] if i % 2 == 0 else _mirror(POSES["climb"], True)
+        for k, v in pose.items():
+            b.track[k].append((frame + 8 + 8 * i, "easeinoutsine", (*v[:2], high / b.big * i / n, 0) if k == "root" else v))
+    end = frame + 8 + 8 * n
+    b.write()
+    b.z += high
+    b.track = {k: [(end, "linear", (*v[-1][2][:2], 0, 0) if k == "root" else v[-1][2])] for k, v in b.track.items()}
+    b.write()
+    return end if home == "climb" else act(mob, end + 8, home)
 
 
 def walk(mob, frame, to, **more):
