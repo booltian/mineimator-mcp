@@ -317,6 +317,13 @@ act(zombie, back, "fall")                             # he flies only when the c
   - Parts as thin as paper (the warden's feelers) turn white all over, even at .1. Leave them out: `d = mob["right_tendril"].d; d["inherit"] = {**d["inherit"], "subsurface": False}`.
   - Softer: `light_size=16, light_fade_size=1`, and more strength. Two colours give two edges.
 - `emissive=1` lights up a mob or block in the dark. With `cam_bloom=True` bright blocks get a halo. `glow_color` with `.set(glow=True)` added little beyond that.
+- **Only the shining pixels of blocks** (`tests/glow_reel.py`): `lit = p.glow(place)`, where `place` comes from `p.world`, `p.scenery` or `p.block`. The mouth of a furnace, the eyes of a jack o'lantern, the cracks in magma, the specks in sculk, copper bulbs, vaults, froglights: 117 textures, worked out from the game on this PC, so new blocks are in it.
+  - The soft halo shows **only in high quality**. Rendering a city took no longer with it (24 frames: 20 s without, 19 s with).
+  - It lights up nothing around it: put a `p.light` there as well.
+  - Power cut: `lit.key(f, "instant", emissive=0, glow_color="#000000", mix_color="#000000", mix_percent=.8)`. `emissive=0` alone is not enough: Mine-imator lights about 43 kinds of block by itself. Back on: `emissive=1, glow_color="#FFFFFF", mix_percent=0`.
+  - Ores: `extra={"diamond_ore": "stone"}`, what differs from stone shines. With a texture pack: `p.glow(place, pack="pack.zip")` before `p.pack()`. By day the rest of a lamp looks a little dark: `dim=.57`.
+  - The sides of a jack o'lantern stay bright, since they share the pumpkin's texture, and unlit redstone ore shines like the lit one.
+  - Two texture packs in one project, which this makes, often crash Mine-imator when it **closes** the project. The tools here start it again by themselves. By hand: save first.
 - **Light that can be seen: beams, mist, a soft ring round a flame.** A surface with a white picture that fades to see-through at every edge:
   `s = p.shape("surface", "Beam", image="beam.png").set(glow=True, only_render_glow=True, shadows=False, ssao=False, fog=False, backfaces=True, texture_blur=True)`, then
   `s.at(x, y, z, sca_x=wide / 16, sca_z=high / 16, rot_y=22, mix_color="#7FDFFF", mix_percent=1, glow_color="#7FDFFF", alpha=.6)`.

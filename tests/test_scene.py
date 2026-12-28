@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import wave
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -17,7 +18,8 @@ from PIL import Image
 
 import buildings
 from mineimator.background import find_button
-from mineimator import mesh, mods, scene
+from mineimator import glow, mesh, mods, scene
+from mineimator.config import assets_dir
 from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
 from mineimator import check, server
 from mineimator.check import keys, value
@@ -738,6 +740,35 @@ def test_studio_and_own_item():
         h = Hands(m)
         h.both(p.item("dot", image=Path(d) / "dot.png"))
         assert len(h.pixels) == 1, "measured from its own picture"
+
+
+def test_glow():
+    off, on = (zipfile.ZipFile(io.BytesIO(b)) for b in glow.packs(dim=1, slight=1))
+    home = assets_dir() / "textures/block"
+    pic = lambda z, name: np.array(Image.open(io.BytesIO(z.read(f"{glow.FOLDER}{name}.png"))).convert("RGBA"))
+    assert {f.stem for f in home.glob("*.png")} == {Path(n).stem for n in on.namelist() if n.endswith(".png")}, "a texture left out comes from the game and would show twice"
+    for name in ("glowstone", "magma", "furnace_front_on", "jack_o_lantern", "copper_bulb_lit", "vault_front_on", "sculk", "ochre_froglight_top", "open_eyeblossom_emissive"):
+        a, b, whole = pic(off, name), pic(on, name), np.array(Image.open(home / f"{name}.png").convert("RGBA"))
+        assert b[..., 3].any() and not ((a[..., 3] > 0) & (b[..., 3] > 0)).any(), f"{name}: no pixel in both"
+        assert (np.where(b[..., 3:] > 0, b, a)[whole[..., 3] > 0] == whole[whole[..., 3] > 0]).all(), f"{name}: together they are the block again"
+    assert not pic(on, "stone")[..., 3].any() and f"{glow.FOLDER}stone.png" not in off.namelist()
+    assert f"{glow.FOLDER}magma.png.mcmeta" in on.namelist(), "moving pictures keep moving"
+    read = lambda n: np.array(Image.open(home / f"{n}.png").convert("RGBA"))
+    assert glow.shining("diamond_ore", read) is None and .1 < glow.shining("diamond_ore", read, {"diamond_ore": "stone"}).mean() < .5
+
+    p = Project("selfcheck")
+    lamp, village = p.block("glowstone", (3, 0, 0)), p.folder("street")
+    house = p.scenery("Hamlet", parent=village)
+    lit, streets = p.glow(lamp).key(9, emissive=0), p.glow(village)
+    assert lit.d["parent"] == lamp.id and streets.d["parent"] == house.id and lit.last["EMISSIVE"] == 0
+    tex = [{t["id"]: t for t in p.data["templates"]}[o.d["temp"]]["block"]["tex"] for o in (lamp, house, lit, streets)]
+    assert tex[0] == tex[1] != tex[2] == tex[3], "two packs serve them all"
+    for wrong in (lamp, p.char("cow")):
+        try:
+            p.glow(wrong)
+        except ValueError:
+            continue
+        raise AssertionError("glow() twice, or on a mob")
 
 
 def test_server():

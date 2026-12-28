@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import zlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
@@ -562,6 +563,28 @@ class Project:
                 for k in ("tex", "model_tex"):
                     if d.get(k) == "default":
                         d[k] = res
+
+    def glow(self, thing, pack=None, dim=.4, slight=.5, extra=None):
+        """Let only the shining pixels of a building or block shine: the eyes of a jack o'lantern, the cracks in magma, the specks in sculk.
+
+        `thing` comes from p.world(), p.scenery() or p.block(). Gives back the shining part, a copy in the same place. To switch it off: key(f, "instant", emissive=0, glow_color="#000000", mix_color="#000000", mix_percent=.8).
+        It lights up nothing around it: put lamps there. pack: the same texture pack as in p.pack(). dim: how dark the rest of a lamp is. slight: strength of redstone, sculk and the like.
+        extra: more textures, as {"diamond_ore": "stone"}: what differs from stone shines.
+        """
+        from . import glow
+        below, tl = {thing.id}, thing.d
+        for t in self.data["timelines"]:  # some buildings come in folders
+            if t["parent"] in below and "temp" not in tl:
+                below.add(t["id"])
+                tl = t if t["type"] == "scenery" else tl
+        temp = next((t for t in self.data["templates"] if t["id"] == tl.get("temp") and t["type"] in ("scenery", "block")), None)
+        if temp is None or temp["block"]["tex"] != "default":
+            raise ValueError(f"{thing.d['name']}: glow() is for a world, scenery or block, once each and before p.pack()")
+        rest, only = (self._made(f"glow {name} {zlib.crc32(b):08x}.zip", b, "pack") for name, b in zip(("off", "on"), glow.packs(pack, dim, slight, extra)))
+        copy = self._temp(temp["type"], **{k: v for k, v in temp.items() if k not in ("id", "type", "name")} | {"block": {**temp["block"], "tex": only}})
+        temp["block"]["tex"] = rest
+        o = Obj(self, tl["type"], f"{tl['name']} glow", SimpleNamespace(id=tl["id"]), temp=copy)
+        return o.set(glow=True).at(0, 0, 0, emissive=1)
 
     def sound(self, path, frame=0, volume=1.0, pitch=1.0, start=0, length=None, fade=.1):
         """`path` is a sound file of your own, or one of Minecraft's as "minecraft:mob/villager/no1", taken from the game on this PC.

@@ -63,8 +63,8 @@ class Worker(threading.Thread):
                 job["state"] = "opening the project"
                 try:
                     self.app.open(name, **changes)
-                except TimeoutError:  # now and then it misses a click: once more with a fresh copy
-                    if job["state"] == "stopped":
+                except (TimeoutError, RuntimeError) as e:  # once more with a fresh copy: now and then it misses a click, and it often crashes on closing a project with two texture packs, which p.glow() makes
+                    if job["state"] == "stopped" or isinstance(e, RuntimeError) and self.app.alive():
                         raise
                     self.close()
                     self.app = App()
