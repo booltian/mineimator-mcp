@@ -28,6 +28,7 @@ HANDS = {
     "thumbs_up": ((90, 98), (90, 98), (90, 98), (90, 98), (-92, 0, 0), 0),
     "claw": ((32, 62), (32, 62), (32, 62), (32, 62), (-45, 30, 40), .9),
     "two": ((0, 0), (0, 0), (90, 98), (90, 98), (0, 74, 78), 1.4),
+    "press": ((0, 24), (0, 24), (0, 24), (0, 24), (0, 0, 0), .5),  # up along what the arm pushes against: Hands.press()
 }
 # in quarters of the hand's width: its boxes (thick to, from, to, counted down from the wrist), how thick a finger is, how long up to its middle and from there, gap between
 # two fingers, and the thumb: thick, long up to its joint and from there, where it begins (from the outer side, down from the wrist, back from the front edge). thumbs, curls: where they differ
@@ -256,6 +257,7 @@ class Hands:
             raise ValueError(f"no hands in style {style!r}; there are {', '.join(SHAPES)}")
         self.shape = SHAPES[style]
         self.p, self.mob, self.n, self.grip, self.weapon = mob.p, mob, fingers, {}, None
+        self.trees = {}  # the pieces of each hand, as places() wants them
         self.arms = {}  # shoulder, how long down to the elbow and from there to the wrist, and how far the wrist is off the middle; as the body hangs, in the scene's directions
         self.hands = {side: self._make(side, *arm) for side, arm in _arms(mob).items()}
         self.now = dict.fromkeys(self.hands)
@@ -323,10 +325,19 @@ class Hands:
         root = np.array((back + m * c["root"][0] * t * flat, wrist - c["root"][1] * t, zb - c["root"][2] * t))  # in the side of the palm
         half = np.array((flat, 1, 1)) * fat / 2
         palms = [(far, up - 1.4 if thick < 3 * t * flat and down <= 1 else up, down) for far, up, down in c["palm"]]  # under a thin arm the hand needs a palm of its own
-        hand = {"name": "hand", "position": (middle[0], wrist, middle[2]), "boxes": [block(back, back + m * far * t * flat, wrist - down * t, wrist - up * t, zb - 4 * t + .01, zb - .01, lined if i else pixel) for i, (far, up, down) in enumerate(palms)],
-                "parts": [*fingers, *([{"name": "pad", "position": (0, 0, 0), "boxes": [block(back + m * .5 * t * flat, back + m * 2.4 * t * flat, wrist - 2.3 * t, wrist - .9 * t, zb - 4 * t + .03, zb - .03)]}] if "full" in c else []), {"name": "thumb", "position": tuple(root - (middle[0], wrist, middle[2])), "bend": joined("x", fat, -base), "boxes": [(root - half - (0, base + nail, 0), root + half, digit)]}]}
+        hand = {"name": "hand", "position": (middle[0], wrist, middle[2]), "boxes": [],  # only what the fingers and the palm turn with
+                "parts": [{"name": "palm", "position": (0, 0, 0), "boxes": [block(back, back + m * far * t * flat, wrist - down * t, wrist - up * t, zb - 4 * t + .01, zb - .01, lined if i else pixel) for i, (far, up, down) in enumerate(palms)]},
+                          *fingers, *([{"name": "pad", "position": (0, 0, 0), "boxes": [block(back + m * .5 * t * flat, back + m * 2.4 * t * flat, wrist - 2.3 * t, wrist - .9 * t, zb - 4 * t + .03, zb - .03)]}] if "full" in c else []), {"name": "thumb", "position": tuple(root - (middle[0], wrist, middle[2])), "bend": joined("x", fat, -base), "boxes": [(root - half - (0, base + nail, 0), root + half, digit)]}]}
         cap = {"name": "cap", "position": (0, 0, 0), "boxes": [((x0 - .01, wrist - .02, z0 - .01), (x1 + .01, wrist + .1, z1 + .01), lambda side_, at: pixel("front" if side_ in ("top", "bottom") else side_, at))]}  # closes the cut, in the colours beside it
-        o = build(self.mob, f"{side} hand", [cap, hand], limb)
+        end = {"name": "end", "position": (middle[0], wrist, middle[2]), "boxes": [block(back, back + m * 4 * t * flat, y0, wrist, zb - 4 * t, zb)]}  # the arm goes on to its end without a hand: press()
+        o = build(self.mob, f"{side} hand", [cap, end, hand], limb)
+        o["end"].key(0, "instant", visible=False)
+        self.trees[side], todo = {}, [(q, None, np.zeros(3)) for q in (cap, end, hand)]
+        while todo:
+            q, owner, origin = todo.pop(0)
+            here = origin + q["position"]
+            self.trees[side][q["name"]] = {**q, "owner": owner, "here": here}
+            todo += [(r, q["name"], here) for r in q.get("parts", ())]
         elbow = part.get("bend", {}).get("offset", 0)
         o.at(0, 0, -elbow)  # what hangs on a bent half counts from the bend
         self.arms[side] = np.array(part["position"], float)[[0, 2, 1]], -elbow, elbow - wrist, np.array((middle[0], middle[2], 0))
@@ -366,6 +377,52 @@ class Hands:
         self.pixels = flat @ _turn(0, 0, -90).T  # of the weapon's picture, around the place where it is held
         self.p.worn.append(self)
         return self.weapon
+
+    def press(self, side, first, last=None, over=4, turn=90):
+        """The flat end of the arm against something, like a normal Minecraft arm, and the fingers up along it; from `last` on the hand hangs relaxed again.
+
+        turn: 90 for an arm that points forwards, 0 for one that points out to the side. No palm and no thumb: they would stick out under the arm.
+        """
+        from .wear import _up
+        m, o, tree = 1 if side == "right" else -1, self.hands[side], self.trees[side]
+        low, high, *_ = tree["end"]["boxes"][0]
+        thick, long, deep = np.subtract(high, low)
+        up, half = ((0, 1, 0), deep / 2) if turn else ((-m, 0, 0), thick / 2)
+        root = _up(tree["finger1"]["here"] - tree["hand"]["here"]) * (1, 0, 1)  # where the fingers begin, seen from the wrist
+        there = np.array(up) * (half - .6) - (0, 0, long - 1.1)  # just under the upper side, one finger from the end
+        shift = there - _turn(0, -90 * m, turn * m) @ root
+
+        def swap(frame, on):  # shut, a relaxed hand looks like the end of the arm: nobody sees them change places
+            for part in ("palm", "thumb", "end"):
+                o[part].key(frame, "instant", visible=(part == "end") == on)
+        swap(first, True)
+        for frame, name, on in ((first, "press", 1), *(((last, "relaxed", 0),) if last is not None else ())):
+            self.pose(frame, name, side, over)
+            self[side].key(frame, "easeinoutsine").key(frame + over, rot_y=-90 * m * on, rot_z=turn * m * on, **dict(zip(("pos_x", "pos_y", "pos_z"), map(float, shift * on))))
+        if last is not None:
+            swap(last + over, False)
+        return self
+
+    def into(self, side, mob, part, frames):
+        """How deep this hand, every finger of it, is inside a body part of another mob: (units, frame), the worst of all frames. Below 0 it is that far away. After p.save()."""
+        from .wear import _up, places
+        n, tree = frames[-1] + 1, self.trees[side]
+        where, _ = places(self.hands[side], n, tree)
+        rows, there = [], np.linspace(0, 1, 5)
+        for name, q in tree.items():
+            shown = sorted((int(f), k.get("VISIBLE", True)) for f, k in self.hands[side][name].d["keyframes"].items())
+            gone = np.array([not next((v for g, v in reversed(shown) if g <= f), True) for f in range(n)])
+            for low, high, *_ in q["boxes"]:
+                for a, b, c in np.stack(np.meshgrid(there, there, there), -1).reshape(-1, 3):
+                    at = _up(np.array(low) + (a, b, c) * np.subtract(high, low) - q["here"])
+                    turn, spot = where[name + ("'" if "bend" in q and at[2] < q["bend"]["offset"] else "")]
+                    rows.append(np.where(gone[:, None], 1e6, spot + turn @ at))
+        _, parts, skin = body_of(mob)
+        box, (where, size) = skin(parts[part])[0][0], places(mob, n)
+        turn, at = where[part]
+        q = np.einsum("fji,pfj->fpi", turn, np.array(rows) - at) / size[:, None, None]
+        deep = np.minimum(q - np.array(box.low)[[0, 2, 1]], np.array(box.high)[[0, 2, 1]] - q).min(2).max(1)[frames[0]:]
+        return float(deep.max()), frames[0] + int(deep.argmax())
 
     def inside(self, frames):
         """How deep the weapon is inside the head or the chest: (units, which, frame), the worst of all frames. Below 0 it is that far away."""

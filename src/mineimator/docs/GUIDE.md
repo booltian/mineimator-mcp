@@ -106,7 +106,7 @@ h["right"].key(70, rot_z=-90)                         # turns the hand at the wr
 ```
 - The end of the arm is cut off the skin and comes back as a palm with four fingers and a thumb in the skin's own pixels, sleeves and hooves too.
 - Styles: `block`, the standard (fingers as wide as the arm and one pixel thick; shut, it is the arm's own square with a hole for a handle), and `spread` (gaps between the fingers). A thin arm like alex's gets a thinner hand with shorter fingers. `fingers=3`, or `1` for a mitten.
-- Poses: relaxed, open, fist, point, grip, thumbs_up, claw, two. An own one is written like those in `HANDS`. `relaxed` is as solid as Minecraft's own arm, with the lines of the fingers on it; `open` and `claw` are for a gesture, not for resting.
+- Poses: relaxed, open, fist, point, grip, thumbs_up, claw, two; `press` through `hands.press()`, see "Limbs that reach". An own one is written like those in `HANDS`. `relaxed` is as solid as Minecraft's own arm, with the lines of the fingers on it; `open` and `claw` are for a gesture, not for resting.
 - `tilt=15` in `hold` leans the blade forward.
 - **One sword in both hands** (reach reel, impact reel): key only the sword; arms and wrists follow by themselves and both fists stay shut around the handle, in every frame.
 ```python
@@ -237,11 +237,16 @@ steve["right_arm"].key(0, ik_target=hand, ik_target_angle=elbow)
 - **Reaching with a straight arm or leg** (stiff reel), the look of old block animations: the limb stays on its target and never bends, whatever the body does.
 ```python
 from mineimator import Stiff
-brow = p.folder("brow", grubb["head"]).at(2.5, 4.4, 5)       # any object, or a folder that hangs on a moving head or a crate
+brow = p.folder("brow", grubb["head"]).at(-1.3, 4, 4.6)      # any object, or a folder that hangs on a moving head or a crate
 hold = Stiff(fenn, "right_arm", brow, 20, 96)                # swings there in 6 frames (over=), and from 96 on back to its own keys
 ```
   - Nothing to key, `p.save()` works it out. It starts on frame 0 too, and at a cut: begin 6 frames before it. Own keys outside that stretch, bent ones too, stay as they were.
   - A straight arm has one length: the hand touches what is 10 from the shoulder, a foot what is 12 from the hip. After `p.save()`, `hold.miss[40]` says how far the target is from the hand at frame 40 (below 0: the hand goes through it). Move the mob until it is near 0.
+  - **A hand against something** (stiff reel, shot 2): `hands.press("right", 14, 100)`. The arm keeps its flat Minecraft end and four fingers stand up at its front edge; no palm and no thumb, they stick out under it. `turn=0` for an arm that points out to the side. An `open` hand goes right into what it touches.
+    - Let the fingers go (`last`) about 8 frames after the arm (`Stiff`'s `last`), or they swing through the face.
+    - `check` does not see a hand in somebody else's face. After `p.save()`, `hands.into("right", grubb, "head", range(20, 96))` gives how deep the worst finger is and in which frame: below .06 is a clean touch.
+    - The more the arm points aside or up, the further a corner of its end reaches: 10 + 2 * (aside + up) / 10 units from the shoulder. Keep the head that is held level (its turn the reverse of the body's) and let the body work behind it.
+    - A hand covers half a face. Put the spot 1.3 to the side away from the camera: one eye and the teeth stay in the picture.
   - The arm goes the shortest way. For a target high above or behind, lead it round with a target that moves.
   - Good for holding somebody off, pushing a crate, pointing at what flies past. For hips, a chin or a bite the elbow has to bend: `ik_target`. A limb can have one or the other.
   - Seen from the side, somebody who looks to the right shows his **right** arm, one who looks to the left his left one: Mine-imator's world is a mirror.

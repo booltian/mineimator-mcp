@@ -284,6 +284,20 @@ def test_stiff():
         raise AssertionError("letting go before it starts was accepted")
 
 
+def test_press():
+    """A flat hand on a face: nothing of it goes in at an arm's length, the measure sees it when it does, and no thumb or palm sticks out."""
+    p = Project("selfcheck press", tempo=24)
+    a, b = p.char("human").at(0, 0, 0, rot_z=90), p.char("human").at(14.1, 6, -6, rot_z=-90)  # shoulder at 0, 6, 22; the face at x = 10.1
+    h, spot = Hands(a).press("right", 6, 60), p.folder("spot", b["head"]).at(0, 4, 4)
+    Stiff(a, "right_arm", spot, 6)
+    b.key(30, "instant").key(40, pos_x=13.1)
+    p.save(Path(tempfile.mkdtemp()))
+    near, deep = h.into("right", b, "head", range(20, 30))[0], h.into("right", b, "head", range(41, 44))[0]
+    assert abs(near + .1) < .02 and abs(deep - .9) < .02, (near, deep)
+    shown = lambda part, f: [k["VISIBLE"] for g, k in sorted(h.hands["right"][part].d["keyframes"].items(), key=lambda v: int(v[0])) if int(g) <= f and "VISIBLE" in k][-1:]
+    assert [shown(q, 20) for q in ("end", "palm", "thumb")] == [[True], [False], [False]] and [shown(q, 64) for q in ("end", "palm", "thumb")] == [[False], [True], [True]]
+
+
 def test_both_hands():
     """Both fists stay around the handle, whatever the sword and the body do."""
     from mineimator.check import _turn, keys

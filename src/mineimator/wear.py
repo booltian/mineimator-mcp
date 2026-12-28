@@ -83,11 +83,11 @@ def stand(p, d, n):
     return turn @ _turns(ks, n), at + np.einsum("fij,fj->fi", turn, _spots(ks, n)) * size[:, None], size * track(ks, "SCA_Z", n, 1)
 
 
-def places(mob, n):
+def places(mob, n, parts=None):
     """Where every body part is in the first n frames: {name: (turn, place)} for the half at its joint, {name + "'"} for the half that bends; and how big the mob is."""
     turn, at, size = stand(mob.p, mob.d, n)
     out = {None: (turn, at), "None'": (turn, at)}
-    for name, part in body_of(mob)[1].items():
+    for name, part in (parts or body_of(mob)[1]).items():
         turn, at = out[f"{part['owner']}'"]
         ks = keys(mob.parts[name].d) if name in mob.parts else []
         at = at + np.einsum("fij,fj->fi", turn, _spots(ks, n) + _up(part.get("position", (0, 0, 0)))) * size[:, None]

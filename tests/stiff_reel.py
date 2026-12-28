@@ -3,6 +3,8 @@ import math
 import sys
 
 from mineimator import B, Hands, PaintedFace, Project, Stiff, act, walk
+from mineimator.check import _turn
+from mineimator.limbs import _angles
 from own_cast import fenn, grubb
 
 w, h = map(int, sys.argv[1:3]) if len(sys.argv) > 2 else (960, 540)
@@ -37,17 +39,19 @@ cam.look(S1, (0, 100, 26), (0, 0, 22), "linear", cam_fov=38).look(S2 - 1, (0, 94
 
 # 2. Grubb wants to get at Fenn, who keeps him off with one stiff arm on his forehead; then Fenn lets go
 X = 60 * B
-a, b = fenn(p).at(X - 10, 0, 0, rot_z=90), grubb(p).at(X + 14, 0, 0, rot_z=-90)
+a, b = fenn(p).at(X - 10, 0, 0, rot_z=90), grubb(p).at(X + 14.1, 7.3, 0, rot_z=-90)
 af, bf = PaintedFace(a, depth=True).pose(S2, "bored", over=0), PaintedFace(b, depth=True).pose(S2, "furious", over=0)
-Hands(a).pose(S2, "open", over=0), Hands(b).pose(S2, "fist", over=0)
+ah = Hands(a).press("right", S2 - 6, S2 + 86)  # an end that lies flat; the fingers of an open hand went into the forehead
+Hands(b).pose(S2, "fist", over=0)
 LET = S2 + 78
-brow = p.folder("brow", b["head"]).at(2.5, 4.4, 5)
+brow = p.folder("brow", b["head"]).at(-1.3, 4, 4.6)  # on the half away from the camera, or the hand covers the face
+level = lambda x, z: dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _angles(_turn(x, 0, z).T))))  # the head stays where it is held, the body works behind it
 hold = Stiff(a, "right_arm", brow, S2 - 6, LET, over=5)  # already there at the cut
 for f in range(S2, LET, 12):  # running on the spot, bent over like a bull, arms like a mill
     for side, d in (("right", 1), ("left", -1)):
         b[f"{side}_leg"].key(f, "easeinoutsine", rot_x=35 * d).key(f + 6, "easeinoutsine", rot_x=-35 * d)
-    b["body"].key(f, "easeinoutsine", rot_x=52, rot_z=-4).key(f + 6, "easeinoutsine", rot_x=56, rot_z=4)
-    b["head"].key(f, "easeinoutsine", rot_x=-46, rot_z=-5).key(f + 6, "easeinoutsine", rot_x=-50, rot_z=5)
+    b["body"].key(f, "easeinoutsine", rot_x=53, rot_z=-1).key(f + 6, "easeinoutsine", rot_x=55, rot_z=1)
+    b["head"].key(f, "easeinoutsine", **level(53, -1)).key(f + 6, "easeinoutsine", **level(55, 1))
 b["right_arm"].curve(S2, LET, lambda t: dict(rot_x=-360 * 6.5 * t), 1)
 b["left_arm"].curve(S2, LET, lambda t: dict(rot_x=-45 - 45 * math.sin(2 * math.pi * 6.5 * t)), 1)  # the near one stays low, or it covers the arm this is about
 a["head"].key(S2, "easeinoutsine", rot_z=-15).key(S2 + 22, "easeinoutsine").key(S2 + 32, rot_z=-62, rot_y=5).key(LET - 16, "easeinoutsine").key(LET - 8, rot_z=-20).key(LET + 12, "easeinoutsine").key(LET + 22, rot_z=-70, rot_x=10)
@@ -68,14 +72,14 @@ block("box", crate, 0, 0, 0, 22, 26, 22, "#8C5A32")
 for z in (0, 19.5):
     block("trim", crate, 0, 0, z, 23, 27, 2.6, "#4B5D73")
 for i, (make, y) in enumerate(((fenn, 7), (grubb, -7))):
-    m = make(p, parent=None).at(Y + 8, y, 0, rot_z=-90)
+    m = make(p, parent=None).at(Y + 8.6, y, 0, rot_z=-90)
     PaintedFace(m, depth=True).pose(S3, "disgusted" if i else "angry", over=0)
     Hands(m).pose(S3, "fist", over=0)
     for side, d in (("right", 1), ("left", -1)):
         Stiff(m, f"{side}_arm", p.folder("grip", crate).at(11, y - 5 * d, 17), S3 - 6)
         m[f"{side}_leg"].key(S3, "easeinoutsine", rot_x=30 * d)
     for n, f in enumerate(range(S3, END - 12, 16)):
-        x = Y + 8 - 6 * n
+        x = Y + 8.6 - 6 * n
         m.key(f, "easeinoutsine", pos_x=x).key(f + 16, pos_x=x - 6)
         m["body"].key(f, "easeinoutsine", rot_x=16).key(f + 8, "easeinoutsine", rot_x=27)
         m["head"].key(f, "easeinoutsine", rot_x=-6).key(f + 8, "easeinoutsine", rot_x=-14)
@@ -89,3 +93,4 @@ for s in p.worn:
     if isinstance(s, Stiff):
         f = range(s.first + s.over, (s.last or END) + 1)
         print(s.name, f"from {s.first}: the hand misses by {min(s.miss[g] for g in f):.1f} to {max(s.miss[g] for g in f):.1f}")
+print("the hand in the face:", ah.into("right", b, "head", range(S2, LET)))
