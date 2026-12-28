@@ -7,6 +7,7 @@ Everything goes to that one copy as window messages. Only the copy started here 
 """
 import ctypes as c
 import json
+import math
 import platform
 import subprocess
 import sys
@@ -240,7 +241,7 @@ class App:
         # "null" is how Mine-imator writes no selection; left out, it keeps the one of the project before
         d["project"]["timeline"] = {"marker": first or 0, "region_start": first if part else "null", "region_end": last if part else "null"}
         end = max((int(k) for t in d["timelines"] for k in t.get("keyframes", {})), default=0)
-        self.expect = (last - first + 1, last - first + 1) if part else (end, 10 ** 9)  # sounds can make a film longer
+        self.expect = exported(last - first + 1, d["project"]["tempo"]) if part else (exported(end, d["project"]["tempo"])[0], 10 ** 9)  # sounds can make a film longer
         copy = folder / "_hidden.miproject"
         copy.write_text(json.dumps(d), encoding="utf-8")
         if not self.h:
@@ -315,6 +316,11 @@ class App:
         if self.save_button():
             raise RuntimeError("the export box did not close")
         return got
+
+
+def exported(frames, tempo):
+    """Fewest and most frames that so many frames of a project become: every export has 24 a second."""
+    return math.floor(frames * 24 / tempo), math.ceil(frames * 24 / tempo)
 
 
 def size(name):

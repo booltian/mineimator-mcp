@@ -419,6 +419,12 @@ def test_game_sounds():
             config.game_sounds.cache_clear()
 
 
+def test_other_frame_rates():
+    """A project of 30 frames a second is exported with 24: the count must not call that a mistake."""
+    from mineimator.background import exported
+    assert exported(145, 24) == (145, 145) and exported(2, 30) == (1, 2) and exported(11, 30) == (8, 9) and exported(60, 60) == (24, 24)
+
+
 def test_long_sounds():
     """A sound of 5 s is reported; a piece of it is short and quiet at both ends."""
     with tempfile.TemporaryDirectory() as folder:

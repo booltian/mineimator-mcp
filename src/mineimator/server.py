@@ -218,10 +218,13 @@ def preview(project, frames=None, high=False):
         if job["state"] != "done":
             raise RuntimeError(job["state"])
         cache[project, stamp, high, first, frames[-1]] = film, first
-    pick = "+".join(f"eq(n\\,{i - first})" for i in frames)
+    at = [int((i - first) * 24 / p["tempo"]) for i in frames]  # an export has 24 frames a second, whatever the project has
+    own = sorted(set(at))
+    pick = "+".join(f"eq(n\\,{i})" for i in own)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(film), "-vf", f"select='{pick}'", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          capture_output=True, check=True, stdin=subprocess.DEVNULL, creationflags=HIDE).stdout
     pics = np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)
+    pics = [pics[own.index(i)] for i in at if own.index(i) < len(pics)]
     cols = 1 if len(pics) == 1 else 2 if len(pics) <= 4 else 3 if len(pics) <= 9 else 4
     tw = min(w, 1800 // cols)
     th = round(h * tw / w)

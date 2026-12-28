@@ -154,4 +154,9 @@ b["body"].key(f + 14, "easeoutquad").key(f + 17, rot_x=-25).key(f + 34)
 for part, y in (("right_arm", -35), ("left_arm", 35)):
     b[part].key(f + 14, "easeoutquad").key(f + 18, rot_x=-50, rot_y=y).key(f + 34)
 b.key(f + 14, "easeoutquad").curve(f + 15, f + 28, hop((-14, 0, 0), (-64, 0, 0), 14))
+st, f = shot("Light edges: subsurface 0 | .3 | .7 | 1.5, two lamps with shadows close behind", (0, 130, 34), (0, 0, 16), 4, sky_=NIGHT, **ACES)
+for x, v in ((60, 0), (20, .3), (-20, .7), (-60, 1.5)):
+    mob(st, x).key(1, subsurface=v)
+    for s in (-20, 20):
+        p.light("Edge", spot=True, parent=st).look(0, (x + s, -32, 42), (x, 0, 20), light_color="#7FE8FF", light_range=70, light_strength=5, light_size=0, light_fade_size=0, light_spot_radius=50, light_spot_sharpness=.5)
 print(p.save(), end, "frames")

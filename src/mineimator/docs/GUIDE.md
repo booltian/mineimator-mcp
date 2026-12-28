@@ -243,7 +243,10 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 | Broken lens | `cam_ca=True, cam_distort=True, cam_distort_amount=.15`. Blurs the edges; hits only |
 
 ### Surfaces and glow (R11 to R14)
-- `subsurface` 0, .2 and 2 with the sun behind: hardly any difference seen at 480p.
+- **Light edges** (last shot of the second reel): a thin line of light along a figure's outline. Two spotlights close behind it, `(x - 20, -32, 42)` and `(x + 20, -32, 42)` for Steve, aimed at his chest, `light_range=70, light_strength=5, light_size=0, light_fade_size=0, light_spot_radius=50`, and `subsurface` on the figure.
+  - The lamps must cast shadows (the default): with `.set(shadows=False)` nothing happens. With the sun behind hardly anything is seen either. Keep the range short, so that they light nothing but the figure and the ground at its feet. Seen **only in high quality**.
+  - `subsurface=.3` to `.7` is a line. From 1.5 on thin bodies like Steve shine all over. It reacts to **every** lamp with shadows: beside a strong one stay at .3 (warden, strength 3), or his arms burn out to white.
+  - Softer: `light_size=16, light_fade_size=1`, and more strength. Two colours give two edges.
 - `emissive=1` lights up a mob or block in the dark. With `cam_bloom=True` bright blocks get a halo. `glow_color` with `.set(glow=True)` added little beyond that.
 - **Light that can be seen: beams, mist, a soft ring round a flame.** A surface with a white picture that fades to see-through at every edge:
   `s = p.shape("surface", "Beam", image="beam.png").set(glow=True, only_render_glow=True, shadows=False, ssao=False, fog=False, backfaces=True, texture_blur=True)`, then
