@@ -561,7 +561,7 @@ def _piece(source, start, length, fade):
         out = Path(folder) / "piece.ogg"
         # turned round to fade the end, so that it also works without knowing how long the file is
         r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), *(["-t", str(length)] if length else []), "-i", str(source), "-vn",
-                            "-af", f"afade=d={float(fade)},areverse,afade=d={float(fade)},areverse", "-c:a", "libvorbis", "-q:a", "5", str(out)],
+                            "-af", f"afade=d={float(fade)},areverse,afade=d={float(fade)},areverse", "-c:a", "libvorbis", "-q:a", "5", "-bitexact", str(out)],
                            capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL, creationflags=HIDE)
         if r.returncode or not out.is_file():
             raise ValueError(f"ffmpeg could not cut {source}: {r.stderr[-300:]}")

@@ -430,6 +430,7 @@ def test_long_sounds():
             p = Project("selfcheck")
             p.camera().look(0, (0, 100, 20), (0, 0, 20)).key(200)
             p.sound(song, 10, **cut)
+            p.sound(song, 20, **cut).key(20, visible=True) if cut else None  # the same piece twice is one file
             file = Path(p.save(Path(folder) / str(told)))
             said = check.ringing(file.parent, p.data, [(0, 40), (41, 200)])
             assert bool(said) == told and (not told or "5.0 s, until frame 160, over 1 cut" in said[0]), said

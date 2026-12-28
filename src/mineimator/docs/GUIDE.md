@@ -134,7 +134,8 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 - **Minecraft's own structures** (arena fight), after `level()` and before `save()`. `python -m mineimator.structures village` lists the names; they come out of the Minecraft on this PC.
   - One piece: `place(land, "village/plains/houses/plains_small_house_1", (x, z), turn=1)`. It stands on the ground with dirt under it.
   - A whole one, put together by the game's rules: `grow(land, "village/plains/town_centers", (x, z), seed=0, reach=45, step=5, keep=[(x0, z0, x1, z1)])`. `keep` holds places to stay out of, `reach` is how far it may spread, `step` how uneven the ground under a house may be. Another `seed` gives another village.
-  - Other start pools: `pillager_outpost/base_plates`, `trial_chambers/chamber/end`, `bastion/starts`, `ancient_city/city_center`. Give the last three a height `y`. All were put together without errors; only the plains village was seen in Mine-imator.
+  - Other start pools: `pillager_outpost/base_plates`, `trial_chambers/chamber/end`, `bastion/starts`, `ancient_city/city_center`. Give the last three a height `y`. All were put together without errors; the plains village and the ancient city were seen in Mine-imator.
+  - The ancient city comes **without its cave**. Take `Land.blank(-144, -144, 144, 144)`, fill it with deepslate, carve out a room about 125 blocks in radius and 40 high with an uneven roof, turn patches of the open faces into sculk, then `grow(land, "ancient_city/city_center", (0, 0), y=64, seed=4, depth=7, reach=110)`: about 85 pieces in 2 seconds. An avenue leads to the portal frame in the middle and has holes to mend where somebody stands. Sunlight can't get in.
   - Not possible: whole mansions, temples and strongholds (the game's program builds those). Their pieces, where there are any, work with `place`.
 - **Own buildings** (`arena.py`): `land = Land.blank(x0, z0, x1, z1)`, then `land.b[y - land.y0, z - land.z0, x - land.x0] = land.id(state("oak_stairs[facing=east]"))`. Save it as its own small world and add it with a second `p.world(...)` at `turn=0`: the building keeps straight to the scene while the landscape turns freely. Take the land's top layer away where the building has its own floor, or the two flicker.
 - **A set inside the land** (knocking lesson): with the landscape turned by a quarter (`turn=-90`), `stamp(land, set, (x, y, z), turn=3)` writes the building into the land itself. No seams, no flicker. Things that must vanish, such as the house, stay a world of their own: show and hide it with `.key(f, "instant", visible=...)`.
@@ -244,6 +245,13 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 ### Surfaces and glow (R11 to R14)
 - `subsurface` 0, .2 and 2 with the sun behind: hardly any difference seen at 480p.
 - `emissive=1` lights up a mob or block in the dark. With `cam_bloom=True` bright blocks get a halo. `glow_color` with `.set(glow=True)` added little beyond that.
+- **Light that can be seen: beams, mist, a soft ring round a flame.** A surface with a white picture that fades to see-through at every edge:
+  `s = p.shape("surface", "Beam", image="beam.png").set(glow=True, only_render_glow=True, shadows=False, ssao=False, fog=False, backfaces=True, texture_blur=True)`, then
+  `s.at(x, y, z, sca_x=wide / 16, sca_z=high / 16, rot_y=22, mix_color="#7FDFFF", mix_percent=1, glow_color="#7FDFFF", alpha=.6)`.
+  - Its handle is the middle of the **lower edge**, not of the card: put the foot where the light lands. `rot_y` leans it.
+  - `only_render_glow` shows **only in high quality** (`preview` with `high`); a normal draft leaves it out. Without that field the see-through part of the card hides what is behind it.
+  - A glow card also hides every **glow card behind it**: a card of mist before the camera wiped out a shining portal 60 blocks away. Keep them out of each other's way, or make the far one a plain bright card (`glow=False`, `emissive=1`): beams pass before that without harm.
+  - It gives no light. Put a spotlight in the same direction beside a beam and a small lamp in a flame. Three beams at different depths look like one with a body.
 - `roughness=0, metallic=1` on a floor makes a mirror. It takes on the sky's colour. Needs `balanced` or `extreme` and high quality on.
 
 ### Light and sky (shots 18, 19)
