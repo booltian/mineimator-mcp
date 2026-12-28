@@ -92,6 +92,7 @@ act(steve, 70, "stand")
 - `sleep`: on his back on a bed, `p.block("bed", color="red", part="head").at(x, -24, 0)` with the pillow away from +Y; he stands at its foot, at `(x, 0)`. Lie him down in a cut: `place(m, 48, (x, 0), pose="sleep")`.
 - Up a ladder: `climb(m, 24, 40)`, 40 units in 48 frames, down with -40; `home="stand"` at the top. The ladder is in his own block, `p.block("ladder", size=(1, 1, 5), facing="east").at(x, 0, 0)`, the wall at y 16.
 - His arms are short: a hand reaches the chin, the brow and the back of the head, not the top of it.
+- A body part can't be stretched: `sca_z` on an arm did nothing. Endless arms are thin blocks on a `folder` at the shoulder, with the real arms hidden.
 - An own one: `POSES["bow"] = dict(root=..., ...)`, written like those in `moves.py`. Feet are `(forwards, up, out to the side)`, the knees follow.
 
 ### Hands (hands reel, test fight)
@@ -294,7 +295,9 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 - `size=.35` makes the pieces themselves smaller; `sca_x` and so on only spread them. For a punch `Explosion` at .1 is enough; at .16 the smoke rings already hang over the next shot.
 - Remove leftovers at a cut with `.key(f, "instant", clear=True)`. `bounding_box_ground_z=` sets the height where pieces land.
 - Particles are born from the first frame that is rendered: a preview or render that begins in the middle of an effect shows too few. Begin before it starts.
-- `Rain` and `Snow`: put them 120 to 200 units up and start them about 90 frames before the shot, so drops have fallen. They look thin from 200 units away; `p.particles("Rain", spawn_amount=...)` should thicken it, not tried.
+- `Rain` and `Snow`: put them 120 to 200 units up and start them about 90 frames before the shot, so drops have fallen. They look thin from 200 units away. `spawn_amount` is 2000 as it comes; more is thicker.
+- Snow from the first frame on, over a clearing: three at the heights 34, 60 and 90, each `p.particles("Snow", spawn_amount=5000, spawn_region_box_size=[340, 0, 210])`. Keep the box away from the camera: near the lens one flake is as big as a head.
+- A mob on fire: `p.block("fire")` twice, a tall one 6 units behind it (`sca_z=1.7`) and a low one on it (`sca_z=.6`), so that the face stays free.
 - `Smoke` starts very small and needs more than half a second to show.
 
 ### Sound (shot 12)
