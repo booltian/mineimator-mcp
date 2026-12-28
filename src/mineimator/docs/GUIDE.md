@@ -2,7 +2,7 @@
 
 Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
 2026-12-26 and 27. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
-(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
 which are the `.py` files named below.
 
 ## Start
@@ -212,8 +212,18 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 - `p.char("human", variant="alex", type="slim")`: Minecraft's own nine players: steve, alex, zuri, sunny, noor, makena, kai, efe, ari. `type` is `"wide"` (arms of 4 pixels) or `"slim"` (3). Steve looks wrong with thin arms.
 - `p.char("human", skin="me.png")` takes any player skin. Thin arms are seen in the picture itself; say `type="wide"` or `"slim"` if it guesses wrong.
 
-### Limbs that reach, and routes (R15, R16)
-- `steve["right_arm"].key(0, ik_target=ball)`: the hand follows the object `ball` and the elbow bends by itself. Works for legs too. Out of reach, the arm just points at it.
+### Limbs that reach, and routes (R15, R16, reach reel)
+- `steve["right_arm"].key(0, ik_target=ball)`: the hand follows the object `ball` and the elbow bends by itself. Works for legs too. Out of reach (an arm and a leg are 12 long), the arm just points at it.
+```python
+hand, elbow = p.folder("hand", steve), p.folder("elbow", steve)              # folders are never seen; right is -x, left is +x
+hand.at(-6.5, .5, 14.5), elbow.at(-30, -6, 18)                                # a hand on the hip, the elbow out to the side
+steve["right_arm"].key(0, ik_target=hand, ik_target_angle=elbow)
+```
+- `ik_target_angle` is where the elbow or knee points; the hand stays where it is. Without it the elbow hangs down and the knee points forward, which is right for most moves. Needed for hands on the hips and behind the head (hand `(-4.5, -5.5, 28)`, elbow `(-30, 0, 26)`). Not in one line with shoulder and hand, or the elbow goes anywhere; for a knee keep it in front of the leg.
+- Lead a hand round the head and body with a key out to the side, `(-12, 1, 24)`: it takes the straight way otherwise, right through them.
+- **Two layers** make a stiff move lively: `life = p.folder("life", hand)`, the arm follows `life`. `hand` gets the plain keys, `life` starts and ends at 0 and adds the rest: 5 back in the 7 frames before the start, 4 up halfway, 1.5 too far at the end, back to 0 within 11 frames. The plain poses stay exact.
+- **Both hands on one sword:** key only the sword, and let both arms follow it. `sword = p.folder("sword", m["body"])`, the item in a folder turned `rot_z=-90` inside it at `(1.3, 0, -5.65, rot_y=-45)`, the grips two folders at `(0, 2, 0)` and `(0, -2, 0)` for right and left, `Hands(m).pose(0, "grip", over=0)`. The sword's `rot_x`: 0 points the blade forward, -90 up. `act(m, 30, "slam")` moves the body, the sword's own keys go with it: `tests/reach_reel.py`. What hangs on the body counts from its bend, 18 above the ground.
+- On frame 0 of a film the arm does not reach yet: pose it by hand there too, or start one frame later.
 - `route = p.path([(x, y, z), ...])`, then `pig.key(f0, "linear", path_obj=route, path_offset=0).key(f1, path_offset=420)`. The offset is distance along the route in units, and the pig turns with the curve.
 - Keep the traveller **out of the path's folder**, or the folder's position counts twice and it ends up far away.
 

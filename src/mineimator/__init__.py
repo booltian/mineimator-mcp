@@ -5,5 +5,5 @@ from .limbs import HANDS, Hands
 from .moves import GAITS, MOVES, POSES, act, climb, place, run, walk
 from .wear import WEAR, Wear
 
-__version__ = "1.13.1"
+__version__ = "1.14.0"
 __all__ = ["B", "FEELINGS", "Face", "GAITS", "HANDS", "Hands", "MOVES", "Obj", "POSES", "PaintedFace", "Project", "STYLES", "WEAR", "Wear", "act", "climb", "hop", "look", "place", "run", "walk"]
