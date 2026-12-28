@@ -71,10 +71,24 @@ place(steve, 200, (40, 0), 90)                        # at a cut: somewhere else
 ```
 - For every body with `body`, `head`, two arms and two legs: people, zombies, skeletons, piglins and their kin. Villagers, witches and wandering traders have one crossed arm piece, so they can't.
 - `run` is the same with a longer, faster step. A limp: `from mineimator.moves import go`, `go(zombie, 0, (100, 0), "limp")`. `on="grass"` (stone, wood, gravel, sand, snow) adds Minecraft's own steps. `free=("left_arm",)` leaves a part alone, for something to do on the way.
-- Moves: punch, hook, uppercut, kick, swing (a weapon), slam (both fists from above), block, dodge, duck, hit, gut (hit in the belly), fall, rise. Poses to rest in: `stand`, `guard`; `home="stand"` ends a move there.
+- Moves: punch, hook, uppercut, kick, swing (a weapon), slam (both fists from above), block, dodge, duck, hit, gut (hit in the belly), fall, rise. Poses to rest in: `stand`, `guard` and the calm ones below; `home="stand"` ends a move there.
 - **`at=` makes a blow land**: the lunge is as long as it has to be. Too near or too far it stops and says from where to where the move works. Best between the middles of the two bodies: punch 28 units, swing 32, slam 27, kick 20, uppercut 19, hook 17. Give the one who is hit its moves first.
 - Two bodies nearer than 20 units read as a hug. Let the arm or leg on the camera's side strike.
 - `check` finds hands that go into the own head. From the front that looks almost right, from above it is plain.
+
+### Calm poses (poses reel)
+```python
+act(steve, 24, "wave")                                # reached at frame 24, begun 8 before, and held until the next one
+for j in range(6):                                    # a pose is dead without a small movement
+    steve["right_arm"].key(27 + 5 * j, "easeinoutsine", bend_angle_x=(60, 14)[j % 2])
+act(steve, 70, "stand")
+```
+- wave, point, think (hand on the chin), scratch (the back of the head), look_up, shrug, cheer, dance, push, carry, sit, sit_floor. The right arm acts; `act(steve, 24, "wave", "left")` is the mirror image. For the bodies `act` works for, in any size.
+- To keep them alive: `dance` right and left in turn every 11 frames; `cheer` with small jumps (`key(pos_z=6)`); `push` with `rot_z` 1 and -1 on the body every 2 frames; else a turn of the head after a second.
+- `carry` and walk: `act(m, 0, "carry")`, the load as a child of `m["body"]` at `(0, 10.5, -1.5)`, then `walk(m, 8, to, free=("right_arm", "left_arm"), home="carry")`.
+- `sit` is for a slab or a stair behind him: its front edge 2 units behind his middle (a slab at y -10 when he looks to +Y). His feet hang.
+- His arms are short: a hand reaches the chin, the brow and the back of the head, not the top of it.
+- An own one: `POSES["bow"] = dict(root=..., ...)`, written like those in `moves.py`. Feet are `(forwards, up, out to the side)`, the knees follow.
 
 ### Hands (hands reel, test fight)
 ```python
@@ -210,7 +224,7 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 ### Items and held things (shot 8)
 - Held in a fist: `Hands(...).hold(...)`, see Hands. Without fingers, `p.item("diamond_sword", parent=steve["right_arm"]).at(0, 0, -10)` hangs the middle of the picture on the end of the arm, and it follows the arm.
 - An open lesson book on the palm: `.at(0, 3, -10, rot_x=90, sca_x=.6, sca_y=.6, sca_z=.6)`.
-- Special blocks (R20): `p.special("chest")`, `boat`, `minecart`, `sign`, `lever`, `banner` (plain white), `armor_stand`, `piston`.
+- Special blocks (R20), empty air as a `p.block`: `p.special("chest")`, `boat`, `minecart`, `sign`, `lever`, `banner` (plain white), `armor_stand`, `piston`.
 - Items (R19): `spin=True, bounce=True` for a floating pickup; `.set(glint_mode=1)` gives the purple enchanted shine.
 
 ### Colour and look (shot 9)

@@ -18,7 +18,7 @@ from PIL import Image
 import buildings
 from mineimator.background import find_button
 from mineimator import mesh, mods
-from mineimator import FEELINGS, HANDS, MOVES, STYLES, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
+from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
 from mineimator import check, server
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
@@ -298,7 +298,7 @@ def test_moves():
     lunge = far()
     act(a, 47, "hook", "left")
     assert far() == lunge and max(map(int, a.d["keyframes"])) < 90, "the next blow breaks off the way back, not the blow before it"
-    for wrong in (lambda: act(a, 48, "kick"), lambda: act(a, 200, "wave"), lambda: act(p.char("cow"), 40, "punch"), lambda: act(pair(90)[0], 40, "punch", at=b), lambda: act(a, 200, "duck", at=b)):
+    for wrong in (lambda: act(a, 48, "kick"), lambda: act(a, 200, "cartwheel"), lambda: p.block("chest"), lambda: act(p.char("cow"), 40, "punch"), lambda: act(pair(90)[0], 40, "punch", at=b), lambda: act(a, 200, "duck", at=b)):
         try:
             wrong()
         except ValueError:
@@ -312,6 +312,29 @@ def test_moves():
     assert run(p.char("human").at(0, 400, 0), 10, (160, 400)) - 10 < .7 * (walk(p.char("human").at(0, 500, 0), 10, (160, 500)) - 10), "running is faster"
     place(w, end + 20, (-50, 0), 180)
     assert value(keys(w.d), end + 19, "POS_X") == 100 and value(keys(w.d), end + 20, "POS_X") == -50, "at a cut it is somewhere else at once"
+
+
+def test_calm_poses():
+    """Every pose of POSES, with both sides: the lower foot stands on the ground, no hand is in the head, "left" is the mirror image, and a walk brings sideways feet back."""
+    p = Project("selfcheck poses", tempo=24)
+    where = lambda leg: check._turn(*(leg.last.get("ROT_" + a, 0) for a in "XYZ")) @ (check._turn(leg.last["BEND_ANGLE_X"], 0, 0) @ (0, 0, -6) + (0, 0, -6))  # the foot, from the hip
+    for i, (name, pose) in enumerate(POSES.items()):
+        a, b = (p.char("human", f"{name} {side}").at(60 * i, y, 0) for side, y in (("right", 0), ("left", 200)))
+        assert act(a, 20, name) == 20 == act(b, 20, name, "left")
+        for m, side, other, sign in ((a, "right", "left", 1), (b, "left", "right", -1)):
+            for one, foot in ((side, "right_foot"), (other, "left_foot")):
+                far, high, wide = (*pose[foot], 0)[:3]
+                x, y, z = where(m[f"{one}_leg"])
+                want = (far - pose["root"][0], high + pose["root"][1] - 12, wide * (1 if one == "left" else -1))
+                assert max(abs(y - want[0]), abs(z - want[1]), abs(x - want[2])) < .1, f"{name}: the {one} foot is at {x:.1f} {y:.1f} {z:.1f}, not where it was put"
+            assert m["right_arm" if sign > 0 else "left_arm"].last["ROT_Z"] == sign * pose["right_arm"][1] and m["head"].last["ROT_Y"] == sign * pose["head"][2], f"{name}: left is the mirror image"
+        assert min(pose["right_foot"][1], pose["left_foot"][1]) < .5 or "sit" in name, f"{name}: one foot is on the ground"
+    assert not [x for x in check.project(p.data)[1] if "inside the head" in x], check.project(p.data)[1]
+    m = act(d := p.char("human").at(0, 500, 0), 20, "dance") and d
+    walk(m, 24, (0, 600))
+    assert abs(m["left_leg"].last["ROT_Y"]) < .01, "its feet are side by side again"
+    arms = act(d := p.char("human").at(0, 700, 0), 20, "stand") and d
+    assert (check._turn(0, arms["right_arm"].last["ROT_Y"], 0) @ (0, 0, -1))[0] < 0 < (check._turn(0, arms["left_arm"].last["ROT_Y"], 0) @ (0, 0, -1))[0], "arms hang away from the body, not into it"
 
 
 def test_own_head():

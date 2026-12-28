@@ -343,6 +343,8 @@ class Project:
 
     def block(self, name, corner=(0, 0, 0), size=(1, 1, 1), label="", parent=None, **state):
         """A box of blocks. `corner` is its lowest corner in blocks, `size` is in blocks along X, Y, Z; 5.6 blocks are 6, a little squeezed."""
+        if name in ("chest", "sign", "hanging_sign", "tripwire_hook", "shulker_box", "conduit", "mob_head", "decorated_pot"):
+            raise ValueError(f"{name} shows nothing as a block: use p.special({name!r}).at(x, y, z)")
         whole = [max(1, math.ceil(s - 1e-6)) for s in size]  # Mine-imator only repeats whole blocks and drops the rest without a word
         squeeze = {f"sca_{a}": s / n for a, s, n in zip("xyz", size, whole) if abs(s - n) > 1e-6}
         temp = self._temp("block", block={

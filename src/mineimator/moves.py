@@ -4,9 +4,10 @@
     act(steve, 90, "punch", at=zombie), act(zombie, 90, "hit")   # the frame is the moment of the blow: the wind-up comes before it
     act(steve, 99, "hook", "left", at=zombie)             # breaks off the way back from the punch
 
-The feet are placed and the knees follow, so a foot on the ground stays there. Angles: arms and legs - forwards, body and head + forwards; z + turns to its own right.
+The feet are placed and the knees follow, so a foot on the ground stays there. Angles: arms and legs - forwards, body and head + forwards; z + turns to its own left; y + tips body and head to its own right, and takes a hanging arm or leg to its own left.
 """
 import math
+from itertools import zip_longest
 
 # one leg over a whole cycle of two steps, from the moment its foot lands in front: (part of the cycle, swing, knee)
 _LEG = ((0, -28, 5), (.125, -19, 17), (.25, 1, 5), (.5, 26, 12), (.625, 15, 50), (.75, -13, 58), (.875, -33, 26))
@@ -18,10 +19,24 @@ GAITS = {  # frames and units of a cycle; arm: back, in front; nod: head when lo
                  arm=(-76, -90), elbow=(12, 22), out=0, lean=9, twist=8, nod=(4, -4), bob=(-1.3, 0), roll=7),
 }
 
-# A pose: root (forwards, sink, up in the air, tipped over), feet (forwards, up), body and head (x, z, y), arms (x, z, bend, y)
+# A pose: root (forwards, sink, up in the air, tipped over), feet (forwards, up, and out to the side if wanted), body and head (x, z, y), arms (x, z, bend, y)
 POSES = {
-    "stand": dict(root=(0, 0, 0, 0), right_foot=(0, 0), left_foot=(0, 0), body=(0, 0, 0), head=(0, 0, 0), right_arm=(0, 0, 8, 3), left_arm=(0, 0, 8, -3)),
+    "stand": dict(root=(0, 0, 0, 0), right_foot=(0, 0), left_foot=(0, 0), body=(0, 0, 0), head=(0, 0, 0), right_arm=(0, 0, 8, -3), left_arm=(0, 0, 8, 3)),
     "guard": dict(root=(0, 1.5, 0, 0), right_foot=(-4.5, 0), left_foot=(4.5, 0), body=(8, -22, 0), head=(-5, 20, 0), right_arm=(-42, 10, 104, 8), left_arm=(-62, -4, 84, -6)),
+    # calm ones. The right arm acts; nothing hangs quite straight, and the head tips to one side
+    "wave": dict(root=(0, .3, 0, 0), right_foot=(-1, 0, .8), left_foot=(1, 0, 1), body=(-2, 6, -4), head=(-2, -4, -8), right_arm=(-142, -90, 42, 0), left_arm=(3, 0, 16, 9)),
+    "point": dict(root=(1.5, .7, 0, 0), right_foot=(-2, 0, .8), left_foot=(4, 0, .8), body=(5, 16, 0), head=(-3, -14, 4), right_arm=(-94, -14, 3, 0), left_arm=(10, 0, 22, 8)),
+    "think": dict(root=(0, .3, 0, 0), right_foot=(1.5, 0, 1), left_foot=(-1, 0, .6), body=(3, 4, 2), head=(7, -10, 7), right_arm=(-42, 38, 92, -15), left_arm=(-24, -46, 80, 0)),
+    "scratch": dict(root=(0, .3, 0, 0), right_foot=(0, 0, .8), left_foot=(1, 0, .8), body=(2, 0, -4), head=(9, -10, -9), right_arm=(-155, -65, 66, -25), left_arm=(2, 0, 14, 8)),
+    "look_up": dict(root=(0, .3, 0, 0), right_foot=(1, 0, .6), left_foot=(-1.5, 0, 1), body=(-7, 6, 0), head=(-24, 10, 0), right_arm=(-141, -82, 60, 20), left_arm=(6, 0, 12, 10)),
+    "shrug": dict(root=(0, .2, 0, 0), right_foot=(0, 0, .8), left_foot=(0, 0, .8), body=(-3, 0, 0), head=(4, 0, 12), right_arm=(-16, -52, 100, -10), left_arm=(-16, 52, 100, 10)),
+    "cheer": dict(root=(0, .2, 0, 0), right_foot=(0, 0, 1.5), left_foot=(0, 0, 1.5), body=(-9, 0, 3), head=(-14, 0, 4), right_arm=(-158, -90, 14, 0), left_arm=(-148, 90, 18, 0)),
+    "dance": dict(root=(0, 2.2, 0, 0), right_foot=(1, 0, 4.5), left_foot=(0, 0, 3), body=(3, 8, 10), head=(2, -8, -14), right_arm=(-84, -80, 84, 0), left_arm=(-42, 80, 14, 0)),
+    "push": dict(root=(3, 3.6, 0, 0), right_foot=(-5.2, 0, .6), left_foot=(7, 0, .6), body=(28, 0, 0), head=(-14, 0, 5), right_arm=(-124, 5, 10, 0), left_arm=(-120, -5, 14, 0)),
+    "carry": dict(root=(0, .5, 0, 0), right_foot=(-1.5, 0, .6), left_foot=(1.5, 0, .6), body=(-8, 0, 0), head=(4, 0, 3), right_arm=(-40, 3, 26, 0), left_arm=(-40, -3, 26, 0)),
+    # on the slab or stair behind him, 8 high, its front edge 2 behind his middle; his feet hang
+    "sit": dict(root=(-5, 2, 0, 0), right_foot=(1, 4, .6), left_foot=(.2, 4, .6), body=(7, 0, 0), head=(-4, 6, 3), right_arm=(-18, 8, 35, 0), left_arm=(-18, -8, 35, 0)),
+    "sit_floor": dict(root=(0, 10, 0, 0), right_foot=(8.4, 2, 1), left_foot=(11, 2, 1.4), body=(-16, 0, 0), head=(6, 8, 4), right_arm=(45, 4, 2, -8), left_arm=(45, -4, 2, 8)),
 }
 # Moves: (frames before or after the blow, how it goes there, what changes). What strikes is the right arm or leg; "left" mirrors it. The last step is the way home, "root" its distance from where it began
 _out, _in, _back, _soft = "easeoutcubic", "easeincubic", "easeoutback", "easeinoutsine"
@@ -76,7 +91,7 @@ def _at(track, frame):
     for step in track:
         if step[0] >= frame:
             t = _ease(step[1], (frame - before[0]) / (step[0] - before[0])) if step[0] > before[0] else 1
-            return tuple(a + (b - a) * t for a, b in zip(before[2], step[2]))
+            return tuple(a + (b - a) * t for a, b in zip_longest(before[2], step[2], fillvalue=0))
         before = step
     return before[2]
 
@@ -136,15 +151,16 @@ class _Body:
             go, sink, up, tip = _at(self.track["root"], f)
             ease, turn = "linear" if f < frames[-1] else "instant", math.radians(self.turn)
             for side in ("right", "left"):
-                on, high = _at(self.track[f"{side}_foot"], f)
+                on, high, wide = (*_at(self.track[f"{side}_foot"], f), 0)[:3]
                 step = next(((a, b) for a, b in zip(self.track[f"{side}_foot"], self.track[f"{side}_foot"][1:]) if a[0] < f < b[0] and a[2][1] == b[2][1] == 0), None)
                 if step:  # a foot that goes somewhere is lifted
                     a, b = step
                     high += min(1.6, abs(b[2][0] - a[2][0]) * .3) * math.sin(math.pi * (f - a[0]) / (b[0] - a[0]))
                 far, down = on - go, 12 - sink - high
-                long = min(11.99, math.hypot(far, down))
-                knee = math.acos(long / 12)  # thigh and shin are both 6 long
-                self.key(f"{side}_leg", f, ease, rot_x=-math.degrees(math.atan2(far, down) + knee), bend_angle_x=2 * math.degrees(knee))
+                knee = math.acos(min(11.99, math.hypot(far, down, wide)) / 12)  # thigh and shin are both 6 long
+                aside = math.asin(min(1, wide / 12 / math.cos(knee) ** 2))
+                self.key(f"{side}_leg", f, ease, rot_x=-math.degrees(math.atan2(far, down) + math.atan2(math.tan(knee), math.cos(aside))), bend_angle_x=2 * math.degrees(knee),
+                         **{"rot_y": math.degrees(aside) * (1 if side == "left" else -1)} if any(len(s[2]) > 2 for s in self.track[f"{side}_foot"]) or self.mob[f"{side}_leg"].last.get("ROT_Y") else {})
             go, sink, up = (v * self.big for v in (go, sink, up))
             self.placed = dict(POS_X=self.x + go * math.sin(turn), POS_Y=self.y + go * math.cos(turn), POS_Z=self.z + up - sink)
             self.key("", f, ease, pos_x=self.placed["POS_X"], pos_y=self.placed["POS_Y"], pos_z=self.placed["POS_Z"], rot_x=tip)
@@ -170,7 +186,7 @@ def _mirror(pose, feet):
 
 
 def act(mob, frame, move, side="right", home="guard", at=None):
-    """A move from MOVES, or a pose from POSES. `frame` is the moment of the blow, struck or taken; a pose is reached there. Returns the frame when it is over; the next move may start earlier.
+    """A move from MOVES, or a pose from POSES. `frame` is the moment of the blow, struck or taken; a pose is reached there, 8 frames after it began, and held. Returns the frame when it is over; the next move may start earlier.
 
     at: the mob it is meant for. The lunge is made as long as it has to be, so that the blow just lands. Give the one who is hit its moves up to there first.
     """
@@ -194,9 +210,9 @@ def act(mob, frame, move, side="right", home="guard", at=None):
     for i, (after, ease, change) in enumerate(steps[1:], 1):
         last = isinstance(change, int)
         ways = place + (steps[-1][2] if last else 0) + extra * (.35 if i == 1 else 1)
-        change = POSES[home] if last else _mirror(change, move == "kick") if side == "left" else change
+        change = (_mirror(POSES[home], True) if side == "left" and move in POSES else POSES[home]) if last else _mirror(change, move == "kick") if side == "left" else change
         if "root" in change and abs(change["root"][3]) > 1:  # off its feet: they are counted from the hips
-            change = {k: (v[0] + change["root"][0], v[1]) if k.endswith("foot") else v for k, v in change.items()}
+            change = {k: (v[0] + change["root"][0], *v[1:]) if k.endswith("foot") else v for k, v in change.items()}
         if extra and i > 1 and not change:
             change = {k: (v[0] - ways, *v[1:]) for k, v in pose.items() if k == "root"}
         pose = {**pose, **{k: (v[0] + ways, *v[1:]) if k == "root" or k.endswith("foot") else v for k, v in change.items()}}
@@ -246,9 +262,9 @@ def go(mob, frame, to, gait="walk", home="stand", free=(), on=None, volume=.35):
     for n in range(-1, half // 2 + 2):
         for i, (side, later, m) in enumerate((("right", 0, 1), ("left", .5, -1))):
             for t, swing, knee in c["legs"][i]:
-                keys[f"{side}_leg"].append((n + t + later, dict(rot_x=swing, bend_angle_x=knee), "easeinoutsine" if t in (0, .5) else "linear"))
+                keys[f"{side}_leg"].append((n + t + later, dict(rot_x=swing, bend_angle_x=knee, rot_y=0), "easeinoutsine" if t in (0, .5) else "linear"))
             for t, j in ((0, 0), (.5, 1)):  # the arm is back when its leg is in front, a little late
-                keys[f"{side}_arm"].append((n + t + later + .04, dict(rot_x=c["arm"][j], bend_angle_x=c["elbow"][j], rot_y=m * c["out"], rot_z=m * (-3 if j == 0 else 8)), "easeinoutsine"))
+                keys[f"{side}_arm"].append((n + t + later + .04, dict(rot_x=c["arm"][j], bend_angle_x=c["elbow"][j], rot_y=-m * c["out"], rot_z=m * (-3 if j == 0 else 8)), "easeinoutsine"))
         for t, s in ((0, 1), (.5, -1)):
             keys["body"].append((n + t, dict(rot_x=c["lean"], rot_z=s * c["twist"], rot_y=s * c["roll"]), "easeinoutsine"))
         for i in range(4):

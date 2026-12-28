@@ -73,7 +73,7 @@ Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ![Seven of the eight styles of painted faces with ten feelings each](docs/faces.jpg)
 
-**Hands and moves:** `Hands(steve)` cuts the end of the arms into four fingers and a thumb that point, make a fist and hold a sword. `walk(steve, 0, (0, 160))` and `run` bend the knees and keep the feet on the ground, and `act(steve, 90, "punch", at=zombie)` lands on its frame: thirteen moves, from a hook to getting up again.
+**Hands and moves:** `Hands(steve)` cuts the end of the arms into four fingers and a thumb that point, make a fist and hold a sword. `walk(steve, 0, (0, 160))` and `run` bend the knees and keep the feet on the ground, and `act(steve, 90, "punch", at=zombie)` lands on its frame: thirteen moves, from a hook to getting up again. Calm acting too: `act(steve, 24, "wave")`, also think, shrug, cheer, dance, carry, sit and more.
 
 ![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](docs/hands.jpg)
 
