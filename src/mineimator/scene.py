@@ -605,6 +605,9 @@ class Project:
     def save(self, folder=None):
         for w in self.worn:  # hair and clothes move with what is keyed by now
             w.swing()
+        places = {}
+        for t in sorted(self.data["timelines"], key=lambda t: t["parent_tree_index"]):  # who got a new parent left a gap, and two with the same number end up in the wrong place
+            t["parent_tree_index"] = places[t["parent"]] = places.get(t["parent"], -1) + 1
         out = Path(folder or app() / "Projects") / self.name
         out.mkdir(parents=True, exist_ok=True)
         for name, (src, _) in self.files.items():

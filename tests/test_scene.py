@@ -20,11 +20,13 @@ import buildings
 from mineimator.background import find_button
 from mineimator import glow, mesh, mods, scene
 from mineimator.config import assets_dir
-from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, hop, look, place, run, walk
+from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, held, hop, look, place, run, walk
 from mineimator import check, server
+from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
-from mineimator.limbs import SHAPES, _arms
+from mineimator.limbs import SHAPES, _arms, body_of
+from mineimator.ride import GAITS, SEATS, Rider, cycle, pace, ride
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places
@@ -769,6 +771,83 @@ def test_glow():
         except ValueError:
             continue
         raise AssertionError("glow() twice, or on a mob")
+
+
+def test_held():
+    p = Project("Held check", 1280, 720, 24, "balanced")
+    for who in ("human", "skeleton"):
+        m = p.char(who)
+        arm = body_of(m)[1]["left_arm"]
+        end = arm["shapes"][0]["from"][1] - arm["bend"]["offset"]  # the end of the fist, from the elbow
+        for name, near in dict(iron_sword=1, iron_axe=1, iron_shovel=1, carrot_on_a_stick=1.5, fishing_rod=1.5, bow=1.5, bow_pulling_2=1.5, crossbow_standby=4, apple=4).items():
+            spots = []
+            for side, m_ in (("right", 1), ("left", -1)):
+                k = held(m, name, side).last
+                y, x = np.nonzero(np.array(Image.open(assets_dir() / f"textures/item/{name}.png").convert("RGBA"))[..., 3])
+                at = np.column_stack((x - 7.5, 0 * x, 15.5 - y)) * k["SCA_X"] @ scene_turn(k.get("ROT_X", 0), k["ROT_Y"], k["ROT_Z"]).T + [k[f"POS_{a}"] for a in "XYZ"]
+                spots.append(at * (m_, 1, 1))
+            assert np.allclose(*spots, atol=1e-3), "the left hand is the mirror of the right one"
+            assert np.linalg.norm(at - (0, 0, end + (-.6 if name[:3] == "bow" else 1)), axis=1).min() < near, f"{who}: the {name} is in the fist"
+            assert name in ("apple", "crossbow_standby") or at[:, 1].max() > 5, f"the {name} points forwards"
+
+
+def soles(mob, n):
+    """For every leg the lower one of the two edges of its hoof in the first n frames, and which one it is."""
+    where, _ = places(mob, n)
+    for name, *_, sole in mob.legs.legs:
+        turn, at = where[name + "'"]
+        edges = np.stack([at + turn @ (0, z, body_of(mob)[1][name]["shapes"][0]["from"][1]) for z in sole], 1)
+        which = edges[..., 2].argmin(1)
+        yield edges[np.arange(n), which], which
+
+
+def test_ride():
+    p = Project("Ride check", 1280, 720, 24, "balanced")
+    horse, steve = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human")
+    rider = Rider(steve, horse)
+    end = ride(horse, ride(horse, ride(horse, 6, (90, 0), "walk", stop=False), (260, 0), "trot", stop=False, on="grass"), (620, 0), "gallop")
+    p.save(Path(tempfile.mkdtemp()))
+    assert abs(horse.last["POS_X"] - 620) < .01 and rider.miss == 0, "it gets there, and both hands reach the reins"
+    for low, which in soles(horse, end + 1):
+        z, step = low[:, 2], np.linalg.norm(np.diff(low[:, :2], axis=0), axis=1)
+        down = (z[1:] < .02) & (z[:-1] < .02) & (which[1:] == which[:-1])
+        assert z.min() > -.03 and down.mean() > .2, "no hoof goes into the ground, and each one stands"
+        assert step[down].max() < .15 and step.max() < 16, "a hoof that stands doesn't slide, and none jumps"
+    where, _ = places(steve, end + 1)
+    saddle, _ = places(horse, end + 1)
+    for side, m in (("right", -1), ("left", 1)):
+        turn, at = where[f"{side}_leg'"]
+        body, middle = saddle["body"]
+        foot = np.einsum("fji,fj->fi", body, at + turn @ (0, 0, -12) - middle)
+        assert np.ptp(foot, 0).max() < 1 and foot[0, 0] * m > 7, "his feet stay in the stirrups, but for a stretched leg when he rises"
+    # every seat is as high as the table says, also on a part that bends
+    p = Project("Ride check", 1280, 720, 24, "balanced")
+    seats = []
+    for kind in SEATS:
+        mount, who = p.char(kind).at(0, 0, 0), p.char("skeleton")
+        Rider(who, mount)
+        seats.append((kind, who))
+    spider = p.char("spider").at(0, 0, 0)
+    assert cycle(spider, 0, (60, 0), 3) == 20 and spider["leg_1"].d["keyframes"]
+    p.save(Path(tempfile.mkdtemp()))
+    spots = [(t["parent"], t["parent_tree_index"]) for t in p.data["timelines"]]
+    assert len(spots) == len(set(spots)), "a rider changes its parent, and nobody shares a place in the list"
+    for kind, who in seats:
+        assert abs(places(who, 1)[0]["right_leg"][1][0, 2] - SEATS[kind][2] - .8) < .01, f"the seat of the {kind}"
+    for kind in ("pig", "camel", "strider", "ravager", "chicken", "wolf"):
+        for gait in GAITS:
+            m = p.char(kind).at(0, 0, 0, rot_z=90)
+            ride(m, 0, (pace(m, gait) * 40, 0), gait, start=False, stop=False)
+            assert min(low[:, 2].min() for low, _ in soles(m, 40)) > -.03, f"{kind}, {gait}"
+    late = p.char("human")
+    late["right_arm"].key(8, rot_x=-90)
+    Rider(late, p.char("pig"))
+    for wrong in (lambda: ride(horse, end, (640, 0), "gallop"), lambda: ride(p.char("human"), 0, (99, 0)), lambda: ride(p.char("pig"), 0, (99, 0), "hop"), lambda: Rider(p.char("human"), p.char("cod")), lambda: Rider(p.char("cow"), p.char("pig")), lambda: p.save(Path(tempfile.mkdtemp()))):
+        try:
+            wrong()
+        except ValueError:
+            continue
+        raise AssertionError("too short a way, no such gait, a mount or rider that can't, or keys that would be lost")
 
 
 def test_server():

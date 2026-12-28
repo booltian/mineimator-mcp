@@ -55,8 +55,9 @@ def track(ks, name, n, default=0.0):
     return out
 
 
-def _turns(ks, n, names=("ROT_X", "ROT_Y", "ROT_Z")):
-    return np.array([_turn(*r) for r in zip(*(track(ks, k, n) for k in names))])
+def _turns(ks, n, names=("ROT_X", "ROT_Y", "ROT_Z"), plus=(0, 0, 0)):
+    """plus: the turn a part has by itself, as the neck of a horse; keys come on top of it."""
+    return np.array([_turn(*r) for r in zip(*(track(ks, k, n) + more for k, more in zip(names, plus)))])
 
 
 def _spots(ks, n):
@@ -91,7 +92,7 @@ def places(mob, n, parts=None):
         turn, at = out[f"{part['owner']}'"]
         ks = keys(mob.parts[name].d) if name in mob.parts else []
         at = at + np.einsum("fij,fj->fi", turn, _spots(ks, n) + _up(part.get("position", (0, 0, 0)))) * size[:, None]
-        turn = turn @ _turns(ks, n)
+        turn = turn @ _turns(ks, n, plus=_up(part.get("rotation", (0, 0, 0))))
         out[name] = out[name + "'"] = turn, at
         if (bend := part.get("bend")) and bend["part"] in ("upper", "lower"):
             joint = np.array((0, 0, bend.get("offset", 0)))

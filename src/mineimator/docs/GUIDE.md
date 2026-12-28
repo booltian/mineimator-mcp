@@ -76,6 +76,25 @@ place(steve, 200, (40, 0), 90)                        # at a cut: somewhere else
 - Two bodies nearer than 20 units read as a hug. Let the arm or leg on the camera's side strike.
 - `check` finds hands that go into the own head. From the front that looks almost right, from above it is plain.
 
+### Riding (ride reel)
+```python
+from mineimator.ride import Rider, cycle, pace, ride
+horse, steve = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human")
+Rider(steve, horse)                                   # seat, legs, hands, reins: p.save() works them out; key nothing on him
+end = ride(horse, 12, (90, 0), "walk", stop=False)    # sets off by itself; gives the frame when it is there
+end = ride(horse, end, (300, 0), "trot", stop=False)  # from one gait into the next
+end = ride(horse, end, (900, 0), "gallop")            # and comes to a halt
+```
+- Mounts: horse (also as skeleton or zombie horse), camel, llama, pig, strider, ravager, polar bear, wolf, goat, cow, hoglin, chicken, spider, zombie. Riders: everybody with a body, head, two arms and two legs, babies too (`variant="zombie_baby"`).
+- **Everybody sits where Minecraft puts them**, with the game's legs (forwards, a little apart) and arms. On a saddled horse he has his feet in the stirrups and holds the reins. A camel's rider sits before the hump.
+- The hooves stand still on the ground until they are lifted. A straight line only: turn the mob with `rot_z` before it sets off, and make a bend with a cut. `start=False, stop=False`: at full speed all the time, for a shot in the middle of a ride; `pace(mob, "gallop")` says how far it comes in a frame (horse 4.1 units, camel 5.3, ravager 5.4, pig 2.7).
+- `on="mob/horse/soft"` or `"mob/pig/step"` puts the mob's own steps on every landing, `on="grass"` the ground's.
+- A spider has eight legs: `cycle(spider, 0, (200, 0), 3)`, Mine-imator's own walk for it, 3 units a frame. A zombie that carries somebody walks with `walk` or `run`.
+- A sword, a bow or a wave: `Rider(who, mount, free=("right_arm", "left_arm"))`, then key those arms. A bow drawn: right `rot_x=-90, rot_z=6`, left `rot_x=-90, rot_z=-28`. `lean=10` bends him further forwards.
+- Side by side they need a lane each, 20 units apart (ravager 26, spider 38), or the faster one rides through the other.
+- The ravager's legs reach up to its shoulders. Lifted like a horse's they folded over its whole body, so it keeps them almost straight, as in the game.
+- Not made: getting on and off, bends in the way, jumps, two on a camel, happy ghast, nautilus.
+
 ### Calm poses (poses reel)
 ```python
 act(steve, 24, "wave")                                # reached at frame 24, begun 8 before, and held until the next one
@@ -266,7 +285,7 @@ hold = Stiff(fenn, "right_arm", brow, 20, 96)                # swings there in 6
 
 ### Items and held things (shot 8)
 - An item of your own: `p.item("ember", image="ember.png")`, a square picture, see-through around it, 16 x 16 like the game's. A blade has its handle in the lower left corner; `hold` and `both` take it too.
-- Held in a fist: `Hands(...).hold(...)`, see Hands. Without fingers, `p.item("diamond_sword", parent=steve["right_arm"]).at(0, 0, -10)` hangs the middle of the picture on the end of the arm, and it follows the arm.
+- Held in a fist: `Hands(...).hold(...)`, see Hands. **Without fingers: `held(steve, "diamond_sword")`** (`from mineimator import held`; `"left"` for the other hand) holds it exactly as the game does: tools, rods and sticks with bait, bows with the arm between string and wood, `crossbow_standby`, food. Not a trident, a spear or a shield, which have a shape of their own in the hand. What you hang on an arm yourself counts from the elbow, 4 units under the shoulder, and turns around the middle of its lower edge.
 - An open lesson book on the palm: `.at(0, 3, -10, rot_x=90, sca_x=.6, sca_y=.6, sca_z=.6)`.
 - Special blocks (R20), empty air as a `p.block`: `p.special("chest")`, `boat`, `minecart`, `sign`, `lever`, `banner` (plain white), `armor_stand`, `piston`.
 - Items (R19): `spin=True, bounce=True` for a floating pickup; `.set(glint_mode=1)` gives the purple enchanted shine.
@@ -317,6 +336,7 @@ act(zombie, back, "fall")                             # he flies only when the c
   - Parts as thin as paper (the warden's feelers) turn white all over, even at .1. Leave them out: `d = mob["right_tendril"].d; d["inherit"] = {**d["inherit"], "subsurface": False}`.
   - Softer: `light_size=16, light_fade_size=1`, and more strength. Two colours give two edges.
 - `emissive=1` lights up a mob or block in the dark. With `cam_bloom=True` bright blocks get a halo. `glow_color` with `.set(glow=True)` added little beyond that.
+- **One lamp with a wide, warm glow around it**, as in AnxiousCynic's [Lighting and Glow](https://www.youtube.com/watch?v=Y0gQWA4rW0g), who makes it with render settings of the paid upgrade. Nearly the same without: `lamp.set(glow=True, shadows=False)`, and on the camera `cam_bloom=True, cam_bloom_threshold=.9, cam_bloom_radius=10, cam_bloom_intensity=1.2, cam_bloom_blend="#FFBA98"`. It shows in drafts too. For dark rooms: a pale wall beside the lamp burns out to white.
 - **Only the shining pixels of blocks** (`tests/glow_reel.py`): `lit = p.glow(place)`, where `place` comes from `p.world`, `p.scenery` or `p.block`. The mouth of a furnace, the eyes of a jack o'lantern, the cracks in magma, the specks in sculk, copper bulbs, vaults, froglights: 117 textures, worked out from the game on this PC, so new blocks are in it.
   - The soft halo shows **only in high quality**. Rendering a city took no longer with it (24 frames: 20 s without, 19 s with).
   - It lights up nothing around it: put a `p.light` there as well.
@@ -329,7 +349,7 @@ act(zombie, back, "fall")                             # he flies only when the c
   `s.at(x, y, z, sca_x=wide / 16, sca_z=high / 16, rot_y=22, mix_color="#7FDFFF", mix_percent=1, glow_color="#7FDFFF", alpha=.6)`.
   - Its handle is the middle of the **lower edge**, not of the card: put the foot where the light lands. `rot_y` leans it.
   - `only_render_glow` shows **only in high quality** (`preview` with `high`); a normal draft leaves it out. Without that field the see-through part of the card hides what is behind it.
-  - A glow card also hides every **glow card behind it**: a card of mist before the camera wiped out a shining portal 60 blocks away. Keep them out of each other's way, or make the far one a plain bright card (`glow=False`, `emissive=1`): beams pass before that without harm.
+  - A glow card also hides every **glow card behind it**: a card of mist before the camera wiped out a shining portal 60 blocks away. Keep them out of each other's way, give the nearer one a higher `depth`, or make the far one a plain bright card (`glow=False`, `emissive=1`): beams pass before that without harm.
   - It gives no light. Put a spotlight in the same direction beside a beam and a small lamp in a flame. Three beams at different depths look like one with a body.
 - `roughness=0, metallic=1` on a floor makes a mirror. It takes on the sky's colour. Needs `balanced` or `extreme` and high quality on.
 
