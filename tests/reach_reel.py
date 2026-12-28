@@ -44,7 +44,7 @@ for far, title in ((-20, "hands only"), (20, "hands and elbows")):
             hand.key(s + start, ease).key(s + end, **dict(zip(("pos_x", "pos_y", "pos_z"), way)))
         m[f"{side}_arm"].key(0, ik_target=hand)
         if far > 0:
-            elbow = p.folder(f"{side} elbow", m).at(30 * d, -6, 18, frame=s).key(s + 40, "easeinoutsine").key(s + 54, pos_y=0, pos_z=26).key(s + 78, "easeinoutsine").key(s + 96, pos_y=-6, pos_z=18)
+            elbow = p.folder(f"{side} elbow", m).at(30 * d, -6, 18, frame=s).key(s + 40, "easeinoutsine").key(s + 54, pos_y=0, pos_z=25.5).key(s + 78, "easeinoutsine").key(s + 96, pos_y=-6, pos_z=18)
             dot("dot", elbow, "#2050FF")
             m[f"{side}_arm"].key(0, ik_target_angle=elbow)
 
@@ -65,23 +65,17 @@ for far, title in ((-22, "one layer"), (22, "two layers")):
             life.key(go - 7, "easeinoutsine", pos_y=0, pos_z=0).key(go, "easeinquad", pos_y=-5, pos_z=-1).key(go + 5, "easeoutquad", pos_y=-1, pos_z=4).key(go + 9, "easeoutsine", pos_y=1.5, pos_z=2)
             life.key(go + 15, "easeinoutsine", pos_y=0, pos_z=-.8).key(go + 20, pos_y=0, pos_z=0).key(go + 36, pos_y=2, pos_z=-3).key(go + 44, pos_y=0, pos_z=0)
 
-# 3. Both hands on one sword: only the sword is keyed, both arms follow points on its handle. The body does a "slam"
+# 3. Both hands on one sword: only the sword is keyed, arms and wrists follow. The body does a "slam"
 x, s = shot(98, (-60, 62, 24), (0, 6, 19))
 m = p.char("human", "both hands").at(x, 0, 0)
 words("one sword, both hands", x + 14, -16, 42, -44)
 PaintedFace(m).pose(s, "angry", over=0)
-Hands(m).pose(s, "grip", over=0)
-sword = p.folder("sword", m["body"]).at(0, 9, -1, frame=s, rot_x=-70)  # counted from the bend in the middle of the body, 18 above the ground; 0 points the blade forward, -90 up
-p.item("diamond_sword", parent=p.folder("turned", sword).at(0, 0, 0, rot_z=-90)).at(1.3, 0, -5.65, rot_y=-45)
-for side, d in (("right", -1), ("left", 1)):
-    grip = p.folder(f"{side} grip", sword).at(0, -2 * d, 0)
-    elbow = p.folder(f"{side} elbow", m["body"]).at(20 * d, -2, -10)
-    m[f"{side}_arm"].key(0, ik_target=grip, ik_target_angle=elbow)
+sword = Hands(m).both(p.item("diamond_sword")).at(0, 5.5, 18.5, frame=s, rot_x=-65)
 act(m, s + 1, "guard")
 for blow in (s + 30, s + 72):
     act(m, blow, "slam")
-    sword.key(blow - 20, "easeinoutsine").key(blow - 9, "easeinoutsine", pos_y=6.5, pos_z=12, rot_x=-130).key(blow - 3, "easeinquad", rot_x=-142)
-    sword.key(blow, "easeoutsine", pos_y=9.5, pos_z=-2, rot_x=-42).key(blow + 3, rot_x=-48).key(blow + 9, "easeinoutsine").key(blow + 20, pos_y=9, pos_z=-1, rot_x=-70)
+    sword.key(blow - 20, "easeinoutsine").key(blow - 9, "easeinoutsine", pos_y=7, pos_z=25, rot_x=-104).key(blow - 3, "easeinquad", rot_x=-110)
+    sword.key(blow, "easeoutsine", pos_y=6, pos_z=18, rot_x=-42).key(blow + 3, rot_x=-48).key(blow + 9, "easeinoutsine").key(blow + 20, pos_y=5.5, pos_z=18.5, rot_x=-65)
 
 cam.key(f, "instant")
 p.save()

@@ -61,6 +61,14 @@ m, hands, x, s = shot("shrug", 44, mob="skeleton", then="bored")
 hands.pose(s + 6, "open")
 act(m, s + 12, "shrug"), act(m, s + 38, "stand")
 
+m, hands, x, s = shot("hips", 48, then="proud")
+act(m, s + 12, "hips")
+m["head"].key(s + 22, "easeinoutsine").key(s + 32, rot_z=-12, rot_y=-3)
+
+m, hands, x, s = shot("behind_head", 48, (-34, 80, 26), (0, 0, 19), feel="relieved")
+act(m, s + 14, "behind_head")
+m["body"].key(s + 22, "easeinoutsine").key(s + 34, rot_x=-10)
+
 m, hands, x, s = shot("cheer", 48, then="laugh")
 hands.pose(s + 4, "fist")
 act(m, s + 10, "cheer")

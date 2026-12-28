@@ -30,6 +30,8 @@ POSES = {
     "scratch": dict(root=(0, .3, 0, 0), right_foot=(0, 0, .8), left_foot=(1, 0, .8), body=(2, 0, -4), head=(9, -10, -9), right_arm=(-155, -65, 66, -25), left_arm=(2, 0, 14, 8)),
     "look_up": dict(root=(0, .3, 0, 0), right_foot=(1, 0, .6), left_foot=(-1.5, 0, 1), body=(-7, 6, 0), head=(-24, 10, 0), right_arm=(-141, -82, 60, 20), left_arm=(6, 0, 12, 10)),
     "shrug": dict(root=(0, .2, 0, 0), right_foot=(0, 0, .8), left_foot=(0, 0, .8), body=(-3, 0, 0), head=(4, 0, 12), right_arm=(-16, -52, 100, -10), left_arm=(-16, 52, 100, 10)),
+    "hips": dict(root=(0, .3, 0, 0), right_foot=(0, 0, 1.6), left_foot=(.5, 0, 1.6), body=(-4, 0, 0), head=(0, 6, 4), right_arm=(46, 53, 94, -18), left_arm=(46, -53, 94, 18)),
+    "behind_head": dict(root=(0, .3, 0, 0), right_foot=(1.5, 0, .8), left_foot=(-1, 0, 1), body=(-6, 0, 2), head=(-3, 0, 3), right_arm=(-164, -59, 83, -69), left_arm=(-164, 59, 83, 69)),
     "cheer": dict(root=(0, .2, 0, 0), right_foot=(0, 0, 1.5), left_foot=(0, 0, 1.5), body=(-9, 0, 3), head=(-14, 0, 4), right_arm=(-158, -90, 14, 0), left_arm=(-148, 90, 18, 0)),
     "dance": dict(root=(0, 2.2, 0, 0), right_foot=(1, 0, 4.5), left_foot=(0, 0, 3), body=(3, 8, 10), head=(2, -8, -14), right_arm=(-84, -80, 84, 0), left_arm=(-42, 80, 14, 0)),
     "push": dict(root=(3, 3.6, 0, 0), right_foot=(-5.2, 0, .6), left_foot=(7, 0, .6), body=(28, 0, 0), head=(-14, 0, 5), right_arm=(-124, 5, 10, 0), left_arm=(-120, -5, 14, 0)),

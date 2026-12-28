@@ -21,6 +21,7 @@ from PIL import Image
 from .config import DATA, HIDE, app, assets_dir, game_sounds, version, work
 
 B = 16  # one block
+LIFT = 8000  # so far up there is nothing: impact()
 
 TRANSITIONS = {"linear", "instant", "bezier"} | {
     f"ease{d}{c}" for d in ("in", "out", "inout")
@@ -446,6 +447,39 @@ class Project:
     def folder(self, label, parent=None):
         return Obj(self, "folder", label, parent)
 
+    def impact(self, cam, frame, fighters, at, white=1, lines=6):
+        """The flash of a heavy blow: `white` frames of white, `lines` frames of white figures on black with lines that run to the point `at`, then the colours again. Returns the frame they are back at.
+
+        fighters: the folder both of them are in, and nothing else. For these frames it is lifted into the empty sky, with the camera, so the set is gone. The camera needs a key before `frame`, and stands still from there.
+        """
+        from .check import _turn, eye  # here, because check needs the config only
+        old, over = {k: cam.last.get(k, v) for k, v in dict(POS_Z=0, CAM_COLOR_CORRECTION=False, CAM_CONTRAST=0, CAM_BRIGHTNESS=0, CAM_SATURATION=1).items()}, frame + white + lines
+        for o in (cam, fighters):
+            o.key(frame - 1, "instant")
+        place, ahead = eye([(0, cam.last)], 0)
+        way = np.subtract(at, place)
+        deep = way @ ahead
+        if deep < 1:
+            raise ValueError(f"the point {tuple(at)} of the blow is behind the camera")
+        far = deep + 300  # behind the fighters
+        wide, high = self.data["project"]["video_width"], self.data["project"]["video_height"]
+        size = 4.4 * far * math.tan(math.radians(cam.last.get("CAM_FOV", 45)) / 2) * max(1, wide / high)
+        card = self.shape("surface", "impact").set(shadows=False, ssao=False, fog=False, backfaces=True)
+        next(t for t in self.data["templates"] if t["id"] == card.d["temp"])["shape"]["tex"] = self._made("impact lines.png", _burst(), "texture")
+        card.key(0, "instant", visible=False, emissive=1, sca_x=size / B, sca_z=size / B)
+        for i, f in enumerate(range(frame + white, over, 2)):  # another turn of the picture every 2 frames, so that the lines are alive
+            turn = cam.last.get("ROT_X", 0), 137 * i % 360, cam.last.get("ROT_Z", 0)
+            x, y, z = place + way * far / deep - _turn(*turn) @ (0, 0, size / 2)
+            card.key(f, "instant", visible=True, pos_x=float(x), pos_y=float(y), pos_z=float(z) + LIFT, rot_x=turn[0], rot_y=turn[1], rot_z=turn[2])
+        card.key(over, "instant", visible=False)
+        z = fighters.last.get("POS_Z", 0)
+        fighters.key(frame, "instant", pos_z=z + LIFT).key(over, "instant", pos_z=z)
+        flat = dict(pos_z=old["POS_Z"] + LIFT, cam_color_correction=True, cam_saturation=0)
+        cam.key(frame, "instant", **flat, cam_contrast=0, cam_brightness=1)
+        cam.key(frame + white, "instant", cam_contrast=8, cam_brightness=3.86)  # everything that is not quite black turns white
+        cam.key(over, "instant", **{k.lower(): v for k, v in old.items()})
+        return over
+
     def sky(self, label="sky"):
         """Keyframes for sky, sun, fog and weather (BG_... values)."""
         return Obj(self, "background", label)
@@ -568,6 +602,21 @@ def _piece(source, start, length, fade):
         if r.returncode or not out.is_file():
             raise ValueError(f"ffmpeg could not cut {source}: {r.stderr[-300:]}")
         return out.read_bytes()
+
+
+@functools.cache
+def _burst(size=2048, lines=170):
+    """The picture of impact(): white wedges on black, from the edge to near the middle, where they end in points."""
+    rng, n = np.random.default_rng(5), 8192
+    start = np.full(n, 9.0)  # for every direction, how far from the middle the white begins
+    for middle, half, r in zip(rng.integers(0, n, lines), rng.uniform(3, 17, lines), rng.uniform(.05, .16, lines)):
+        off = np.arange(-int(half), int(half) + 1)
+        start[(middle + off) % n] = np.minimum(start[(middle + off) % n], r + .1 * np.abs(off) / half)
+    y, x = np.mgrid[:size, :size] - (size - 1) / 2
+    white = np.hypot(x, y) / size > start[(np.arctan2(y, x) / (2 * np.pi) * n).astype(int) % n]
+    out = io.BytesIO()
+    Image.fromarray(white).convert("RGB").save(out, "PNG")
+    return out.getvalue()
 
 
 def look(src, dst, roll=0):

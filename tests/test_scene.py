@@ -255,6 +255,68 @@ def test_hands():
         raise AssertionError("bad input was accepted")
 
 
+def test_both_hands():
+    """Both fists stay around the handle, whatever the sword and the body do."""
+    from mineimator.check import _turn, keys
+    from mineimator.wear import _spots, _turns, places
+    p = Project("selfcheck both hands", tempo=24)
+    m = p.char("human").at(40, -30, 0, rot_z=70)
+    h = Hands(m)
+    rig = h.both(p.item("diamond_sword")).at(0, 5.5, 18.5, frame=0, rot_x=-65)
+    act(m, 30, "slam")
+    rig.key(20, pos_y=5.5, pos_z=27, rot_x=-130, rot_y=10).key(30, pos_y=6, pos_z=18, rot_x=-42)
+    p.save(Path(tempfile.mkdtemp()))
+    n = 31
+    where = places(m, n)[0]
+    (body, at), spots, turns = where["body'"], _spots(keys(rig.d), n), _turns(keys(rig.d), n)
+    for side, on in (("right", .7), ("left", -3.1)):
+        low, start = where[f"{side}_arm'"]
+        wrist, (x, z) = _turns(keys(h[side].d), n), h.grip[side]
+        for f in (0, 12, 20, 25, 30):
+            fist = start[f] + low[f] @ ((0, 0, -7) + wrist[f] @ (x, 0, z + .6 * (side == "left")))
+            handle = at[f] + body[f] @ (spots[f] + turns[f] @ (0, on, 0) - (0, 0, h.foot))
+            assert np.linalg.norm(fist - handle) < .1, f"the {side} hand is {np.linalg.norm(fist - handle):.2f} off the handle at {f}"
+            assert body[f] @ turns[f] @ (0, 1, 0) @ (low[f] @ wrist[f] @ (0, 1, 0)) > .999, "and lies along it"
+    rig.key(40, pos_y=14)
+    try:
+        p.save(Path(tempfile.mkdtemp()))
+    except ValueError as e:
+        assert "out of reach" in str(e)
+    else:
+        raise AssertionError("a sword nobody can reach was accepted")
+    o = Hands(p.char("human")).pose(0, "relaxed", over=0).pose(10, "open")
+    pad = {int(f): k["VISIBLE"] for f, k in o.hands["left"]["pad"].d["keyframes"].items()}
+    assert pad == {0: True, 10: False, 14: False}, "a resting hand is solid, and hollow from the moment it opens"
+
+
+def test_impact():
+    """White, lines, and everything back as it was."""
+    from mineimator.check import _turn, eye
+    p = Project("selfcheck impact", 1080, 1920, tempo=24)
+    ring = p.folder("ring")
+    p.char("human", parent=ring)
+    cam = p.camera().look(0, (40, 90, 60), (0, 0, 10), "linear", cam_fov=30, cam_saturation=1.2)
+    before, at = dict(cam.last), (3, -2, 20)
+    assert p.impact(cam, 20, ring, at, white=2, lines=4) == 26
+    ks = {int(f): k for f, k in cam.d["keyframes"].items()}
+    assert [*ks] == [0, 19, 20, 22, 26] and all(ks[f]["TRANSITION"] == "instant" for f in (19, 20, 22, 26))
+    assert all(ks[26][k] == v for k, v in before.items()) and ks[26]["CAM_COLOR_CORRECTION"] is False, "the colours of before come back"
+    assert {f: k.get("POS_Z", 0) for f, k in ring.d["keyframes"].items()} == {"19": 0, "20": 8000, "26": 0}
+    assert ks[20]["POS_Z"] - ks[19]["POS_Z"] == 8000, "camera and fighters rise together"
+    card = next(t for t in p.data["timelines"] if t["name"] == "impact")["keyframes"]
+    assert [f for f, k in card.items() if k["VISIBLE"]] == ["22", "24"]
+    place, _ = eye([(0, before)], 0)
+    for k in (card["22"], card["24"]):
+        middle = np.array([k["POS_X"], k["POS_Y"], k["POS_Z"] - 8000]) + _turn(k["ROT_X"], k["ROT_Y"], k["ROT_Z"]) @ (0, 0, 8 * k["SCA_Z"])
+        a, b = middle - place, np.subtract(at, place)
+        assert a @ b / np.linalg.norm(a) / np.linalg.norm(b) > .99999 and np.linalg.norm(a) > np.linalg.norm(b) + 200, "the lines run to the blow, behind the fighters"
+    try:
+        p.impact(cam, 40, ring, (80, 180, 110))
+    except ValueError:
+        return
+    raise AssertionError("a blow behind the camera was accepted")
+
+
 def film(mistakes):
     p = Project("checked", 1920, 1080, 24)
     z, c = p.char("zombie").at(0, 0, 0), p.char("creeper").at(5000, 5000, 0)

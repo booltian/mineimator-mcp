@@ -83,7 +83,7 @@ for j in range(6):                                    # a pose is dead without a
     steve["right_arm"].key(27 + 5 * j, "easeinoutsine", bend_angle_x=(60, 14)[j % 2])
 act(steve, 70, "stand")
 ```
-- wave, point, think (hand on the chin), scratch (the back of the head), look_up, shrug, cheer, dance, push, carry, sit, sit_floor, open, torch, sleep, climb. The right arm acts; `act(steve, 24, "wave", "left")` is the mirror image. For the bodies `act` works for, in any size.
+- wave, point, think (hand on the chin), scratch (the back of the head), look_up, shrug, hips (hands on the hips), behind_head (hands behind the head), cheer, dance, push, carry, sit, sit_floor, open, torch, sleep, climb. The right arm acts; `act(steve, 24, "wave", "left")` is the mirror image. For the bodies `act` works for, in any size.
 - To keep them alive: `dance` right and left in turn every 11 frames; `cheer` with small jumps (`key(pos_z=6)`); `push` with `rot_z` 1 and -1 on the body every 2 frames; else a turn of the head after a second.
 - `carry` and walk: `act(m, 0, "carry")`, the load as a child of `m["body"]` at `(0, 10.5, -1.5)`, then `walk(m, 8, to, free=("right_arm", "left_arm"), home="carry")`.
 - `sit` is for a slab or a stair behind him: its front edge 2 units behind his middle (a slab at y -10 when he looks to +Y). His feet hang.
@@ -106,8 +106,18 @@ h["right"].key(70, rot_z=-90)                         # turns the hand at the wr
 ```
 - The end of the arm is cut off the skin and comes back as a palm with four fingers and a thumb in the skin's own pixels, sleeves and hooves too.
 - Styles: `block`, the standard (fingers as wide as the arm and one pixel thick; shut, it is the arm's own square with a hole for a handle), and `spread` (gaps between the fingers). A thin arm like alex's gets a thinner hand with shorter fingers. `fingers=3`, or `1` for a mitten.
-- Poses: relaxed, open, fist, point, grip, thumbs_up, claw, two. An own one is written like those in `HANDS`.
+- Poses: relaxed, open, fist, point, grip, thumbs_up, claw, two. An own one is written like those in `HANDS`. `relaxed` is as solid as Minecraft's own arm, with the lines of the fingers on it; `open` and `claw` are for a gesture, not for resting.
 - `tilt=15` in `hold` leans the blade forward.
+- **One sword in both hands** (reach reel, impact reel): key only the sword; arms and wrists follow by themselves and both fists stay shut around the handle, in every frame.
+```python
+sword = Hands(steve).both(p.item("diamond_sword")).at(0, 5.5, 18.5, rot_x=-65)   # before the chest; rot_x: 0 points the blade forward, -90 up
+act(steve, 60, "slam")                                # the body moves, and the sword with it
+sword.key(40, "easeinoutsine").key(51, "easeinoutsine", pos_y=7, pos_z=25, rot_x=-104).key(57, "easeinquad", rot_x=-110)
+sword.key(60, "easeoutsine", pos_y=6, pos_z=18, rot_x=-42)
+```
+  - Its place counts from the ground under him as if he stood upright. His arms are short: 5.5 to 7 before him and 17 to 25 high can be reached, less far the more the blade leans back. Out of reach, `save` says at which frame and by how much.
+  - `check` measures the end of a straight arm, not the turned hand: with the sword held high it may report a hand in the head by up to 2 units. Look at that frame.
+  - `until=90` gives the arms back to your own keys after that frame.
 - A handshake: 17 units apart, both right arms `rot_x=-76, bend_angle_x=10, rot_z=24`. Look at it from above too: hands that pass each other look joined from the side. A bite: `rot_x=-60, bend_angle_x=58, rot_z=28` for the right arm, for the left one `rot_z=-28`; the hand stops in front of the chin.
 - Not for villagers, witches and wandering traders (crossed arms) and not for old 64x32 skins: both say so. With a texture pack the arms keep Minecraft's own skin.
 - A picture for one body part (`TEXTURE_OBJ` in its keys) has to be a resource of type `skin`; Mine-imator ignores a `texture` there without a word.
@@ -222,7 +232,7 @@ steve["right_arm"].key(0, ik_target=hand, ik_target_angle=elbow)
 - `ik_target_angle` is where the elbow or knee points; the hand stays where it is. Without it the elbow hangs down and the knee points forward, which is right for most moves. Needed for hands on the hips and behind the head (hand `(-4.5, -5.5, 28)`, elbow `(-30, 0, 26)`). Not in one line with shoulder and hand, or the elbow goes anywhere; for a knee keep it in front of the leg.
 - Lead a hand round the head and body with a key out to the side, `(-12, 1, 24)`: it takes the straight way otherwise, right through them.
 - **Two layers** make a stiff move lively: `life = p.folder("life", hand)`, the arm follows `life`. `hand` gets the plain keys, `life` starts and ends at 0 and adds the rest: 5 back in the 7 frames before the start, 4 up halfway, 1.5 too far at the end, back to 0 within 11 frames. The plain poses stay exact.
-- **Both hands on one sword:** key only the sword, and let both arms follow it. `sword = p.folder("sword", m["body"])`, the item in a folder turned `rot_z=-90` inside it at `(1.3, 0, -5.65, rot_y=-45)`, the grips two folders at `(0, 2, 0)` and `(0, -2, 0)` for right and left, `Hands(m).pose(0, "grip", over=0)`. The sword's `rot_x`: 0 points the blade forward, -90 up. `act(m, 30, "slam")` moves the body, the sword's own keys go with it: `tests/reach_reel.py`. What hangs on the body counts from its bend, 18 above the ground.
+- **Both hands on one sword:** `Hands(m).both(...)`, see Hands. It needs no `ik_target`.
 - On frame 0 of a film the arm does not reach yet: pose it by hand there too, or start one frame later.
 - `route = p.path([(x, y, z), ...])`, then `pig.key(f0, "linear", path_obj=route, path_offset=0).key(f1, path_offset=420)`. The offset is distance along the route in units, and the pig turns with the curve.
 - Keep the traveller **out of the path's folder**, or the folder's position counts twice and it ends up far away.
@@ -245,6 +255,16 @@ steve["right_arm"].key(0, ik_target=hand, ik_target_angle=elbow)
 ### Colour and look (shot 9)
 - Flash white: `mix_color="#FFFFFF", mix_percent=.75`. Half see-through: `alpha=.4` and `.set(depth=1)`, or the sky shows in place of the set behind it (slimes have it already). Tint: `rgb_add="#800000"`. Darken (soot): `rgb_mul="#6A6462"`.
 - `visible=False` hides an object and its parts.
+- **Impact flash** (impact reel), for the one blow that decides a fight: one white frame, 6 frames of white figures on black with lines that run to the blow, then the colours again.
+```python
+ring = p.folder("ring")                               # both fighters are made in it, parent=ring, and nothing else
+back = p.impact(cam, 82, ring, (3, 0, 20))            # the frame of the blow, and the point it lands on; the camera already has a key before it
+act(zombie, back, "fall")                             # he flies only when the colours are back: until then everything holds still
+```
+  - The camera makes the colours, so skin, hands, faces and swords all turn white by themselves. The two are lifted into the empty sky for these frames, which is why the set is gone.
+  - It lives on the outline: film from the side, with air between the two and the weapon against black. Seen from behind the zombie the sword was gone.
+  - Leave the sword where it hit until `back`, then let it go on. The shake starts at `back` too, 6 frames.
+  - `white=2, lines=12` is slower and grander. Once per fight, and never more than three flashes in a second: some viewers get fits from it.
 - **A mob switched on exactly at a camera cut is missing in that one frame**, if the camera before the cut didn't have its place in the picture: make it visible 2 frames earlier, already in its new place. `check` reports it. Pictures and worlds came on time.
 - On a character's own row these reach all its parts.
 

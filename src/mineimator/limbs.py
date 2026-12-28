@@ -4,13 +4,16 @@
     h = Hands(steve, style="spread")     # grown out of the arm and as wide as it: fingers with gaps, that fold into the end of the arm
     h.pose(24, "point", "right").pose(60, "fist")
     h.hold("right", p.item("diamond_sword"))
+    sword = h.both(p.item("diamond_sword"))   # in both hands: key only the sword, the arms follow
 """
 import io
 import json
+import math
 
 import numpy as np
 from PIL import Image
 
+from .check import _turn, keys
 from .config import assets_dir
 
 K = 8  # points of the new pictures per pixel of the skin
@@ -28,12 +31,12 @@ HANDS = {
 }
 # in quarters of the hand's width: its boxes (thick to, from, to, counted down from the wrist), how thick a finger is, how long up to its middle and from there, gap between
 # two fingers, and the thumb: thick, long up to its joint and from there, where it begins (from the outer side, down from the wrist, back from the front edge). thumbs, curls: where they differ
-# from HANDS. start: the fingers begin below the end of the hand, so far from its outer side. grip: where a handle lies, from the palm out and up from the knuckles
+# from HANDS. full: poses in which the hole for a handle is filled, so that the hand looks like Minecraft's own from every side. start: the fingers begin below the end of the hand, so far from its outer side. grip: where a handle lies, from the palm out and up from the knuckles
 SHAPES = {
     "spread": dict(wide=1.04, palm=((3.98, -.3, 1.9), (1.7, 1.8, 4.1)), finger=(1.12, 1.95, 1.5), gap=.2, thumb=(1.12, 1.6, 1.0), root=(3.42, 1.3, .5),
                    thumbs={"relaxed": (-34, 0, 18), "open": (-72, 0, 8), "fist": (24, 0, 50), "point": (24, 0, 50), "two": (24, 0, 50), "grip": (18, 0, 46), "claw": (-52, 0, 34)}),
     "block": dict(wide=1, palm=((4, 0, 1), (1, .9, 2)), finger=(1, 2, 1.5), gap=0, start=0, grip=(.5, 1), thumb=(1, 1, 2), root=(3.49, 1.5, .51),
-                  thumbs={"relaxed": (-28, 0, 24), "open": (-55, 0, 20), "claw": (-50, 0, 60), **dict.fromkeys(("fist", "point", "two", "grip"), (12, 0, 78))}, curls=dict.fromkeys(("fist", "grip"), (90, 90))),
+                  thumbs={"open": (-55, 0, 20), "claw": (-50, 0, 60), **dict.fromkeys(("relaxed", "fist", "point", "two", "grip"), (12, 0, 78))}, curls=dict.fromkeys(("relaxed", "fist", "grip"), (90, 90)), full=("relaxed", "fist")),
 }
 LONG = {4: (.92, 1, .95, .8), 3: (.95, 1, .86), 2: (1, .92), 1: (1,)}  # no two fingers of a hand are the same length
 
@@ -164,6 +167,28 @@ def _arms(mob):
     return out
 
 
+def _angles(r):
+    """rot_x, rot_y, rot_z of a turn: _turn() backwards."""
+    return [math.degrees(v) for v in (-math.asin(max(-1, min(1, r[2, 1]))), math.atan2(r[2, 0], r[2, 2]), math.atan2(r[0, 1], r[1, 1]))]
+
+
+def _unit(v):
+    return v / max(np.linalg.norm(v), 1e-9)
+
+
+def bend_to(way, elbow, upper, lower):
+    """The turn of an arm and the bend of its elbow that bring its end `way` from the shoulder, the elbow towards `elbow`; and how far that is out of reach. All in units, in the directions of the body."""
+    far = np.linalg.norm(way)
+    d = min(max(far, abs(upper - lower) + .5), upper + lower - .01)
+    line = _unit(way)
+    out = _unit(elbow - line * (elbow @ line))
+    along = (upper ** 2 - lower ** 2 + d ** 2) / (2 * d)
+    down = (line * along + out * math.sqrt(max(0, upper ** 2 - along ** 2))) / upper  # from the shoulder to the elbow
+    front = _unit(line - down * (line @ down))  # the side the elbow bends to
+    bend = math.degrees(math.acos(max(-1, min(1, (d ** 2 - upper ** 2 - lower ** 2) / (2 * upper * lower)))))
+    return np.column_stack((np.cross(front, -down), front, -down)), bend, far - d
+
+
 class Hands:
     def __init__(self, mob, fingers=4, style="block"):
         if fingers not in LONG:
@@ -171,7 +196,8 @@ class Hands:
         if style not in SHAPES:
             raise ValueError(f"no hands in style {style!r}; there are {', '.join(SHAPES)}")
         self.shape = SHAPES[style]
-        self.p, self.mob, self.n, self.grip = mob.p, mob, fingers, {}
+        self.p, self.mob, self.n, self.grip, self.weapon = mob.p, mob, fingers, {}, None
+        self.arms = {}  # shoulder, how long down to the elbow and from there to the wrist, and how far the wrist is off the middle; as the body hangs, in the scene's directions
         self.hands = {side: self._make(side, *arm) for side, arm in _arms(mob).items()}
         self.now = dict.fromkeys(self.hands)
         self.pose(0, "relaxed", over=0)
@@ -239,10 +265,12 @@ class Hands:
         half = np.array((flat, 1, 1)) * fat / 2
         palms = [(far, up - 1.4 if thick < 3 * t * flat and down <= 1 else up, down) for far, up, down in c["palm"]]  # under a thin arm the hand needs a palm of its own
         hand = {"name": "hand", "position": (middle[0], wrist, middle[2]), "boxes": [block(back, back + m * far * t * flat, wrist - down * t, wrist - up * t, zb - 4 * t + .01, zb - .01, lined if i else pixel) for i, (far, up, down) in enumerate(palms)],
-                "parts": [*fingers, {"name": "thumb", "position": tuple(root - (middle[0], wrist, middle[2])), "bend": joined("x", fat, -base), "boxes": [(root - half - (0, base + nail, 0), root + half, digit)]}]}
+                "parts": [*fingers, *([{"name": "pad", "position": (0, 0, 0), "boxes": [block(back + m * .5 * t * flat, back + m * 2.4 * t * flat, wrist - 2.3 * t, wrist - .9 * t, zb - 4 * t + .03, zb - .03)]}] if "full" in c else []), {"name": "thumb", "position": tuple(root - (middle[0], wrist, middle[2])), "bend": joined("x", fat, -base), "boxes": [(root - half - (0, base + nail, 0), root + half, digit)]}]}
         cap = {"name": "cap", "position": (0, 0, 0), "boxes": [((x0 - .01, wrist - .02, z0 - .01), (x1 + .01, wrist + .1, z1 + .01), lambda side_, at: pixel("front" if side_ in ("top", "bottom") else side_, at))]}  # closes the cut, in the colours beside it
         o = build(self.mob, f"{side} hand", [cap, hand], limb)
-        o.at(0, 0, -part.get("bend", {}).get("offset", 0))  # what hangs on a bent half counts from the bend
+        elbow = part.get("bend", {}).get("offset", 0)
+        o.at(0, 0, -elbow)  # what hangs on a bent half counts from the bend
+        self.arms[side] = np.array(part["position"], float)[[0, 2, 1]], -elbow, elbow - wrist, np.array((middle[0], middle[2], 0))
         out, up = c.get("grip", (.5 / t / flat, .8 + .5 / t))  # an item is one thick
         self.grip[side] = back + m * (palm + out * t * flat) - middle[0], knuckle + up * t - wrist
         return o
@@ -259,12 +287,73 @@ class Hands:
         item.d["parent"] = fist.id
         return item.at(1.3 * size, 0, -5.65 * size, rot_y=-45, sca_x=size, sca_y=size, sca_z=size)  # its handle runs from the lower left corner of the picture up to the right
 
+    def both(self, item, until=None, at=(.7, -3.1)):
+        """Hold a sword or tool in both hands. Returns the weapon to key; p.save() then turns arms and wrists so that both hands stay closed around it, up to the frame `until`.
+
+        Its place counts from the ground under the mob, as if it stood upright, and goes along with its body: (0, 5.5, 17) is before the chest. rot_x: 0 points the blade forward, -90 up.
+        at: where on the handle the right and the left hand are.
+        """
+        body = body_of(self.mob)[1]["body"]
+        self.pose(max(map(int, self.hands["right"]["finger1"].d["keyframes"])), "grip", over=0)
+        self.foot = body["position"][1]
+        foot = self.p.folder("both hands", self.mob["body"]).at(0, 0, -self.foot - body.get("bend", {}).get("offset", 0))
+        self.weapon, self.until, self.on = self.p.folder("weapon", foot), until, dict(zip(("right", "left"), at))
+        item.d["parent"] = self.p.folder("turned", self.weapon).at(0, 0, 0, rot_z=-90).id
+        item.at(1.3, 0, -5.65, rot_y=-45)  # as in hold()
+        self.p.worn.append(self)
+        return self.weapon
+
+    def swing(self):
+        """Key both arms and wrists after the weapon; p.save() does this, when all acting is there."""
+        from .wear import _spots, _turns  # here, because wear needs this file
+        ks = keys(self.weapon.d)
+        if not ks:
+            raise ValueError("the weapon in both hands has no keys: say where it is, with rig.at(0, 5.5, 17, rot_x=-70)")
+        last = self.until or max(int(f) for t in self.p.data["timelines"] for f in t["keyframes"] if t["type"] != "audio")
+        frames = range(ks[0][0], last + 1)
+        spots, turns, worst = _spots(ks, last + 1), _turns(ks, last + 1), (0, "", 0)
+        for side, (shoulder, upper, lower, off) in self.arms.items():
+            arm, hand, m = self.mob[f"{side}_arm"], self[side], 1 if side == "right" else -1
+            shoulder = shoulder + (0, 0, self.foot)
+            x, z = self.grip[side]
+            z += .6 * (side == "left")  # it closes around the knob at the end, which is thicker than the handle and would show between the fingers
+            rows = []
+            for f in frames:
+                blade = turns[f] @ (0, 1, 0)
+                grip = spots[f] + blade * self.on[side]
+                elbow, along, shift = np.array((-m, -.3, -1.1)), grip - shoulder, np.zeros(3)
+                for _ in range(8):  # the hand turns around the handle until it goes on from the arm
+                    along = _unit(along - blade * (along @ blade))
+                    palm = np.column_stack((np.cross(blade, -along), blade, -along))
+                    wrist = grip - palm @ (x, 0, z)
+                    turn, bend, over = bend_to(wrist - shoulder - shift - (palm @ off), elbow, upper, lower)
+                    shift = _unit(wrist - shoulder) * min(2, max(0, over + np.linalg.norm(shift)))  # the shoulder gives a little
+                    low = turn @ _turn(-bend, 0, 0)
+                    along = -low[:, 2]
+                worst = max(worst, (over, side, f))
+                rows.append(([*_angles(turn), bend, *shift], _angles(low.T @ palm)))
+            keep = {k: v for k, v in arm.last.items() if k == "TEXTURE_OBJ"}
+            for o in (arm, hand):
+                o.d["keyframes"] = {k: v for k, v in o.d["keyframes"].items() if not frames[0] <= int(k) <= frames[-1]}
+            later, arm.d["keyframes"] = {k: v for k, v in arm.d["keyframes"].items() if int(k) > last}, {k: v for k, v in arm.d["keyframes"].items() if int(k) < frames[0]}
+            arm.last = keep
+            for i, (f, (a, w)) in enumerate(zip(frames, rows)):
+                if 0 < i < len(rows) - 1 and rows[i - 1] == rows[i] == rows[i + 1]:
+                    continue
+                arm.key(f, "linear", **dict(zip(("rot_x", "rot_y", "rot_z", "bend_angle_x", "pos_x", "pos_y", "pos_z"), a)))
+                hand.key(f, "linear", **dict(zip(("rot_x", "rot_y", "rot_z"), w)))
+            arm.d["keyframes"].update(later)
+        if worst[0] > .3:
+            raise ValueError(f"at frame {worst[2]} the weapon is {worst[0]:.1f} units out of reach of the {worst[1]} hand: bring it nearer to the body")
+        return self
+
     def pose(self, frame, name, side=None, over=4):
         """Reach a pose from HANDS `over` frames after `frame`, with one hand or both. Instead of a name also one of your own, written like those in HANDS."""
-        want = HANDS.get(name) if isinstance(name, str) else name
+        want, full = HANDS.get(name) if isinstance(name, str) else name, False
         if want is None:
             raise ValueError(f"no hand {name!r}; there are {', '.join(HANDS)}")
         if isinstance(name, str) and name in self.shape["thumbs"]:
+            full = name in self.shape.get("full", ())
             want = (*([c] * 4 if (c := self.shape.get("curls", {}).get(name)) else want[:4]), self.shape["thumbs"][name], want[5])
         for s in (side,) if side else self.hands:
             m, o = 1 if s == "right" else -1, self.hands[s]
@@ -279,5 +368,9 @@ class Hands:
             if over and self.now[s]:
                 put(frame, self.now[s], "easeinoutquad")
             put(frame + over, want, "instant")  # and stay like that until the next move
+            if "full" in self.shape:
+                if over and self.now[s] != want:
+                    o["pad"].key(frame, "instant", visible=False)  # out of the way of moving fingers
+                o["pad"].key(frame + over, "instant", visible=full)
             self.now[s] = want
         return self
