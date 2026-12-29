@@ -41,7 +41,7 @@ def main():
         if m.d["name"] == "zombie":
             continue
         gait = "walk" if m.d["name"] == "llama" else "gallop"
-        v = 3 if m.d["name"] == "spider" else pace(m, gait)
+        v = 2.6 if m.d["name"] == "spider" else pace(m, gait)
         cycle(m, f, (v * 24, y), v) if m.d["name"] == "spider" else ride(m, f, (v * 24, y), gait, start=False, stop=False)
         far = 130 if high > 30 else 85
         for t in (f, f + 23):

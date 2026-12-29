@@ -801,6 +801,13 @@ def soles(mob, n):
         yield edges[np.arange(n), which], which
 
 
+def box(mob, n, name):
+    """The eight corners of a leg, of the half that bends, in the first n frames."""
+    (turn, at), s = places(mob, n)[0][name + "'"], body_of(mob)[1][name]["shapes"][0]
+    corners = np.array([(x, z, y) for x in (s["from"][0], s["to"][0]) for y in (s["from"][1], s["to"][1]) for z in (s["from"][2], s["to"][2])], float)
+    return at[:, None] + np.einsum("fij,cj->fci", turn, corners)
+
+
 def test_ride():
     p = Project("Ride check", 1280, 720, 24, "balanced")
     horse, steve = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human")
@@ -828,7 +835,19 @@ def test_ride():
         Rider(who, mount)
         seats.append((kind, who))
     spider = p.char("spider").at(0, 0, 0)
-    assert cycle(spider, 0, (60, 0), 3) == 20 and spider["leg_1"].d["keyframes"]
+    assert cycle(spider, 0, (60, 0), 3) == 20
+    fans = []
+    for name, m in [(f"leg_{i}", 1) for i in (1, 2, 3, 4)] + [(f"leg_{i}", -1) for i in (8, 7, 6, 5)]:
+        (turn, at), hip = places(spider, 21)[0][name + "'"], places(spider, 21)[0][name][1]
+        foot, low = at + turn @ (16 * m, 0, 0), box(spider, 21, name)[..., 2].min(1)
+        down, step = (low[1:] < .05) & (low[:-1] < .05), np.linalg.norm(np.diff(foot[:, :2], axis=0), axis=1)
+        assert low.min() > -.1 and low.max() > 3 and (low < .05).mean() > .3, f"the spider's {name} stands on the ground, and is lifted for a step"
+        assert step[down].max() < .05, f"the spider's {name} doesn't slide while it stands"
+        fans.append(np.degrees(np.arctan2((foot - hip)[:, 0], abs((foot - hip)[:, 1]))))
+    assert all((a - b).min() > 2 for four in (fans[:4], fans[4:]) for a, b in zip(four, four[1:])), "no leg of the spider crosses the next one"
+    dragon = p.char("ender_dragon")
+    cycle(dragon, 0, (0, 200), 5, "run")
+    assert "BEND_ANGLE_Z" in dragon["left_wing"].last, "a bend goes on the axis that the part has"
     p.save(Path(tempfile.mkdtemp()))
     spots = [(t["parent"], t["parent_tree_index"]) for t in p.data["timelines"]]
     assert len(spots) == len(set(spots)), "a rider changes its parent, and nobody shares a place in the list"
@@ -839,6 +858,10 @@ def test_ride():
             m = p.char(kind).at(0, 0, 0, rot_z=90)
             ride(m, 0, (pace(m, gait) * 40, 0), gait, start=False, stop=False)
             assert min(low[:, 2].min() for low, _ in soles(m, 40)) > -.03, f"{kind}, {gait}"
+            if kind == "ravager":  # as in the game: no knees, and the legs of one side stay apart
+                assert not any(k.get("BEND_ANGLE_X") for name in m.legs.names for k in m[name].d["keyframes"].values()), "a ravager's legs are stiff"
+                assert all((box(m, 40, s + "_front_leg")[..., 0].min(1) - box(m, 40, s + "_back_leg")[..., 0].max(1)).min() > 1 for s in ("right", "left")), f"a ravager's legs don't cross, {gait}"
+                assert np.min([low[:, 2] for low, _ in soles(m, 40)], 0).max() < .03, "one hoof is always on the ground"
     late = p.char("human")
     late["right_arm"].key(8, rot_x=-90)
     Rider(late, p.char("pig"))

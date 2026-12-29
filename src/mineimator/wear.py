@@ -94,8 +94,8 @@ def places(mob, n, parts=None):
         at = at + np.einsum("fij,fj->fi", turn, _spots(ks, n) + _up(part.get("position", (0, 0, 0)))) * size[:, None]
         turn = turn @ _turns(ks, n, plus=_up(part.get("rotation", (0, 0, 0))))
         out[name] = out[name + "'"] = turn, at
-        if (bend := part.get("bend")) and bend["part"] in ("upper", "lower"):
-            joint = np.array((0, 0, bend.get("offset", 0)))
+        if bend := part.get("bend"):
+            joint = bend.get("offset", 0) * np.eye(3)[{"left": 0, "right": 0, "front": 1, "back": 1}.get(bend["part"], 2)]
             half = _turns(ks, n, [f"BEND_ANGLE_{a}" for a in "XYZ"])
             half = half.transpose(0, 2, 1) if bend.get("invert") else half
             out[name + "'"] = turn @ half, at + np.einsum("fij,fj->fi", turn, joint - half @ joint) * size[:, None]

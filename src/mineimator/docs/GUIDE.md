@@ -87,12 +87,12 @@ end = ride(horse, end, (900, 0), "gallop")            # and comes to a halt
 ```
 - Mounts: horse (also as skeleton or zombie horse), camel, llama, pig, strider, ravager, polar bear, wolf, goat, cow, hoglin, chicken, spider, zombie. Riders: everybody with a body, head, two arms and two legs, babies too (`variant="zombie_baby"`).
 - **Everybody sits where Minecraft puts them**, with the game's legs (forwards, a little apart) and arms. On a saddled horse he has his feet in the stirrups and holds the reins. A camel's rider sits before the hump.
-- The hooves stand still on the ground until they are lifted. A straight line only: turn the mob with `rot_z` before it sets off, and make a bend with a cut. `start=False, stop=False`: at full speed all the time, for a shot in the middle of a ride; `pace(mob, "gallop")` says how far it comes in a frame (horse 4.1 units, camel 5.3, ravager 5.4, pig 2.7).
+- The hooves stand still on the ground until they are lifted. A straight line only: turn the mob with `rot_z` before it sets off, and make a bend with a cut. `start=False, stop=False`: at full speed all the time, for a shot in the middle of a ride; `pace(mob, "gallop")` says how far it comes in a frame (horse 4.1 units, camel 5.3, pig 2.7, ravager 2.5).
 - `on="mob/horse/soft"` or `"mob/pig/step"` puts the mob's own steps on every landing, `on="grass"` the ground's.
-- A spider has eight legs: `cycle(spider, 0, (200, 0), 3)`, Mine-imator's own walk for it, 3 units a frame. A zombie that carries somebody walks with `walk` or `run`.
+- A spider has eight legs: `cycle(spider, 0, (200, 0), 2.6)`, 2.6 units a frame, which is a run in the game. Its feet stand where they land and no leg crosses the next one. For other mobs `cycle` plays Mine-imator's own walk, where the feet slide. A zombie that carries somebody walks with `walk` or `run`.
 - A sword, a bow or a wave: `Rider(who, mount, free=("right_arm", "left_arm"))`, then key those arms. A bow drawn: right `rot_x=-90, rot_z=6`, left `rot_x=-90, rot_z=-28`. `lean=10` bends him further forwards.
 - Side by side they need a lane each, 20 units apart (ravager 26, spider 38), or the faster one rides through the other.
-- The ravager's legs reach up to its shoulders. Lifted like a horse's they folded over its whole body, so it keeps them almost straight, as in the game.
+- The ravager has no knees, as in the game: stiff legs that swing only from the hip, right hind with left front. Its steps are short, or the legs of one side would run into each other, so it is slower than a horse.
 - Not made: getting on and off, bends in the way, jumps, two on a camel, happy ghast, nautilus.
 
 ### Calm poses (poses reel)
@@ -162,6 +162,7 @@ Wear(steve, "scarf", wind=(45, 10))                   # a wind to the right, in 
 - Fences: `north=True, south=True` for a run along Y, `east=True, west=True` for one along X.
 - Stairs: `facing="east"` puts the back at -Y, so a mob sits facing +Y. `north` puts it at -X, `south` at +X, `west` at +Y.
 - Lift carpets and floors by .02 where faces would touch, so they don't flicker.
+- **A thin line of green, pale or dark dots along the edge of a row of blocks**: the camera stands still, looks straight along X or Y, and that edge falls exactly on a row of pixels. The land is fine. Move the camera up or down by .1 to .3 units. It depends on the size of the picture: look at a frame of the draft and of the final.
 
 ### Ready-made places (R1 to R4)
 - `p.scenery("Hamlet", parent=st).at(0, 0, 0)`. Mine-imator ships 89, in its `Schematics` folder. Seen: Hamlet, Forest, Graveyard. A path to your own `.schematic` or `.nbt` should work too, not tried.
