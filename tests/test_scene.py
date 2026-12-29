@@ -898,9 +898,9 @@ def test_held():
             assert name in ("apple", "crossbow_standby") or at[:, 1].max() > 5, f"the {name} points forwards"
 
 
-def soles(mob, n):
-    """For every leg the lower one of the two edges of its hoof in the first n frames, and which one it is."""
-    where, _ = places(mob, n)
+def soles(mob, n, where=None):
+    """For every leg the lower one of the two edges of its hoof in the first n frames, and which one it is. where: what places() gave already."""
+    where = where or places(mob, n)[0]
     for name, *_, sole in mob.legs.legs:
         turn, at = where[name + "'"]
         edges = np.stack([at + turn @ (0, z, body_of(mob)[1][name]["shapes"][0]["from"][1]) for z in sole], 1)
@@ -1151,7 +1151,8 @@ def test_rock():
             first, now = f, pace(m, gait, stiff)
             f, before = ride(m, f, (m.last.get("POS_X", 0) + (27 + k % 5) * (now + before) + 60, 0), gait, stop=k == len(ways) - 1, stiff=stiff), now
             parts.append((first, f, stiff, f"{kind}, {' to '.join(f'{a} {b}' for a, b in ways[max(0, k - 1):k + 1])}"))
-        where, lows, up = places(m, f + 1)[0], np.stack([low[:, 2] for low, _ in soles(m, f + 1)]), {name: track(keys(m[name].d), "POS_Z", f + 1) for name in m.legs.names}
+        where = places(m, f + 1)[0]
+        lows, up = np.stack([low[:, 2] for low, _ in soles(m, f + 1, where)]), {name: track(keys(m[name].d), "POS_Z", f + 1) for name in m.legs.names}
         turns, bends = (np.stack([track(keys(m[name].d), k, f + 1) for name in m.legs.names]) for k in ("ROT_X", "BEND_ANGLE_X"))
         lean = np.degrees([np.arctan2(-where[half][0][:, 0, 2], where[half][0][:, 2, 2]) for name in m.legs.names for half in (name, name + "'")])
         for first, last, stiff, what in parts:

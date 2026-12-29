@@ -9,6 +9,7 @@
 
 Every hoof stays where it lands until it is lifted. The time of the gaits is measured on Mine-imator's own cycles and on AnxiousCynic's gallop (youtube.com/watch?v=QOg4BtLUQoU), the way the legs swing on real horses and camels; pig and chicken have quick little steps of their own. stiff=True: Minecraft's own straight legs.
 """
+import functools
 import json
 import math
 
@@ -157,7 +158,7 @@ class Legs:
             box, bend = q["shapes"][0], q["bend"]
             joint = _place(q)[1:] - (0 if q["owner"] else self.at)
             back = bend.get("invert") or "back" in n and ("direction_min" not in bend or self.kind in ACTION and self.kind != "polar_bear") and self.kind not in QUICK  # a hock; a bear's heel is on the ground, and what bends is its knee
-            self.legs.append((n, joint, *_halves(q), -1 if back else 1, (box["from"][2], box["to"][2])))
+            self.legs.append((n, tuple(joint), *_halves(q), -1 if back else 1, (box["from"][2], box["to"][2])))
             self.top[n] = box["to"][1], joint[1] - under
             if back and not bend.get("invert"):
                 (self.turned if "direction_min" in bend else self.other).add(n)
@@ -456,6 +457,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             (upper, lower) = was["hooves"][name][2] if was else (0, 0)
             return max(0, side * (upper - lower)) * (1 - float(np.interp(at, phase, mix))) if was else 0
 
+        @functools.cache  # the same for every frame of a step, until the body changes
         def stand(leg, e, place, at):
             """How high the hip is, and the angles of both halves of a leg that stands there at that phase."""
             name, joint, *more = leg
@@ -507,9 +509,10 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                 need, angles, up = stand(leg, e, stands[j][2], phase[i])
                 return need, angles, 0, up
             begins, broad = now[1] if j == 0 else 0, sole[1] - sole[0] >= lower  # begins: it was in the air already
-            through, path = begins + (1 - begins) * u, SWING[g["swing"]][side > 0]
+            through, path = begins + (1 - begins) * u, np.array(SWING[g["swing"]][side > 0]).T
             much = min(1, max(.6, strong[i])) * (.6 if side > 0 and joint[0] < 0 or broad else 1)
-            at = lambda u: much * np.array([np.interp(u, np.linspace(0, 1, len(path)), half) for half in zip(*path)])
+            even = np.linspace(0, 1, path.shape[1])
+            at = lambda u: much * np.array([np.interp(u, even, half) for half in path])
             lifts, high = now[2:] if begins else stand(leg, e, stands[j][2], stands[j][1])[1:]
             lands, deep = stand(leg, e, stands[j + 1][2], stands[j + 1][0])[1:]
             off, on, flat = _soft(max(0, 1 - 1.5 * u)), _soft(max(0, 1.5 * u - .5)), math.cos(math.radians(tip[i]))
@@ -522,7 +525,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                 part = min(1, angles[0] / 20)
                 up, down = -60 * (1 - part), 40 * part
             lift = ready[i] * g["lift"] * legs.long * (math.sin(math.pi * through) if side < 0 else .4 * math.sin(math.pi * through) ** .5)
-            for d in np.linspace(0, 1, 31):
+            for d in () if bends else np.linspace(0, 1, 31):
                 clear = angles + d * np.array((up, down - less * angles[1]))
                 if _tall(clear, upper, lower, sole) + lift < hips[e, i] + tuck(leg, clear, i, high) * flat + .01 + .03 * legs.long * (1 - slow[i] * ready[i]):  # at a slow step the body may rise a little instead, or the hoof snaps
                     break
@@ -537,6 +540,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
 
         for _ in range(3):  # how far the body tips depends on how high the legs carry it, and the other way round
             tip, need = tipped(), base.copy()
+            stand.cache_clear()
             for e, those in enumerate(ends):
                 for leg in those:
                     need[e] = np.maximum(need[e], [pose(leg, e, i)[0] for i in range(n + 1)])
@@ -545,6 +549,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             if not stop and not acts:
                 hips[:, -1] = np.maximum(need[:, -1], need[:, -3:].mean(1))
         tip = tipped() if legs.hang else sway
+        stand.cache_clear()
         c, s = np.cos(np.radians(tip)), np.sin(np.radians(tip))
         high = hips[0] - legs.at[1] - (ends[0][0][1][1] * c - ends[0][0][1][0] * s if legs.hang else ends[0][0][1][1])
     for leg in legs.legs:
