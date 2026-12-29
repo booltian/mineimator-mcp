@@ -61,11 +61,11 @@ ACTION = {"llama": (1.2, 1.5, .9), "cow": (1.2, 1.5, .2), "goat": (1.4, 1.5, 0),
 BENDS = {"polar_bear": (22, 45)}  # how far a leg bends at most where it stands and in the air: a square one gets no shorter by it, it stands on its corner. It slides up into the body instead
 # of these. ahead: as in GAITS, reach: the same for the front hooves; slide: how much of a hind and of a front leg can go up into the body, like a shoulder blade, before its joint has to bend far
 GIVES = {"walk": dict(ahead=.5, reach=.5, slide=(.3, .3), hop=(0, 1, 0), tip=(0, 0)), "trot": dict(ahead=.36, reach=.6, slide=(.3, .3)), "gallop": dict(ahead=.36, reach=.7, slide=(0, .3))}
-# what one of these does in its own way. held: how much higher it carries its head, or the front legs would be in front of its face, and how far that turns against the dive; with slide 1 a front leg stands nearly straight, like a strut
+# what one of these does in its own way. held: how much higher it carries its head, or the front legs would be in front of its face, and how far that turns against the dive; with slide 1 a front leg stands nearly straight, like a strut. The wolf's bounce and dive come later in the stride: so they add up at its rump and not at its neck, and the head stays calm
 OWN = {
     ("cow", "gallop"): dict(swing="cow"),
-    ("wolf", "trot"): dict(swing="wolf trot", slide=(.3, 1), held=(1.4, .35)),
-    ("wolf", "gallop"): dict(swing="wolf", slide=(0, 1), reach=.6, held=(2.4, .35)),
+    ("wolf", "trot"): dict(swing="wolf trot", slide=(.3, 1), low=-.2, held=(.5, .65)),
+    ("wolf", "gallop"): dict(swing="wolf", slide=(.15, 1), reach=.6, hop=(1.8, 1, .72), tip=(8.5, .66), low=-.5, held=(.5, .65)),
 }
 STEP = {"polar_bear": .65, "camel": .85, "pig": .75, "chicken": .7}  # shorter steps than a horse of that size: the heavy ones, and stubby or very long legs
 STIFF = {  # no knees, as in the game: the legs only swing from the hip. Units and frames of a stride; with longer ones the ravager's legs of one side run into each other, the strider's swing further than in the game, and the hoglin steps into its own face

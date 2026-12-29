@@ -956,12 +956,15 @@ def test_legs():
                     assert tops(p.char(kind), 1, name).min() - tops(m, n, name).min() < (2.05 if kind == "polar_bear" else .05), f"{kind}, {gait}: no gap between {name} and the body"
             if kind in ACTION and gait == "gallop":  # what the first version had, or more: it goes up and down, and dives with its nose in the middle of the stride
                 turn, at = where[m.legs.trunk]
-                dive, high, (much, low) = np.degrees(np.arctan2(-turn[:, 2, 1], turn[:, 0, 1])), at[:, 2], {"llama": (2.8, 1.9), "cow": (2.8, 1.9), "goat": (1.4, .6), "wolf": (1.8, 1.3), "polar_bear": (1.3, .5)}[kind]
+                dive, high, (much, low) = np.degrees(np.arctan2(-turn[:, 2, 1], turn[:, 0, 1])), at[:, 2], {"llama": (2.8, 1.9), "cow": (2.8, 1.9), "goat": (1.4, .6), "wolf": (2.2, .8), "polar_bear": (1.3, .5)}[kind]
                 assert np.ptp(high) > much and high.mean() < places(p.char(kind), 1)[0][m.legs.trunk][1][0, 2] - low, f"the body of the {kind} goes up and down enough, and low"
                 assert np.ptp(dive) > (20 if kind == "polar_bear" else 10) and .45 < phase[dive.argmax()] % 1 < (.8 if kind == "polar_bear" else .7), f"the {kind} dives with its nose and comes up again"
             if kind == "wolf":
-                slides, turns = nods(m, n)
-                assert np.ptp(slides) < .05 and np.ptp(turns) < 6.5, f"wolf, {gait}: its head doesn't wobble on its neck"
+                slides, (turn, at), (body, middle) = nods(m, n)[0], where["head"], where["body"]
+                assert np.ptp(slides) < .05 and slides.max() < nods(p.char(kind), 1)[0][0] + .55, f"wolf, {gait}: its head sits on its neck, where it belongs, and doesn't slide on it"
+                assert np.ptp(at[:, 2]) < 1.9 and np.ptp(np.degrees(np.arcsin(-turn[:, 2, 1]))) < 5.6, f"wolf, {gait}: its head stays calm in the picture"
+                if gait == "gallop":
+                    assert np.ptp(np.degrees(np.arcsin(-body[:, 2, 1]))) > 15 and np.ptp((middle + body @ (0, -6, 0))[:, 2]) > 3, "the wolf's rump goes up and down all the more"
             if kind == "polar_bear" and gait == "walk":
                 roll, *legs = (np.degrees(np.arcsin(where[o][0][:, 2, 0])) for o in (m.legs.trunk, *m.legs.names))
                 assert np.ptp(roll) > 9 and np.abs(legs).max() < 1.5, "the bear waddles from side to side over legs that stay upright"
