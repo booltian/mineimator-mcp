@@ -245,6 +245,7 @@ def test_hands():
     for mob in ("zombie", "skeleton"):
         left = colors(mob, "finger2")
         assert left[..., 3].min() == 255 and left[..., :3].mean() > 60, f"the left hand of a {mob} has its colours, though both arms share a picture"
+    assert colors("piglin", "pad")[..., :3].max() < 110, "what fills a piglin's fist is black like its fingers"
     assert h.shape is SHAPES["block"] and all(s["palm"][0][0] > 3.9 for s in SHAPES.values()), "every hand is as thick as the arm, never a thin one stuck on it"
 
     def reach(mob, style):
