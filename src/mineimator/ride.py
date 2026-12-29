@@ -92,7 +92,7 @@ GAME = {
 }
 PACING = {  # the camel's own keys, of its right legs; the left ones do the same half a stride later. At which part of a stride, how many degrees back, and how far lifted; the body: how far it rolls to its left
     "back": (((0, 22.5), (.417, -22.5), (1, 22.5)), ((0, 0), (.25, 4), (.417, 0))), "front": (((0, 22.5), (.5, -22.5), (1, 22.5)), ((0, 0), (.305, 4), (.5, 0))),
-    "body": ((0, 2.5), (.667, -2.5), (1, 2.5)),
+    "body": ((0, 2.5), (.667, -2.5), (1, 2.5)), "tail": ((0, 1), (.5, -1), (1, 1)),
 }
 # a spider's feet from front to back: how far before the hip, how far beside it, when they land. A stride is 20 units; the foot stands for .4 of it, 8 units, and rises 4
 FEET = ((8.2, 6, 0), (3.7, 11.3, .5), (-3.7, 11.3, .25), (-8.2, 6, .75))
@@ -704,15 +704,16 @@ def _as_in_game(mob, frame, spots, speed, v0, was, stop, face, ground, on, volum
         air = legs.long * (1 - math.cos(math.radians(a))) if legs.kind in QUICK else .33 + .27 * a / most  # the next ride takes it for a leg in the air, with time enough to come down
         hooves[name], lifted[name] = (place, air * (air >= .05), (float(a), float(b)), float(up[-1]) if legs.kind in ACTION else 0), float(up[-1])
     wave, lead = _wave(at, 0), "neck" if "neck" in legs.parts else "head"
-    tracks = {"tail": dict(rot_x=43 * much if legs.kind == "horse" else 16 * strong * camel, rot_z=-80.2 * much * wave if legs.kind == "wolf" else 21 * strong * wave * camel, bend_angle_x=0 * at)}
+    wag = strong * _curve(PACING["tail"], at % 1) * camel
+    tracks = {"tail": dict(rot_x=43 * much if legs.kind == "horse" else 15.94 * strong * camel, rot_z=-80.2 * much * wave if legs.kind == "wolf" else 8.42 * wag, bend_angle_x=0 * at)}
     if lead != legs.trunk:
         tracks[lead] = dict(rot_x=8.6 * much * _wave(1.2008 * at, 0) * (much > .2) if legs.kind == "horse" else 2.5 * strong * _wave(2 * at, 0) * camel, pos_z=0 * at)
     for part, track in tracks.items():
         if part in mob.parts:
             now = {k: before(part, k.upper()) + mix * v for k, v in track.items()}
-            if legs.kind == "wolf" and part == "tail":  # left and right around the vertical, however it is lifted: to its left while its right hind leg is back
-                tail = legs.parts[part]
-                now |= dict(zip(("rot_x", "rot_y", "rot_z"), np.transpose([_aim(tail, _turn(0, 0, z) @ _rest(tail) @ _turn(x, 0, 0)) for x, z in zip(now["rot_x"], now["rot_z"])])))
+            if legs.kind in ("wolf", "camel") and part == "tail":  # lifted, then to the sides, as the game turns a part: a wolf's around the vertical, to its left while its right hind leg is back; a camel's hangs and swings
+                tail, swing = legs.parts[part], before(part, "ROT_Y") - 20.94 * mix * wag
+                now |= dict(zip(("rot_x", "rot_y", "rot_z"), np.transpose([_aim(tail, _turn(0, y, 0) @ _turn(0, 0, z) @ _rest(tail) @ _turn(x, 0, 0)) for x, y, z in zip(now["rot_x"], swing, now["rot_z"])])))
             for i in range(n + 1):
                 mob[part].key(frame + i, "linear" if i < n else "instant", **{k: float(v[i]) for k, v in now.items()})
     for i in range(n + 1):

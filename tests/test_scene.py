@@ -1199,6 +1199,9 @@ def test_as_in_game():
                 tail, at = where["tail"]
                 tip = at - 8 * tail[:, :, 2] - where["body"][1]
                 assert np.allclose(tip[:, 1], 8 * math.sin(math.radians(45)) * np.sin(np.radians(legs["right_back_leg"])), atol=.05) and np.ptp(tip[:, 2]) < .01, "its tail, 8 long and lifted by 45 degrees, swings from side to side as far as its right hind leg swings, to its left while that is back, and its tip stays as high"
+            if kind == "camel":
+                tip = np.einsum("fji,fj->fi", where["body"][0], -14 * where["tail"][0][:, :, 2])
+                assert np.allclose(tip[0], (-5.34, -3.8, -12.37), atol=.02) and abs(tip[:, 0].max() - 5.34) < .1, "its tail, 14 long, hangs 15.94 degrees back and swings 20.94 to each side, to its right while its right hind leg is back"
         rule = {name: 1.03 * abs(np.diff(a)).max() for name, a in legs.items()}  # the last one was the gallop, as far and as quick as in the game; a ride can be a little faster, so that it ends on a whole frame
         m, f, before = p.char(kind).at(0, 0, 0, rot_z=90), 0, 0
         ways = [(gait, True) for gait in ("walk", "trot", "gallop", "walk", "gallop", "trot")] + [way for one, two in itertools.product(GAITS, repeat=2) for way in ((one, False), (two, True))]
