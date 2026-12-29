@@ -923,6 +923,8 @@ def test_legs():
                 assert max(abs(np.diff(upper)).max(), abs(np.diff(lower)).max()) < most, f"{kind}, {gait}: {name} doesn't jump"
                 if "back" in name:
                     assert lower.max() < (50 if kind == "camel" else 72 if kind in ACTION and gait == "gallop" else 56) and not ((air < 2 / 3) & (air > 0) & (lower > 35) & (upper > -30)).any(), f"{kind}, {gait}: the lower half of {name} doesn't reach forwards like a broken leg"
+                if kind == "cow" and gait == "gallop" and "back" in name:
+                    assert not ((air > 0) & (lower > 15) & (upper < -52)).any(), f"the upper half of the cow's {name} doesn't stick out under its tail"
                 if kind in ACTION:
                     assert sole[air < 0, 2].max() < .02, f"{kind}, {gait}: {name} stands on the ground, not over it"
                     bends, limits = (lower - upper) * (1 if "back" in name and kind != "polar_bear" else -1), m.legs.parts[name]["bend"]
