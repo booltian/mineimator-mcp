@@ -99,9 +99,9 @@ FEET = ((8.2, 6, 0), (3.7, 11.3, .5), (-3.7, 11.3, .25), (-8.2, 6, .75))
 BODY = ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")
 ANGLES = ("ROT_X", "ROT_Y", "ROT_Z", "BEND_ANGLE_X")
 # where one sits, read from Minecraft 26.3 and brought to the size of Mine-imator's models: the part he goes with, how far forward, how high over the ground
-# only on the strider he sits higher than in the game (27.2) and with flat legs: there they sink into its head and come out of its forehead
+# only on the strider he sits higher than in the game (27.2) and with flat legs: there they sink into its head and come out of its forehead. Here it is how high its head is, for his legs lie on it
 SEATS = {
-    "horse": ("body", -.5, 21), "camel": ("body", 8, 32), "llama": ("body", -4.8, 21.9), "pig": ("body", 0, 13.9), "strider": ("head", 0, 29.5), "ravager": ("body", -1, 36.2), "polar_bear": ("body", 0, 18.7), "wolf": ("body", -1, 13.1),
+    "horse": ("body", -.5, 21), "camel": ("body", 8, 32), "llama": ("body", -4.8, 21.9), "pig": ("body", 0, 13.9), "strider": ("head", 0, 28), "ravager": ("body", -1, 36.2), "polar_bear": ("body", 0, 18.7), "wolf": ("body", -1, 13.1),
     "goat": ("body", 0, 17.8), "cow": ("body", 0, 21.9), "hoglin": ("body", 0, 23.9), "chicken": ("body", -1.6, 11.2), "spider": ("body", 0, 12.2), "zombie": ("head", 0, 32.2),
 }
 BACK = {"camel": -11.2}  # where a second one sits: how far forward; as high as the first
@@ -971,8 +971,8 @@ class Rider:
         reins = {s: self.mount[f"{s}_rein"] for s in ("right", "left")} if "right_rein" in self.mount.parts and self.saddled() else {}
         (where, size), (lean, rise, nod) = places(self.mount, n), self.sway(n)
         flat, apart = self.kind == "strider", 21.0 if self.kind == "spider" else 18.0  # 18 in the game, but there the corner of a spider's head shows through a thin leg
-        top += .4 if reins else .8 if flat else HIPS.get(body_of(who)[0], .8)  # with his feet in the stirrups he sits deeper
-        lean, rise = (lean + self.more, rise) if reins else (lean * .4 + self.more, rise * .2)  # without stirrups nobody stands up
+        top += .4 if reins else parts["right_leg"]["shapes"][0]["to"][2] * big - .05 if flat else HIPS.get(body_of(who)[0], .8)  # with his feet in the stirrups he sits deeper; flat legs lie on the head, thick or thin, a touch deeper or both faces flicker
+        lean, rise = (lean + self.more, rise) if reins else (lean * .4 + self.more, rise * .2 * (not flat))  # without stirrups nobody stands up
         body, at = where[on]
         seat = np.array((0, self.forward, top)) - (0, middle[1], middle[2])
         for f in range(n):

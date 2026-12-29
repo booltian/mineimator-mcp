@@ -1018,8 +1018,7 @@ def test_ride():
     spots = [(t["parent"], t["parent_tree_index"]) for t in p.data["timelines"]]
     assert len(spots) == len(set(spots)), "a rider changes its parent, and nobody shares a place in the list"
     for kind, who in seats:
-        assert abs(places(who, 1)[0]["right_leg"][1][0, 2] - SEATS[kind][2] - .8) < .01, f"the seat of the {kind}"
-    assert min(box(dict(seats)["strider"], 1, leg)[..., 2].min() for leg in ("right_leg", "left_leg")) > 28, "his legs lie on the strider's head, not in it"
+        assert kind == "strider" or abs(places(who, 1)[0]["right_leg"][1][0, 2] - SEATS[kind][2] - .8) < .01, f"the seat of the {kind}"
     assert np.allclose([places(who, 1)[0]["right_leg"][1][0, ::2] for who in (front, back)], ((8, 32.8), (-11.2, 32.8)), atol=.01), "two on a camel, before the hump and behind it"
     ends = [np.concatenate([box(who, there, part)[..., 0] for part in ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")], 1) for who in (front, back)]
     assert (ends[0].min(1) - ends[1].max(1)).min() > 1, "the one behind doesn't touch the one before him"
@@ -1056,6 +1055,22 @@ def test_ride():
         except ValueError:
             continue
         raise AssertionError("too short a way, no such gait, a mount or rider that can't, no room for one more, or keys that would be lost")
+
+
+def test_strider_seat():
+    """Whoever rides a strider has his legs on its head in every frame, be they thick or thin: no gap under them, and they don't sink in."""
+    p, rides = Project("Strider check", 1280, 720, 24, "balanced"), []
+    for kind, variant in (("piglin", "zombified_piglin"), ("human", "steve"), ("skeleton", "stray"), ("piglin", "piglin_baby")):
+        for gait in (None, "trot", "gallop"):
+            strider, who = p.char("strider").at(0, 0, 0, rot_z=90), p.char(kind, variant=variant)
+            Rider(who, strider)
+            rides.append((strider, who, ride(strider, 0, (pace(strider, gait) * 30, 0), gait) if gait else 1, f"{variant}, {gait or 'stands'}"))
+    p.save(Path(tempfile.mkdtemp()))
+    for strider, who, n, name in rides:
+        (head, middle), top = places(strider, n)[0]["head"], body_of(strider)[1]["head"]["shapes"][0]["to"][1]
+        for leg in ("right_leg", "left_leg"):
+            low = np.einsum("fji,fcj->fci", head, box(who, n, leg) - middle[:, None])[..., 2].min(1) - top
+            assert -.1 < low.min() and low.max() < -.01, f"{name}: his {leg} is {low.min():.2f} to {low.max():.2f} over the strider's head"
 
 
 def test_legs():
