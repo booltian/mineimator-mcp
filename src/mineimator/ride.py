@@ -238,7 +238,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                 come, gone = np.interp((s[2] - rest - (.35 if side < 0 else .6) * legs.long, s[2] - rest + .6 * legs.long), x, phase)
                 s[:2] = max(s[0], come) if s[0] > phase[0] else s[0], min(s[1], gone)
         if stop:
-            stands = [s for s in stands if s[1] <= phase[-1] or s[0] < phase[-1] - .1]
+            stands = [s for s in stands if s[0] < phase[-1] - .1]
             stands[-1][1] = 99
             if stands[-1][2] < x[-1] + rest - (.02 if stiff else .25) * legs.long:  # one more step, or it halts with a leg far behind
                 stands[-1][1] = min(phase[-1] - .2, stands[-1][0] + g["down"])

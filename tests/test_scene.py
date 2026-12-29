@@ -923,6 +923,10 @@ def test_legs():
             where = places(m, ride(m, goes, ((2 * pace(m, one) + pace(m, two)) * n, 0), two, stop=False))[0]
             lean = np.degrees([np.arctan2(-where[half][0][:, 0, 2], where[half][0][:, 2, 2]) for name in m.legs.names for half in (name, name + "'")])  # the hind legs first
             assert lean[:4].min() > -85 and lean[[1, 3]].max() < 56 and abs(np.diff(lean)).max() < 56, f"{kind}, from {one} to {two}: no hind leg stays behind or reaches far ahead, and none jumps"
+            for more in (1.2, 1.4, 1.7):  # wherever in a stride the halt comes
+                m = p.char(kind).at(0, 0, 0, rot_z=90)
+                f = ride(m, ride(m, 0, (pace(m, one) * n, 0), one, stop=False), (pace(m, one) * n + pace(m, two) * more * n + 120, 0), two)
+                assert max(abs(value(keys(m[name].d), f, k)) for name in m.legs.names for k in ("ROT_X", "BEND_ANGLE_X")) < .1 and max(abs(at[f, 2]) for at, _ in soles(m, f + 1)) < .01, f"{kind}, from {one} to {two} and halt: it stands on straight legs"
 
 
 def test_mount():
