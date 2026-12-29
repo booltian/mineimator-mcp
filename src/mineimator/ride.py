@@ -17,7 +17,7 @@ import numpy as np
 
 from .check import _turn, keys, value
 from .config import assets_dir
-from .limbs import _angles, bend_to, body_of, last_frame
+from .limbs import _aim, _angles, _rest, bend_to, body_of, last_frame
 from .moves import place
 
 # For a horse, whose legs are 11 long; other mobs take longer or shorter steps, in their own time.
@@ -92,7 +92,7 @@ GAME = {
 }
 PACING = {  # the camel's own keys, of its right legs; the left ones do the same half a stride later. At which part of a stride, how many degrees back, and how far lifted; the body: how far it rolls to its left
     "back": (((0, 22.5), (.417, -22.5), (1, 22.5)), ((0, 0), (.25, 4), (.417, 0))), "front": (((0, 22.5), (.5, -22.5), (1, 22.5)), ((0, 0), (.305, 4), (.5, 0))),
-    "body": ((0, 2.5), (.667, -2.5), (1, 2.5)),
+    "body": ((0, 2.5), (.667, -2.5), (1, 2.5)), "tail": ((0, 1), (.5, -1), (1, 1)),
 }
 # a spider's feet from front to back: how far before the hip, how far beside it, when they land. A stride is 20 units; the foot stands for .4 of it, 8 units, and rises 4
 FEET = ((8.2, 6, 0), (3.7, 11.3, .5), (-3.7, 11.3, .25), (-8.2, 6, .75))
@@ -125,7 +125,7 @@ CLIMB = {
     "right_knee": ((0, (.1, 1, .5)), (22, (.1, 1, .5)), (26, (1.4, 1, .5))),
     "reins": ((0, 0), (22, 0), (26, 1)),
 }
-NUDGE = {"neck": ((2, 0), (8, 14), (15, 14), (24, 0)), "tail": ((9, 0), (13, -16), (18, 14), (24, 0))}  # what the horse does meanwhile: frame, how far to its left
+NUDGE = {"neck": ((2, 0), (8, 14), (15, 14), (24, 0)), "tail": ((9, 0), (13, -16), (18, 14), (24, 0))}  # what the horse does meanwhile: frame, how far it turns; + is its nose to the left, its tail to the right
 GIVE = 12, ((21, 0), (24, 1), (27, 0))  # how far its knees bend when he sits down, and when
 
 
@@ -633,7 +633,7 @@ def _follow(mob, legs, frame, g, phase, strong, tip, was):
             values[lead] = dict(rot_x=-g["held"][1] * tip, pos_z=np.minimum(strong, 1) * g["held"][0])
     if "tail" in mob.parts:
         up, wag = g["tail"]
-        values["tail"] = dict(rot_x=strong * (up + wag * _wave(phase, .6)), bend_angle_x=strong * (wag * 1.6 * _wave(phase, .85)), **({"rot_z": 0 * phase} if was and "game" in was else {}))
+        values["tail"] = dict(rot_x=strong * (up + wag * _wave(phase, .6)), bend_angle_x=strong * (wag * 1.6 * _wave(phase, .85)), **({"rot_z": 0 * phase} if was and "game" in was else {}), **({"rot_y": 0 * phase} if was and mob["tail"].last.get("ROT_Y") else {}))
     for part, tracks in values.items():
         before = dict(mob[part].last) if was else {}
         for i in range(len(phase)):
@@ -704,12 +704,16 @@ def _as_in_game(mob, frame, spots, speed, v0, was, stop, face, ground, on, volum
         air = legs.long * (1 - math.cos(math.radians(a))) if legs.kind in QUICK else .33 + .27 * a / most  # the next ride takes it for a leg in the air, with time enough to come down
         hooves[name], lifted[name] = (place, air * (air >= .05), (float(a), float(b)), float(up[-1]) if legs.kind in ACTION else 0), float(up[-1])
     wave, lead = _wave(at, 0), "neck" if "neck" in legs.parts else "head"
-    tracks = {"tail": dict(rot_x=43 * much if legs.kind == "horse" else 16 * strong * camel, rot_z=80.2 * much * wave if legs.kind == "wolf" else 21 * strong * wave * camel, bend_angle_x=0 * at)}
+    wag = strong * _curve(PACING["tail"], at % 1) * camel
+    tracks = {"tail": dict(rot_x=43 * much if legs.kind == "horse" else 15.94 * strong * camel, rot_z=-80.2 * much * wave if legs.kind == "wolf" else 8.42 * wag, bend_angle_x=0 * at)}
     if lead != legs.trunk:
         tracks[lead] = dict(rot_x=8.6 * much * _wave(1.2008 * at, 0) * (much > .2) if legs.kind == "horse" else 2.5 * strong * _wave(2 * at, 0) * camel, pos_z=0 * at)
     for part, track in tracks.items():
         if part in mob.parts:
             now = {k: before(part, k.upper()) + mix * v for k, v in track.items()}
+            if legs.kind in ("wolf", "camel") and part == "tail":  # lifted, then to the sides, as the game turns a part: a wolf's around the vertical, to its left while its right hind leg is back; a camel's hangs and swings
+                tail, swing = legs.parts[part], before(part, "ROT_Y") - 20.94 * mix * wag
+                now |= dict(zip(("rot_x", "rot_y", "rot_z"), np.transpose([_aim(tail, _turn(0, y, 0) @ _turn(0, 0, z) @ _rest(tail) @ _turn(x, 0, 0)) for x, y, z in zip(now["rot_x"], swing, now["rot_z"])])))
             for i in range(n + 1):
                 mob[part].key(frame + i, "linear" if i < n else "instant", **{k: float(v[i]) for k, v in now.items()})
     for i in range(n + 1):
@@ -728,14 +732,17 @@ def _as_in_game(mob, frame, spots, speed, v0, was, stop, face, ground, on, volum
     return frame + n
 
 
-def _row(mob, frame, n, speed):
+def _row(mob, parts, frame, n, speed):
     """A spider's legs as in the game: straight, left and right the same at the same time, like oars. The two pairs before go by the sine, the two behind by the cosine."""
     much = min(1, .3 * speed)
     for m, names in ((1, (1, 2, 3, 4)), (-1, (8, 7, 6, 5))):
         for number, way, first in zip(names, (1, -1, -1, 1), (.25, .25, 0, 0)):
+            part = parts[f"leg_{number}"]
+            _, fan, down = part["rotation"]
             for i in range(n + 1):
                 at = .5552 * much * i / (2 * math.pi)
-                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", rot_y=float(m * 22.9 * much * abs(_wave(at, .25 - first))), rot_z=float(-m * way * 22.9 * much * _wave(2 * at, first)), bend_angle_y=0)
+                turn = _turn(0, down + m * 22.9 * much * abs(_wave(at, .25 - first)), fan - m * way * 22.9 * much * _wave(2 * at, first))
+                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _aim(part, turn)))), bend_angle_y=0)
     for part in ("body", "head"):
         mob[part].key(frame, "instant", rot_z=0)
 
@@ -746,7 +753,7 @@ def _scuttle(mob, parts, frame, n, speed):
     for m, names in ((1, (1, 2, 3, 4)), (-1, (8, 7, 6, 5))):
         for number, (front, aside, when) in zip(names, FEET):
             part = parts[f"leg_{number}"]
-            half, hip, (_, fan, down) = abs(part["bend"]["offset"]), part["position"][1], part["rotation"]
+            half, hip = abs(part["bend"]["offset"]), part["position"][1]
             for i in range(n + 1):
                 u = (i * speed / (20 * much) + when + (m < 0) / 2) % 1
                 w = max(0, u - .4) / .6
@@ -757,7 +764,8 @@ def _scuttle(mob, parts, frame, n, speed):
                     bend = 2 * math.acos(min(1, math.hypot(far, low) / 2 / half))
                     tilt = math.atan2(low, far) - bend / 2
                     sole = abs(math.cos(tilt + bend))
-                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", rot_y=-m * math.degrees(tilt) - down, rot_z=-m * math.degrees(math.atan2(way, aside)) - fan, bend_angle_y=math.degrees(bend))
+                turn = _turn(0, -m * math.degrees(tilt), -m * math.degrees(math.atan2(way, aside)))
+                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _aim(part, turn)))), bend_angle_y=math.degrees(bend))
     for i in range(n + 1):
         sway = 4 * math.sin(2 * math.pi * i * speed / (20 * much))
         mob["body"].key(frame + i, "linear", rot_z=sway)
@@ -781,7 +789,7 @@ def cycle(mob, frame, to, speed=None, gait="walk", stiff=False):
         mob.key(f, "instant" if i else "linear", **{f"pos_{a}": float(v) for a, v in zip("xyz", at)}, rot_z=math.degrees(math.atan2(*(goal - here)[:2])))
     if kind == "spider":
         far = float(np.linalg.norm(goal - here)) / n
-        _row(mob, frame, n, far) if stiff else _scuttle(mob, parts, frame, n, far / mob.last.get("SCA_Z", 1))
+        _row(mob, parts, frame, n, far) if stiff else _scuttle(mob, parts, frame, n, far / mob.last.get("SCA_Z", 1))
         return frame + n
     steps = {}
     for q in d["keyframes"]:
@@ -929,7 +937,7 @@ class Rider:
     def nudge(self, n):
         """The horse looks round at him and swings its tail, if it has nothing else to do, and gives a little in the knees when he sits down."""
         from .wear import track
-        moves = [(begins, part, {"ROT_Z": 1}, marks) for begins in (self.on, self.off) if begins is not None for part, marks in NUDGE.items()]
+        moves = [(begins, part, None, marks) for begins in (self.on, self.off) if begins is not None for part, marks in NUDGE.items()]
         if self.on is not None:
             legs, (bend, when) = Legs(self.mount), GIVE
             for name, _, *leg in legs.legs:
@@ -941,7 +949,9 @@ class Rider:
             ks = keys(d)
             still = next((v for f, v in reversed(ks) if f <= begins), ks[0][1] if ks else {})
             if not any(np.ptp(track(ks, k, n)[begins:begins + MOUNT + 1]) for k in ("ROT_X", "ROT_Y", "ROT_Z")):
-                d["keyframes"] = {str(f): v for f, v in sorted({**dict(ks), **{begins + f: {**still, **{k: still.get(k, 0) + v * much for k, v in way.items()}, "TRANSITION": "easeinoutsine"} for f, much in marks}}.items())}
+                before = _rest(self.parts[part]) @ _turn(*(still.get(k, 0) for k in ANGLES[:3]))
+                now = lambda much: {k: still.get(k, 0) + v * much for k, v in way.items()} if way else dict(zip(ANGLES, map(float, _aim(self.parts[part], _turn(0, 0, much) @ before))))  # around the vertical, however neck and tail lie
+                d["keyframes"] = {str(f): v for f, v in sorted({**dict(ks), **{begins + f: {**still, **now(much), "TRANSITION": "easeinoutsine"} for f, much in marks}}.items())}
 
     def sit(self):
         from .wear import places
