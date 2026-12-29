@@ -5,6 +5,7 @@
     Rider(steve, horse)                                  # his seat, feet, hands and the reins follow the horse; nothing to key
     end = ride(horse, 12, (300, 0), "trot", stop=False)  # sets off by itself
     end = ride(horse, end, (900, 0), "gallop")           # goes over into a gallop, and comes to a halt there
+    Rider(steve, horse, on=60, off=300)                  # or he walks up to it, gets on, and off again
 
 Every hoof stays where it lands until it is lifted. The gaits are measured on Mine-imator's own cycles and on AnxiousCynic's gallop (youtube.com/watch?v=QOg4BtLUQoU).
 """
@@ -13,9 +14,10 @@ import math
 
 import numpy as np
 
-from .check import _turn
+from .check import _turn, keys, value
 from .config import assets_dir
 from .limbs import _angles, bend_to, body_of, last_frame
+from .moves import place
 
 # For a horse, whose legs are 11 long; other mobs take longer or shorter steps, in their own time.
 # stride: units and frames; down: the part of a stride that a hoof stands; lift: front and hind hooves; hop: how high the body goes, how often a stride, when; tip: nose down, when; neck: how far forward, nod, when; tail
@@ -32,6 +34,7 @@ STIFF = {  # no knees, as in the game: the legs only swing from the hip. Units a
 # a spider's feet from front to back: how far before the hip, how far beside it, when they land. A stride is 20 units; the foot stands for .4 of it, 8 units, and rises 4
 FEET = ((8.2, 6, 0), (3.7, 11.3, .5), (-3.7, 11.3, .25), (-8.2, 6, .75))
 BODY = ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")
+ANGLES = ("ROT_X", "ROT_Y", "ROT_Z", "BEND_ANGLE_X")
 # where one sits, read from Minecraft 26.3 and brought to the size of Mine-imator's models: the part he goes with, how far forward, how high over the ground
 # only on the strider he sits higher than in the game (27.2) and with flat legs: there they sink into its head and come out of its forehead
 SEATS = {
@@ -41,6 +44,25 @@ SEATS = {
 BACK = {"camel": -11.2}  # where a second one sits: how far forward; as high as the first
 HIPS = {"human": 1.65, "illager": 1.65}  # how high his hips are over that; .8 for the others
 STIRRUP, REIN = (7.4, 1.8, -9), (3.4, 5.5, 4)  # of a saddled horse: where the feet and the hands are, seen from the hips of the rider
+
+MOUNT = 28  # frames that getting on takes, and getting off
+SIDE = 16, -.7  # where he stands for that: how far to the left of the horse's middle, how far before it
+# getting on, backwards for getting off: at which frame what is where; None is how he stands at the start and how he sits at the end. Places as in SIDE and over the ground, `root` is where his soles would be if he stood upright
+# turn: -90 looks at the horse; look: his head down, to his left; knee: which way it goes, out, forwards, up; reins: 1 in his hands
+CLIMB = {
+    "root": ((3, None), (9, (16, -.7, -.1)), (12, (15.8, -.7, -1.1)), (15, (14, -.7, 5)), (18, (8.6, -.7, 12)), (22, (3.4, -.6, 11.9)), (26, None)),
+    "turn": ((2, None), (4, -90), (17, -90), (23, 0), (26, None)),
+    "lean": ((2, None), (8, 6), (12, 11), (17, 30), (22, 20), (26, None)),
+    "look": ((2, None), (5, (16, 0)), (11, (4, 0)), (17, (-20, 10)), (21, (-14, 24)), (26, None)),
+    "left_foot": ((2, None), (5, (12.5, 1.3, 9)), (8, (7.4, 1.3, 12.4)), (26, None)),
+    "right_foot": ((2, None), (13, None), (15, (15.4, -4, 5.1)), (17, (14, -12, 13)), (18.5, (11.5, -17, 24)), (20, (1, -16, 28.5)), (21.5, (-9, -11, 26)), (23, (-12, -2, 21)), (24.5, (-9, 1.3, 13.6)), (26, None)),
+    "left_hand": ((2, None), (7, (4.6, 5.6, 23.8)), (13, (4.6, 5.6, 23.8)), (17, (4.6, 5.6, 21.8)), (22, (4.6, 5.6, 21.8)), (26, None)),
+    "right_hand": ((2, None), (7, (4.6, -6, 23.6)), (13, (4.6, -6, 23.6)), (16, (4.6, -6, 21.8)), (18, (0, -1, 25)), (20, (-4, 5.6, 21.8)), (22, (-4, 5.6, 21.8)), (26, None)),
+    "left_knee": ((0, (.1, 1, 1)), (11, (.1, 1, 1)), (15, (1, .1, .2)), (20, (1, .2, .2)), (26, (1.4, 1, .5))),
+    "right_knee": ((0, (.1, 1, .5)), (22, (.1, 1, .5)), (26, (1.4, 1, .5))),
+    "reins": ((0, 0), (22, 0), (26, 1)),
+}
+NUDGE = {"neck": ((2, 0), (8, 14), (15, 14), (24, 0)), "tail": ((9, 0), (13, -16), (18, 14), (24, 0))}  # what the horse does meanwhile: frame, how far to its left
 
 
 def _wave(phase, top):
@@ -301,9 +323,11 @@ class Rider:
     A camel carries two: the first Rider sits before the hump, the second one behind it.
 
     free=("right_arm",): parts you key yourself, for a sword, a bow or a wave. lean: more or less than usual, in degrees. After save(), `miss` says how far a hand is from the reins at most.
+
+    on=60: until then he goes his own way, and stands where beside(horse) says; then he gets on, and sits MOUNT frames later. off=300: he gets off, and MOUNT frames later he stands beside the horse and is free again. A saddled horse only, and it has to stand still meanwhile. First ride() it, then make the Rider, then key what he does afterwards.
     """
-    def __init__(self, who, mount, free=(), lean=0):
-        self.who, self.mount, self.free, self.more, self.miss = who, mount, free, lean, 0
+    def __init__(self, who, mount, free=(), lean=0, on=None, off=None):
+        self.who, self.mount, self.free, self.more, self.miss, self.on, self.off = who, mount, free, lean, 0, on, off
         self.kind, self.parts, _ = body_of(mount)
         if self.kind not in SEATS:
             raise ValueError(f"nobody has tried to sit on a {self.kind} yet; there are {', '.join(SEATS)}")
@@ -311,13 +335,22 @@ class Rider:
         if missing:
             raise ValueError(f"{who.d['name']} can't ride: it has no {', '.join(sorted(missing))}")
         seats = [SEATS[self.kind][1], *([BACK[self.kind]] if self.kind in BACK else [])]
-        taken = sum(isinstance(w, Rider) and w.mount is mount for w in who.p.worn)
+        gone = lambda a, b: a.off is not None and b.on is not None and b.on >= a.off + MOUNT  # a is off again before b gets on
+        taken = sum(isinstance(w, Rider) and w.mount is mount and not gone(w, self) and not gone(self, w) for w in who.p.worn)
         if taken == len(seats):
             raise ValueError(f"no room for {who.d['name']}: a {self.kind} carries {('one', 'two')[taken - 1]}")
         self.forward = seats[taken]
-        on = mount[SEATS[self.kind][0]]
-        who.d["parent"] = on.id
         who.p.worn.append(self)
+        if on is None and off is None:
+            who.d["parent"] = mount[SEATS[self.kind][0]].id
+            return
+        if "right_rein" not in self.parts or not self.saddled() or mount.last.get("SCA_Z", 1) != 1 or abs(sum(_halves(body_of(who)[1]["left_leg"])) * who.last.get("SCA_Z", 1) - 12) > 1:
+            raise ValueError("getting on and off takes a saddled horse in its own size, for the stirrups, and somebody with legs as long as a player's")
+        if None not in (on, off) and off < on + MOUNT:
+            raise ValueError(f"at {off} {who.d['name']} is still getting on: that takes {MOUNT} frames")
+        if off is not None:
+            spot, turn = beside(mount, off)
+            place(who, off + MOUNT, spot, turn + 360 * round((who.last.get("ROT_Z", turn) - turn) / 360))
 
     def sway(self, n):
         """How far he leans forwards, how high he rises from the saddle, and how his head goes with it, in the first n frames."""
@@ -333,6 +366,101 @@ class Rider:
         return np.stack([np.convolve(c, np.ones(5) / 5, "valid") for c in rows.T])  # from one gait to the next without a jerk
 
     def swing(self):
+        """Without on and off he sits there all the time. Else he stays free, so that he can go on his own feet before and after, and his place in the scene is worked out for every frame in between."""
+        if self.on is None and self.off is None:
+            return self.sit()
+        from .wear import places, stand, track
+        who, n = self.who, max(last_frame(self.who.p), (self.on or 0) + MOUNT) + 1
+        frames = range(self.on or 0, n if self.off is None else self.off + MOUNT)
+        own = {None: who, **{name: who[name] for name in BODY if name not in self.free}}
+        mine, parent = {name: keys(o.d) for name, o in own.items()}, who.d["parent"]
+        for name in own:
+            if name and any(frames[0] + 2 < f < frames[-1] + (self.off is None) for f, _ in mine[name]):
+                raise ValueError(f"{who.d['name']}: you keyed the {name} of somebody who rides; give Rider free=({name!r},)")
+        self.nudge(n)
+        pose = lambda: (places(who, n)[0], {name: np.stack([track(keys(who[name].d if name else who.d), k, n) for k in ANGLES], 1) for name in (None, *BODY)})
+        stood = pose()
+        reins = [self.mount[f"{side}_rein"] for side in ("right", "left")]
+        before = [keys(rein.d) for rein in reins]
+        for o in (*own.values(), *reins):
+            o.d["keyframes"] = {}
+        who.d["parent"] = self.mount["body"].id
+        self.sit()
+        seated = pose()
+        who.d["parent"] = parent
+        (turns, spots), angles = seated[0][None], seated[1]
+        held = np.isin(np.arange(n), frames) * 1.0  # how much he has the reins
+        for stands, way in ((self.on, 1), (None if self.off is None else self.off + MOUNT, -1)):
+            if stands is not None:
+                self.climb([stands + way * i for i in range(MOUNT + 1)], n, stood, seated, held)
+        for rein, ks in zip(reins, before):
+            turn, rein.d["keyframes"] = track(keys(rein.d), "ROT_X", n) * held, {}
+            for f in frames:
+                rein.key(f, "linear", rot_x=float(turn[f]))
+            _still(rein.d, frames, ks)
+        turn, spot, size = stand(who.p, next((t for t in who.p.data["timelines"] if t["id"] == parent), None), n)
+        angles[None][:, :3] = [_angles(a.T @ b) for a, b in zip(turn, turns)]
+        spots = np.einsum("fji,fj->fi", turn, spots - spot) / size[:, None]
+        for name, o in own.items():
+            last = stood[1][name][self.off + MOUNT if self.on is None else self.on, :3]
+            for f in frames[::-1] if self.on is None else frames:  # the same turns, in the angles that are nearest to those of the frame before, so that nothing spins in between
+                x, y, z = angles[name][f, :3]
+                last = angles[name][f, :3] = min((t + 360 * np.round((last - t) / 360) for t in (np.array((x, y, z)), np.array((180 - x, y + 180, z + 180)))), key=lambda t: np.linalg.norm(t - last))
+            o.d["keyframes"], o.last = {}, dict(next((v for f, v in reversed(mine[name]) if f <= frames[0]), {}))
+            for f in frames:
+                o.last |= {k: v for k, v in dict(mine[name]).get(f, {}).items() if not k.startswith(("POS_", "ROT_", "BEND_"))}  # whether he is seen, his skin: as keyed
+                at = dict(zip(("bend_angle_x",) if name else ("pos_x", "pos_y", "pos_z"), map(float, angles[name][f, 3:] if name else spots[f])))
+                o.key(f, "linear", **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, angles[name][f]))), **at)
+            _still(o.d, frames, mine[name])
+
+    def climb(self, during, n, stood, seated, held):
+        """Put CLIMB in place of the seat, from the frame when he stands beside the horse to the one when he sits, forwards or backwards in time."""
+        from .wear import places
+        body, at = places(self.mount, n)[0]["body"]
+        under, parts, big = at - body @ _place(self.parts["body"]), body_of(self.who)[1], self.who.last.get("SCA_Z", 1)
+
+        def ends(pose, f):
+            """Where everything of CLIMB is in that pose, seen from the horse."""
+            (where, angles), seen = pose, lambda spot: body[f].T @ (spot - under[f])
+            return dict(root=seen(where[None][1][f]), turn=_angles(body[f].T @ where[None][0][f])[2], lean=angles["body"][f, 0], look=angles["head"][f, [0, 2]],
+                        **{f"{side}_{end}": seen(where[f"{side}_{limb}'"][1][f] - where[f"{side}_{limb}'"][0][f][:, 2] * sum(_halves(parts[f"{side}_{limb}"])) * big) for side in ("right", "left") for limb, end in (("leg", "foot"), ("arm", "hand"))})
+        first, last = ends(stood, during[0]), ends(seated, during[-1])
+        if np.ptp(under[min(during):max(during) + 1], 0).max() > .1 or np.linalg.norm(first["root"] - (*SIDE, 0)) > 3 or abs(first["turn"] + 90) > 30:
+            raise ValueError(f"{self.who.d['name']} stands in the wrong place at {during[0]}, or the horse goes: he has to be beside(horse) and look at it, and it stands still from {min(during)} to {max(during)}")
+        rows = {}
+        for name, marks in CLIMB.items():
+            spots = np.array([v if v is not None else (last if i == len(marks) - 1 else first)[name] for i, (_, v) in enumerate(marks)], float).reshape(len(marks), -1)
+            rows[name] = np.stack([np.convolve(np.interp(range(-2, MOUNT + 3), [t for t, _ in marks], c), np.ones(5) / 5, "valid") for c in spots.T], 1)  # no jerk where one way ends and the next begins
+        (turns, spots), angles = seated[0][None], seated[1]
+        for i, f in enumerate(during[:-1]):
+            row = {name: v[i] for name, v in rows.items()}
+            face, root, held[f] = _turn(0, 0, row["turn"][0]), row["root"], row["reins"][0]
+            chest, now = face @ _turn(row["lean"][0], 0, 0), dict(body=(row["lean"][0], 0, 0, 0), head=(row["look"][0], 0, row["look"][1], 0))
+            for side, m in (("right", -1), ("left", 1)):
+                leg, arm = parts[f"{side}_leg"], parts[f"{side}_arm"]
+                turn, bend, _ = bend_to(face.T @ (row[f"{side}_foot"] - root) / big - _place(leg), row[f"{side}_knee"] * (m, 1, 1), *_halves(leg))
+                now[f"{side}_leg"] = *_angles(turn @ np.diag((-1, -1, 1))), bend
+                turn, bend, _ = bend_to(chest.T @ (row[f"{side}_hand"] - root - face @ _place(parts["body"]) * big) / big - _place(arm), np.array((m * .6, -.8, -.7)), *_halves(arm))
+                now[f"{side}_arm"] = *_angles(turn), bend
+            turns[f], spots[f], much = body[f] @ face, under[f] + body[f] @ root, min(1, i / 4)
+            for name, v in now.items():
+                angles[name][f] = stood[1][name][during[0]] * (1 - much) + np.array(v) * much  # out of the pose he had
+
+    def nudge(self, n):
+        """The horse looks round at him and swings its tail, if it has nothing else to do, and gives way in the knees when he sits down: a horse that never went yet stands on straight legs."""
+        from .wear import track
+        for begins in (self.on, self.off):
+            for part, marks in NUDGE.items() if begins is not None else ():
+                d = self.mount[part].d
+                ks = keys(d)
+                still = next((v for f, v in reversed(ks) if f <= begins), ks[0][1] if ks else {})
+                if not any(np.ptp(track(ks, k, n)[begins:begins + MOUNT + 1]) for k in ("ROT_X", "ROT_Y", "ROT_Z")):
+                    d["keyframes"] = {str(f): v for f, v in sorted({**dict(ks), **{begins + f: {**still, "ROT_Z": still.get("ROT_Z", 0) + v, "TRANSITION": "easeinoutsine"} for f, v in marks}}.items())}
+        for d in (self.mount[part].d for part in self.parts if part.endswith("_leg")):
+            if self.on is not None and d["keyframes"] and (first := keys(d)[0])[0] >= self.on + MOUNT:
+                d["keyframes"] = {str(self.on + MOUNT - 9): {**first[1], "ROT_X": 0.0, "BEND_ANGLE_X": 0.0, "TRANSITION": "easeinoutsine"}, str(self.on + MOUNT): first[1], **d["keyframes"]}
+
+    def sit(self):
         from .wear import places
         who, n = self.who, last_frame(self.who.p) + 1
         for name in BODY:
@@ -382,17 +510,30 @@ class Rider:
                     turn, bend, far = bend_to(way, np.array((m * .6, -.8, -.7)), *_halves(arm))
                     self.miss = max(self.miss, float(far) * big)
                     self.key(f"{side}_arm", f, turn, bend)
-        for o in (who, *(who[name] for name in BODY if name not in self.free), *reins.values()):  # nothing moves: no keys
-            ks = o.d["keyframes"]
-            for f in [f for f in range(1, n - 1) if ks[str(f - 1)] == ks[str(f)] == ks[str(f + 1)]]:
-                ks[str(f)] = None
-            o.d["keyframes"] = {f: v for f, v in ks.items() if v}
+        for o in (who, *(who[name] for name in BODY if name not in self.free), *reins.values()):
+            _still(o.d, range(n))
 
     def key(self, name, f, turn, bend):
         self.who[name].key(f, "linear", **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _angles(turn)))), bend_angle_x=float(bend))
 
     def saddled(self):
         return next(t for t in self.mount.p.data["templates"] if t["id"] == self.mount.d["temp"])["model"]["state"].get("saddle") == "true"
+
+
+def beside(mount, frame=None):
+    """Where he has to stand to get on a horse, at its left side: the point (x, y), and rot_z, for the frame or for where it is after its last key. Let him walk() there from further left, then he looks at the horse."""
+    now = mount.last if frame is None else {k: value(keys(mount.d), frame, k) for k in ("POS_X", "POS_Y", "ROT_Z")}
+    big, turn = mount.last.get("SCA_Z", 1), now.get("ROT_Z", 0)
+    x, y, _ = (now.get("POS_X", 0), now.get("POS_Y", 0), 0) + _turn(0, 0, turn) @ (*SIDE, 0) * big
+    return (float(x), float(y)), turn - 90
+
+
+def _still(d, frames, others=()):
+    """Nothing moves: no keys. And back with those that were there before and after."""
+    ks = d["keyframes"]
+    gone = {str(f) for f in frames[1:-1] if ks[str(f - 1)] == ks[str(f)] == ks[str(f + 1)]}
+    ks = {int(f): v for f, v in ks.items() if f not in gone} | {f: v for f, v in others if f not in frames}
+    d["keyframes"] = {str(f): ks[f] for f in sorted(ks)}
 
 
 def _place(part):

@@ -26,7 +26,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.limbs import SHAPES, _arms, body_of
-from mineimator.ride import GAITS, SEATS, STIFF, Rider, cycle, pace, ride
+from mineimator.ride import GAITS, MOUNT, SEATS, STIFF, Rider, beside, cycle, pace, ride
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places
@@ -886,6 +886,65 @@ def test_ride():
         except ValueError:
             continue
         raise AssertionError("too short a way, no such gait, a mount or rider that can't, no room for one more, or keys that would be lost")
+
+
+def test_mount():
+    def film(getting_on):
+        p = Project("Mount check", 1280, 720, 24, "balanced")
+        horse, steve = p.char("horse", saddle="true").at(0, 0, 0, rot_z=-90), p.char("human")
+        (x, y), turn = beside(horse)
+        on = 40
+        if getting_on:
+            steve.at(x, y + 23, 0, rot_z=turn)
+            assert walk(steve, 0, (x, y)) < on
+        off = ride(horse, on + MOUNT, (-200, 0), "trot") + 6
+        before = {name: dict(o.d["keyframes"]) for name, o in steve.parts.items()}
+        Rider(steve, horse, **(dict(on=on, off=off) if getting_on else {}))
+        end = walk(steve, off + MOUNT, (-200, 60)) if getting_on else off + MOUNT
+        p.folder("the film goes on").at(frame=end)
+        p.save(Path(tempfile.mkdtemp()))
+        return p, horse, steve, on, off, end, before
+    p, horse, steve, on, off, end, before = film(True)
+    n = end + 1
+    assert all(steve[name].d["keyframes"].get(f) == v for name, ks in before.items() for f, v in ks.items() if int(f) < on), "what he did before is as it was keyed"
+    where, sitting, saddle = places(steve, n)[0], places(film(False)[2], n)[0], places(horse, n)[0]
+    for part, (turn, at) in sitting.items():
+        assert np.allclose(where[part][1][on + MOUNT:off + 1], at[on + MOUNT:off + 1], atol=.02) and np.allclose(where[part][0][on + MOUNT:off + 1], turn[on + MOUNT:off + 1], atol=.01), f"he sits as without on and off: {part}"
+    ends = {name: where[name + "'"][1] - where[name + "'"][0][:, :, 2] * long for name, long in dict(right_leg=12, left_leg=12, right_arm=10, left_arm=10, head=-4).items()}
+    for name, spot in ends.items():
+        step = np.linalg.norm(np.diff(spot, axis=0), axis=1)
+        assert max(step[on:on + MOUNT].max(), step[off:off + MOUNT].max()) < 7, f"no jump: {name}"
+        assert max(step[f] for f in (on - 1, on, on + MOUNT - 1, on + MOUNT, off, off + MOUNT - 1)) < .5, f"one goes over into the other: {name}"
+    for name, frames in (("right_leg", (range(on, on + 11), range(off + MOUNT - 10, off + MOUNT + 1))), ("left_leg", (range(on + 11, on + MOUNT), range(off + 1, off + MOUNT - 10)))):
+        assert all(np.ptp(ends[name][list(r)], 0).max() < .05 for r in frames), "the foot on the ground doesn't slide, nor the one in the stirrup"
+    (turn, at), leg = saddle["body"], box(steve, n, "right_leg")
+    for begins, way in ((on, 1), (off + MOUNT, -1)):
+        for f in (begins + way * i for i in range(MOUNT - 7)):  # before he sinks into the seat
+            foot, hip = leg[f, [0, 1, 4, 5]], leg[f, [2, 3, 6, 7]]  # of a leg that is straight; the lower half of it is real
+            q = (np.concatenate([foot, (foot + hip) / 2]) - at[f]) @ turn[f]
+            assert ((q[:, 2] > 5.1) | (abs(q[:, 0]) > 5)).all(), "his leg swings clear of the horse's back"
+    for name in ("right_leg", "left_leg", "right_arm", "left_arm"):
+        assert min(k.get("BEND_ANGLE_X", 0) for k in steve[name].d["keyframes"].values()) >= 0, "knees and elbows bend one way"
+    for o in (steve, *steve.parts.values()):
+        ks = [(f, v) for f, v in keys(o.d) if on <= f <= off + MOUNT]
+        assert all(abs(a[1].get(k, 0) - b[1].get(k, 0)) < 60 for a, b in zip(ks, ks[1:]) for k in ("ROT_X", "ROT_Y", "ROT_Z")), "nothing spins between two frames"
+    assert keys(horse["neck"].d)[1][1]["ROT_Z"] > 5, "the horse looks round at him"
+
+    def wrong(mount="horse", start=on + MOUNT, aside=0, **more):
+        p = Project("Mount check", 1280, 720, 24, "balanced")
+        horse = p.char(mount, **more).at(0, 0, 0)
+        (x, y), turn = beside(horse)
+        steve = p.char("human").at(x + aside, y, 0, rot_z=turn)
+        ride(horse, start, (0, 200), "trot")
+        Rider(steve, horse, on=on)
+        p.save(Path(tempfile.mkdtemp()))
+    wrong(saddle="true")
+    for bad in (dict(mount="camel"), dict(), dict(saddle="true", start=on + 9), dict(saddle="true", aside=9)):
+        try:
+            wrong(**bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"no stirrups, a horse that goes, or he stands too far away: {bad}")
 
 
 def test_server():
