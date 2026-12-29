@@ -252,23 +252,26 @@ def last_frame(p):
 # How Minecraft 26.3 holds a thing in the right hand: the middle of its picture, seen from the shoulder (aside, forwards, up), its turn and its size
 FIST = {
     "tool": ((0, 6, -9.5), (0, 145, 90), .85), "rod": ((0, 6, -7.5), (0, -35, -90), .85), "bow": ((1, 0, -7.5), (1.7, 130.1, 99.9), .9),
-    "crossbow": ((-2, 2.1, -13), (0, 120, 0), .9), "flat": ((0, 5, -9), (-90, 0, 180), .55),
+    "crossbow": ((-2, 2.1, -13), (0, 120, 0), .9), "flat": ((0, 5, -9), (-90, 0, 180), .55), "spear": ((0, 4, -8), (0, 45, 90), (1.7, .85, 1.7)),
 }
 TOOLS = ("sword", "axe", "shovel", "hoe", "mace", "stick", "bone", "bamboo", "blaze_rod", "breeze_rod")
 
 
 def held(who, name, side="right", **item):
-    """An item in the plain hand of a normal Minecraft arm, for a mob without `Hands`, as the game holds it: tools, rods and sticks with bait, bows, crossbows, and small things like food. Returns the item.
+    """An item in the plain hand of a normal Minecraft arm, for a mob without `Hands`, as the game holds it: tools, spears, rods and sticks with bait, bows, crossbows, and small things like food. Returns the item.
 
-    Not for a trident, a spear or a shield: they have a shape of their own in the hand.
+    Not for a trident or a shield: they have a shape of their own in the hand.
     """
-    kind = first if (first := name.split("_")[0]) in ("bow", "crossbow") else "rod" if name.endswith(("_on_a_stick", "fishing_rod")) else "tool" if name.endswith(TOOLS) else "flat"
+    kind = first if (first := name.split("_")[0]) in ("bow", "crossbow") else "rod" if name.endswith(("_on_a_stick", "fishing_rod")) else "tool" if name.endswith(TOOLS) else "spear" if name.endswith("_spear") else "flat"
+    if kind == "spear":  # in the hand it has a longer picture of its own
+        item.setdefault("image", assets_dir() / f"textures/item/{name}_in_hand.png")
     middle, turn, size = FIST[kind]
+    size = np.broadcast_to(size, 3)
     turn, mirror = _turn(*turn), np.diag((-1, 1, 1)) if side == "left" else np.eye(3)
     turn = mirror @ turn @ np.diag((1, np.linalg.det(mirror), 1))
     elbow = body_of(who)[1][f"{side}_arm"]["bend"]["offset"]  # what hangs on an arm counts from there
-    spot = mirror @ middle - turn @ (0, 0, 8 * size) - (0, 0, elbow)
-    return who.p.item(name, parent=who[f"{side}_arm"], **item).at(*map(float, spot), **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _angles(turn)))), sca_x=size, sca_y=size, sca_z=size)
+    spot = mirror @ middle - turn @ (0, 0, 8 * size[2]) - (0, 0, elbow)
+    return who.p.item(name, parent=who[f"{side}_arm"], **item).at(*map(float, spot), **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _angles(turn)))), **dict(zip(("sca_x", "sca_y", "sca_z"), map(float, size))))
 
 
 class Hands:

@@ -779,12 +779,13 @@ def test_held():
         m = p.char(who)
         arm = body_of(m)[1]["left_arm"]
         end = arm["shapes"][0]["from"][1] - arm["bend"]["offset"]  # the end of the fist, from the elbow
-        for name, near in dict(iron_sword=1, iron_axe=1, iron_shovel=1, carrot_on_a_stick=1.5, fishing_rod=1.5, bow=1.5, bow_pulling_2=1.5, crossbow_standby=4, apple=4).items():
+        for name, near in dict(iron_sword=1, iron_axe=1, iron_shovel=1, carrot_on_a_stick=1.5, fishing_rod=1.5, bow=1.5, bow_pulling_2=1.5, crossbow_standby=4, apple=4, iron_spear=1).items():
             spots = []
             for side, m_ in (("right", 1), ("left", -1)):
                 k = held(m, name, side).last
-                y, x = np.nonzero(np.array(Image.open(assets_dir() / f"textures/item/{name}.png").convert("RGBA"))[..., 3])
-                at = np.column_stack((x - 7.5, 0 * x, 15.5 - y)) * k["SCA_X"] @ scene_turn(k.get("ROT_X", 0), k["ROT_Y"], k["ROT_Z"]).T + [k[f"POS_{a}"] for a in "XYZ"]
+                pic = np.array(Image.open(assets_dir() / f"textures/item/{name}{'_in_hand' * name.endswith('_spear')}.png").convert("RGBA"))[..., 3]
+                (y, x), dot = np.nonzero(pic), 16 / len(pic)  # a spear in the hand has 32 dots a side
+                at = np.column_stack(((x + .5) * dot - 8, 0 * x, 16 - (y + .5) * dot)) * k["SCA_X"] @ scene_turn(k.get("ROT_X", 0), k["ROT_Y"], k["ROT_Z"]).T + [k[f"POS_{a}"] for a in "XYZ"]
                 spots.append(at * (m_, 1, 1))
             assert np.allclose(*spots, atol=1e-3), "the left hand is the mirror of the right one"
             assert np.linalg.norm(at - (0, 0, end + (-.6 if name[:3] == "bow" else 1)), axis=1).min() < near, f"{who}: the {name} is in the fist"
@@ -848,11 +849,18 @@ def test_ride():
     dragon = p.char("ender_dragon")
     cycle(dragon, 0, (0, 200), 5, "run")
     assert "BEND_ANGLE_Z" in dragon["left_wing"].last, "a bend goes on the axis that the part has"
+    camel, front, back = p.char("camel").at(0, 0, 0, rot_z=90), p.char("zombie", variant="husk"), p.char("skeleton", variant="parched")
+    Rider(front, camel), Rider(back, camel, free=("right_arm", "left_arm"))
+    back["right_arm"].key(0, rot_x=-90, rot_z=6), back["left_arm"].key(0, rot_x=-90, rot_z=-28)  # draws a bow
+    there = ride(camel, 4, (400, 0), "gallop")
     p.save(Path(tempfile.mkdtemp()))
     spots = [(t["parent"], t["parent_tree_index"]) for t in p.data["timelines"]]
     assert len(spots) == len(set(spots)), "a rider changes its parent, and nobody shares a place in the list"
     for kind, who in seats:
         assert abs(places(who, 1)[0]["right_leg"][1][0, 2] - SEATS[kind][2] - .8) < .01, f"the seat of the {kind}"
+    assert np.allclose([places(who, 1)[0]["right_leg"][1][0, ::2] for who in (front, back)], ((8, 32.8), (-11.2, 32.8)), atol=.01), "two on a camel, before the hump and behind it"
+    ends = [np.concatenate([box(who, there, part)[..., 0] for part in ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")], 1) for who in (front, back)]
+    assert (ends[0].min(1) - ends[1].max(1)).min() > 1, "the one behind doesn't touch the one before him"
     for kind in ("pig", "camel", "strider", "ravager", "chicken", "wolf"):
         for gait in GAITS:
             m = p.char(kind).at(0, 0, 0, rot_z=90)
@@ -864,13 +872,13 @@ def test_ride():
                 assert np.min([low[:, 2] for low, _ in soles(m, 40)], 0).max() < .03, "one hoof is always on the ground"
     late = p.char("human")
     late["right_arm"].key(8, rot_x=-90)
-    Rider(late, p.char("pig"))
-    for wrong in (lambda: ride(horse, end, (640, 0), "gallop"), lambda: ride(p.char("human"), 0, (99, 0)), lambda: ride(p.char("pig"), 0, (99, 0), "hop"), lambda: Rider(p.char("human"), p.char("cod")), lambda: Rider(p.char("cow"), p.char("pig")), lambda: p.save(Path(tempfile.mkdtemp()))):
+    Rider(late, late_on := p.char("pig"))
+    for wrong in (lambda: ride(horse, end, (640, 0), "gallop"), lambda: ride(p.char("human"), 0, (99, 0)), lambda: ride(p.char("pig"), 0, (99, 0), "hop"), lambda: Rider(p.char("human"), p.char("cod")), lambda: Rider(p.char("cow"), p.char("pig")), lambda: Rider(p.char("human"), late_on), lambda: Rider(p.char("human"), camel), lambda: p.save(Path(tempfile.mkdtemp()))):
         try:
             wrong()
         except ValueError:
             continue
-        raise AssertionError("too short a way, no such gait, a mount or rider that can't, or keys that would be lost")
+        raise AssertionError("too short a way, no such gait, a mount or rider that can't, no room for one more, or keys that would be lost")
 
 
 def test_server():

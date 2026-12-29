@@ -35,6 +35,7 @@ SEATS = {
     "horse": ("body", -.5, 21), "camel": ("body", 8, 32), "llama": ("body", -4.8, 21.9), "pig": ("body", 0, 13.9), "strider": ("head", 0, 27.2), "ravager": ("body", -1, 36.2), "polar_bear": ("body", 0, 18.7), "wolf": ("body", -1, 13.1),
     "goat": ("body", 0, 17.8), "cow": ("body", 0, 21.9), "hoglin": ("body", 0, 23.9), "chicken": ("body", -1.6, 11.2), "spider": ("body", 0, 12.2), "zombie": ("head", 0, 32.2),
 }
+BACK = {"camel": -11.2}  # where a second one sits: how far forward; as high as the first
 HIPS = {"human": 1.65, "illager": 1.65}  # how high his hips are over that; .8 for the others
 STIRRUP, REIN = (7.4, 1.8, -9), (3.4, 5.5, 4)  # of a saddled horse: where the feet and the hands are, seen from the hips of the rider
 
@@ -292,6 +293,7 @@ class Rider:
     """Somebody on a mount's back. Nothing to key: p.save() works out the seat, legs, arms, reins and how the body goes with the gait, in every frame.
 
     He sits as in Minecraft: legs straight forwards and a little apart, arms before him. On a saddled horse he has his feet in the stirrups and the reins in his hands.
+    A camel carries two: the first Rider sits before the hump, the second one behind it.
 
     free=("right_arm",): parts you key yourself, for a sword, a bow or a wave. lean: more or less than usual, in degrees. After save(), `miss` says how far a hand is from the reins at most.
     """
@@ -303,6 +305,11 @@ class Rider:
         missing = set(BODY) - who.parts.keys()
         if missing:
             raise ValueError(f"{who.d['name']} can't ride: it has no {', '.join(sorted(missing))}")
+        seats = [SEATS[self.kind][1], *([BACK[self.kind]] if self.kind in BACK else [])]
+        taken = sum(isinstance(w, Rider) and w.mount is mount for w in who.p.worn)
+        if taken == len(seats):
+            raise ValueError(f"no room for {who.d['name']}: a {self.kind} carries {('one', 'two')[taken - 1]}")
+        self.forward = seats[taken]
         on = mount[SEATS[self.kind][0]]
         who.d["parent"] = on.id
         who.p.worn.append(self)
@@ -328,7 +335,7 @@ class Rider:
                 raise ValueError(f"{who.d['name']}: you keyed the {name} of somebody who rides; give Rider free=({name!r},)")
         for d in (who.d, *(who[name].d for name in BODY if name not in self.free)):
             d["keyframes"] = {}
-        on, forward, top = SEATS[self.kind]
+        on, _, top = SEATS[self.kind]
         parts, big, middle, name = body_of(who)[1], who.last.get("SCA_Z", 1), np.zeros(3), on
         while name:  # where that part is on a mount that stands
             middle, name = middle + _place(self.parts[name]), self.parts[name]["owner"]
@@ -340,7 +347,7 @@ class Rider:
         top += .4 if reins else HIPS.get(body_of(who)[0], .8)  # with his feet in the stirrups he sits deeper
         lean, rise = (lean + self.more, rise) if reins else (lean * .4 + self.more, rise * .2)  # without stirrups nobody stands up
         body, at = where[on]
-        seat = np.array((0, forward, top)) - (0, middle[1], middle[2])
+        seat = np.array((0, self.forward, top)) - (0, middle[1], middle[2])
         for f in range(n):
             root = seat + (0, 0, (rise[f] - hips) * big)
             who.key(f, "linear", pos_x=0.0, pos_y=float(root[1]), pos_z=float(root[2]), rot_z=0.0)
