@@ -363,6 +363,71 @@ def test_both_hands():
     assert pad == {0: True, 10: False, 14: False}, "a resting hand is solid, and hollow from the moment it opens"
 
 
+def test_longer_arms():
+    """With `longer` the hand sits so much lower, forearm fills the gap, and whatever counts with the length of the arm goes along."""
+    from mineimator.wear import _spots, _turns
+    p = Project("selfcheck longer arms", tempo=24)
+
+    def low(h):
+        """How far below the top of the shoulder the hanging right hand ends."""
+        tree, deep = h.trees["right"], []
+        where = places(h.hands["right"], 1, tree)[0]
+        for name, q in tree.items():
+            for corner in itertools.product(*zip(*q["boxes"][0][:2])) if name.startswith(("finger", "tip")) else ():
+                spot = (np.array(corner) - q["here"])[[0, 2, 1]]
+                turn, at = where[name + "'" * bool(spot[2] < 0)]
+                deep.append(24 - (at + turn @ spot)[0, 2])
+        return max(deep)
+    for longer in (0, 1, 2.5):
+        h = Hands(p.char("human"), longer=longer)
+        got = low(h.pose(0, "fist", over=0)), low(h.pose(0, "open", over=0))
+        assert np.allclose(got, (12 + longer, 15 + longer), atol=.03), (longer, got)
+        cap, top = h.trees["right"]["cap"]["boxes"][0], places(h.hands["right"], 1, h.trees["right"])[0][None][1][0, 2]
+        assert np.allclose((24 - top - cap[1][1], 24 - top - cap[0][1]), (8.9, 9.02 + longer)), "forearm from where the arm was cut down to the hand"
+
+    def filler(name, **state):
+        """The picture of the piece of forearm, all round."""
+        o = Hands(p.char(name, **state), longer=4).hands["right"]
+        res = next(t["model"] for t in p.data["templates"] if t["id"] == o.d["temp"])
+        model = json.loads(p.files[next(r["filename"] for r in p.data["resources"] if r["id"] == res)][0])
+        box, img = model["parts"][0]["shapes"][0], np.array(Image.open(io.BytesIO(p.files[model["texture"]][0]))).astype(int)
+        (u, v), (w, high, d), k = box["uv"], np.subtract(box["to"], box["from"]), img.shape[1] // model["texture_size"][0]
+        return img[int(v * k) + 2:int((v + high) * k) - 1, int((u - d) * k) + 1:int((u + w + d + w) * k) - 1]
+    assert filler("piglin").min(2).min() > 80 and filler("skeleton")[..., 3].min() == 255, "a hoof stays at the end, and nothing is left unpainted"
+    assert filler("human", variant="efe")[..., 1].max() < 130, "a bracelet at the wrist does not get wider"
+
+    (_, plain), (m, h) = ((m := p.char("human").at(40, -30, 0, rot_z=70), Hands(m, longer=n)) for n in (0, 1))
+    hand, usual = (places(q.hands["right"], 1, q.trees["right"])[0]["hand"][1][0] for q in (h, plain))
+    h.hold("right", sword := p.item("diamond_sword"))
+    grip = next(t for t in p.data["timelines"] if t["id"] == sword.d["parent"])
+    assert np.allclose(hand - usual, (0, 0, -1)) and grip["parent"] == h["right"].id and h.grip == plain.grip, "a sword goes down with the fingers around it"
+    rig = h.both(p.item("diamond_sword")).at(0, 7.5, 18, frame=0, rot_x=-45).key(20, pos_y=8, pos_z=19)
+    a, b = p.char("human").at(0, 200, 0, rot_z=90), p.char("human").at(15.1, 206, -6, rot_z=-90)  # as in test_press, 1 further away
+    flat, spot = Hands(a, longer=1).press("right", 6, 60), p.folder("spot", b["head"]).at(0, 4, 4)
+    arm = Stiff(a, "right_arm", spot, 6)
+    c = p.char("human").at(0, 400, 0)
+    Hands(c, longer=2)
+    c["right_arm"].key(0, "instant", rot_x=-20, bend_angle_x=120, rot_z=60)
+    p.camera().look(0, (0, 600, 20), (0, 400, 20)).look(20, (0, 600, 20), (0, 400, 20))
+    p.save(Path(tempfile.mkdtemp()))
+    (body, at), spots, turns = places(m, 21)[0]["body'"], _spots(keys(rig.d), 21), _turns(keys(rig.d), 21)
+    for side, on in (("right", .7), ("left", -3.1)):
+        (turn, wrist), (x, z) = places(h.hands[side], 21, h.trees[side])[0]["hand"], h.grip[side]
+        for f in (0, 10, 20):
+            off = wrist[f] + turn[f] @ (x, 0, z + .6 * (side == "left")) - at[f] - body[f] @ (spots[f] + turns[f] @ (0, on, 0) - (0, 0, h.foot))
+            assert np.linalg.norm(off) < .1, f"the {side} hand is {np.linalg.norm(off):.2f} off the handle at {f}"
+    near = flat.into("right", b, "head", range(20, 30))[0]
+    assert abs(near + .1) < .02 and abs(arm.miss[20] - .1) < .02, (near, arm.miss[20])
+    assert [check.longer(p.data, who.d, "right") for who in (m, a, b, c)] == [1, 1, 0, 2]
+    assert any("right hand is 1.7 units inside the head" in x for x in check.project(p.data)[1]) and check.in_head((-20, 0, 60, 120), (0, 0, 0), "right") < .2, "check sees the longer arm"
+    for bad in (-1, 5, float("nan"), "1", None):
+        try:
+            Hands(p.char("human"), longer=bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"arms {bad} longer were accepted")
+
+
 def test_impact():
     """White, lines, and everything back as it was."""
     from mineimator.check import _turn, eye

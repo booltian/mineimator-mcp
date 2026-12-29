@@ -13,6 +13,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -140,10 +141,18 @@ def _turn(x, y, z):
     return np.array([[c, -f, 0], [f, c, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, a, -d], [0, d, a]]) @ np.array([[b, 0, e], [0, 1, 0], [-e, 0, b]])
 
 
-def in_head(arm, head, side, thick=4):
-    """How deep the lower arm with its hand is inside the own head, in units; below 0 it is outside. arm: x, y, z, bend; head: x, y, z."""
+def longer(d, mob, side):
+    """How much longer Hands(longer=) made this arm: the hand hangs so far under its place."""
+    from .limbs import body_of
+    arm = next(t["id"] for t in d["timelines"] if t.get("part_of") == mob["id"] and t.get("model_part_name") == f"{side}_arm")
+    hand = next((t for t in d["timelines"] if t["parent"] == arm and t["type"] == "model" and t["name"] == f"{side} hand"), None)
+    return -body_of(SimpleNamespace(p=SimpleNamespace(data=d, files={}), d=mob))[1][f"{side}_arm"]["bend"]["offset"] - value(keys(hand), 0, "POS_Z") if hand else 0
+
+
+def in_head(arm, head, side, thick=4, more=0):
+    """How deep the lower arm with its hand is inside the own head, in units; below 0 it is outside. arm: x, y, z, bend; head: x, y, z; more: how much longer it is than Minecraft's."""
     g = np.linspace(-thick / 2, thick / 2, 5)
-    p = np.stack(np.meshgrid(g, g, np.linspace(-6, 0, 7)), -1).reshape(-1, 3) @ _turn(-arm[3], 0, 0).T + (0, 0, -4)  # from the elbow down
+    p = np.stack(np.meshgrid(g, g, np.linspace(-6 - more, 0, 7 + math.ceil(more))), -1).reshape(-1, 3) @ _turn(-arm[3], 0, 0).T + (0, 0, -4)  # from the elbow down
     p = (p @ _turn(*arm[:3]).T + (6 if side == "left" else -6, 0, -2)) @ _turn(*head)
     return float(np.minimum(4 - abs(p[:, :2]).max(1), 4 - abs(p[:, 2] - 4)).max())
 
@@ -156,9 +165,10 @@ def own_head(d, shots, every, seen):
         parts = {t["model_part_name"]: every[t["id"]] for t in d["timelines"] if t.get("part_of") == m["id"] and t["type"] == "bodypart"}
         for side in ("right", "left") if name.endswith(UPRIGHT) and "head" in parts else ():
             ks, run = parts.get(f"{side}_arm"), []
+            more = longer(d, m, side) if ks else 0
             for f in range(shots[0][0], shots[-1][1] + 2) if ks else ():
                 arm = [value(ks, f, k) for k in ("ROT_X", "ROT_Y", "ROT_Z", "BEND_ANGLE_X")]
-                deep = in_head(arm, [value(parts["head"], f, "ROT_" + a) for a in "XYZ"], side, 2 if name.endswith("skeleton") else 4) if abs(arm[0]) + abs(arm[3]) > 60 and f <= shots[-1][1] else 0  # else it hangs down
+                deep = in_head(arm, [value(parts["head"], f, "ROT_" + a) for a in "XYZ"], side, 2 if name.endswith("skeleton") else 4, more) if abs(arm[0]) + abs(arm[3]) > 60 and f <= shots[-1][1] else 0  # else it hangs down
                 if deep > .75 and seen(m, f):
                     run.append((deep, f))
                 elif run:

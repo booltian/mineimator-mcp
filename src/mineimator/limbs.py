@@ -2,6 +2,7 @@
 
     h = Hands(steve)                     # the end of the arm cut into four fingers; shut, it is the arm's own square with a hole for a handle. fingers=3, or 1 for a mitten
     h = Hands(steve, style="spread")     # grown out of the arm and as wide as it: fingers with gaps, that fold into the end of the arm
+    h = Hands(steve, longer=1)           # arms one pixel longer, up to 4: a piece of forearm more above the hand
     h.pose(24, "point", "right").pose(60, "fist")
     h.hold("right", p.item("diamond_sword"))
     sword = h.both(p.item("diamond_sword"))   # in both hands: key only the sword, the arms follow
@@ -203,7 +204,7 @@ class Stiff:
         Stiff(grubb, "right_arm", balloon, 20, 96)
 
     target: any object, folder or body part (fenn["head"]), or a folder that hangs on one. From `first` on the limb swings there in `over` frames, from `last` on back to your own keys.
-    The hand reaches what is 10 from the shoulder, the foot 12 from the hip. After save(), `miss` says for every frame how far the target is from the hand: above 0 too far away, below 0 the hand goes through it.
+    The hand reaches what is 10 from the shoulder (11 with Hands(longer=1)), the foot 12 from the hip. After save(), `miss` says for every frame how far the target is from the hand: above 0 too far away, below 0 the hand goes through it.
     """
     def __init__(self, mob, limb, target, first=0, last=None, over=6):
         if last is not None and last < first:
@@ -223,7 +224,7 @@ class Stiff:
         where, size = places(self.mob, n)
         body, joint = where[f"{parts[1][self.name]['owner']}'"][0], where[self.name][1]
         way = np.einsum("fji,fj->fi", body, stand(p, self.target.d, n)[1] - joint) / size[:, None]
-        self.miss = np.linalg.norm(way, axis=1) + parts[2](parts[1][self.name])[0][0].low[1]
+        self.miss = np.linalg.norm(way, axis=1) + parts[2](parts[1][self.name])[0][0].low[1] - getattr(self.limb, "longer", 0)
         ramp = lambda f: _ease("easeinoutsine", np.clip((np.arange(n) - f) / max(self.over, 1e-6), 0, 1))
         on = ramp(self.first) * (1 if self.last is None else 1 - ramp(self.last))
         names = {k for _, v in ks for k in v} - {"TRANSITION"}
@@ -275,12 +276,14 @@ def held(who, name, side="right", **item):
 
 
 class Hands:
-    def __init__(self, mob, fingers=4, style="block"):
+    def __init__(self, mob, fingers=4, style="block", longer=0):
         if fingers not in LONG:
             raise ValueError(f"{fingers} fingers? There are hands with {', '.join(map(str, sorted(LONG)))}")
         if style not in SHAPES:
             raise ValueError(f"no hands in style {style!r}; there are {', '.join(SHAPES)}")
-        self.shape = SHAPES[style]
+        if not isinstance(longer, (int, float)) or not 0 <= longer <= 4:
+            raise ValueError(f"arms {longer!r} longer? From 0 to 4 pixels")
+        self.shape, self.longer = SHAPES[style], longer
         self.p, self.mob, self.n, self.grip, self.weapon = mob.p, mob, fingers, {}, None
         self.trees = {}  # the pieces of each hand, as places() wants them
         self.arms = {}  # shoulder, how long down to the elbow and from there to the wrist, and how far the wrist is off the middle; as the body hangs, in the scene's directions
@@ -306,6 +309,7 @@ class Hands:
                         if place((col + .5) / k - u, (row + .5) / k - v)[1] < wrist:
                             bare[row, col, 3] = 0
         limb = self.mob[f"{side}_arm"]
+        limb.longer = self.longer  # for Stiff
         dress(limb, f"{side}_arm", bare)
 
         # the hand, in the colours of the end it replaces
@@ -353,7 +357,7 @@ class Hands:
         hand = {"name": "hand", "position": (middle[0], wrist, middle[2]), "boxes": [],  # only what the fingers and the palm turn with
                 "parts": [{"name": "palm", "position": (0, 0, 0), "boxes": [block(back, back + m * far * t * flat, wrist - down * t, wrist - up * t, zb - 4 * t + .01, zb - .01, lined if i else pixel) for i, (far, up, down) in enumerate(palms)]},
                           *fingers, *([{"name": "pad", "position": (0, 0, 0), "boxes": [block(back + m * .5 * t * flat, back + m * 2.4 * t * flat, wrist - 2.3 * t, wrist - .9 * t, zb - 4 * t + .03, zb - .03, digit)]}] if "full" in c else []), {"name": "thumb", "position": tuple(root - (middle[0], wrist, middle[2])), "bend": joined("x", fat, -base), "boxes": [(root - half - (0, base + nail, 0), root + half, digit)]}]}
-        cap = {"name": "cap", "position": (0, 0, 0), "boxes": [((x0 - .01, wrist - .02, z0 - .01), (x1 + .01, wrist + .1, z1 + .01), lambda side_, at: pixel("front" if side_ in ("top", "bottom") else side_, at))]}  # closes the cut, in the colours beside it
+        cap = {"name": "cap", "position": (0, 0, 0), "boxes": [((x0 - .01, wrist - .02, z0 - .01), (x1 + .01, wrist + .1 + self.longer, z1 + .01), lambda side_, at: pixel("front" if side_ in ("top", "bottom") else side_, (at[0], max(at[1] - self.longer, wrist - .99), at[2])))]}  # closes the cut, in the colours beside it; a longer arm goes on in the row under the cut, since the one above may be a cuff or a bracelet
         end = {"name": "end", "position": (middle[0], wrist, middle[2]), "boxes": [block(back, back + m * 4 * t * flat, y0, wrist, zb - 4 * t, zb)]}  # the arm goes on to its end without a hand: press()
         o = build(self.mob, f"{side} hand", [cap, end, hand], limb)
         o["end"].key(0, "instant", visible=False)
@@ -364,8 +368,8 @@ class Hands:
             self.trees[side][q["name"]] = {**q, "owner": owner, "here": here}
             todo += [(r, q["name"], here) for r in q.get("parts", ())]
         elbow = part.get("bend", {}).get("offset", 0)
-        o.at(0, 0, -elbow)  # what hangs on a bent half counts from the bend
-        self.arms[side] = np.array(part["position"], float)[[0, 2, 1]], -elbow, elbow - wrist, np.array((middle[0], middle[2], 0))
+        o.at(0, 0, -elbow - self.longer)  # what hangs on a bent half counts from the bend; check.own_head() reads from here how long the arm is
+        self.arms[side] = np.array(part["position"], float)[[0, 2, 1]], -elbow, elbow - wrist + self.longer, np.array((middle[0], middle[2], 0))
         out, up = c.get("grip", (.5 / t / flat, .8 + .5 / t))  # an item is one thick
         self.grip[side] = back + m * (palm + out * t * flat) - middle[0], knuckle + up * t - wrist
         return o
