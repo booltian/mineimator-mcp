@@ -1196,7 +1196,9 @@ def test_as_in_game():
             assert min(low[:, 2].min() for low, _ in soles(m, n)) > -.15, f"{kind}, {gait}: no foot in the ground"
             assert np.ptp(where[m.legs.trunk][1][:, 2]) < .01 and abs(where[m.legs.trunk][1][0, 2] - stands[m.legs.trunk][1][0, 2]) < .01 and abs(where[m.legs.trunk][0][:, 2, 1]).max() < .001, f"{kind}, {gait}: the body stays as high as it stands, and level"
             if kind == "wolf":
-                assert np.corrcoef([v["ROT_Z"] for _, v in keys(m["tail"].d)][:n], legs["right_back_leg"])[0, 1] < -.99, "its tail is to its left while its right hind leg is back"
+                tail, at = where["tail"]
+                tip = at - 8 * tail[:, :, 2] - where["body"][1]
+                assert np.allclose(tip[:, 1], 8 * math.sin(math.radians(45)) * np.sin(np.radians(legs["right_back_leg"])), atol=.05) and np.ptp(tip[:, 2]) < .01, "its tail, 8 long and lifted by 45 degrees, swings from side to side as far as its right hind leg swings, to its left while that is back, and its tip stays as high"
         rule = {name: 1.03 * abs(np.diff(a)).max() for name, a in legs.items()}  # the last one was the gallop, as far and as quick as in the game; a ride can be a little faster, so that it ends on a whole frame
         m, f, before = p.char(kind).at(0, 0, 0, rot_z=90), 0, 0
         ways = [(gait, True) for gait in ("walk", "trot", "gallop", "walk", "gallop", "trot")] + [way for one, two in itertools.product(GAITS, repeat=2) for way in ((one, False), (two, True))]
@@ -1225,6 +1227,11 @@ def test_as_in_game():
     legs = [where[f"leg_{k}"] for k in range(1, 9)]
     tips = np.stack([at + turn @ (16 if k < 4 else -16, 0, 0) - where[None][1] for k, (turn, at) in enumerate(legs)])
     assert .9 < tips[..., 2].min() < 1.1 and 5 < tips[..., 2].max() < 6 and np.allclose(np.ptp(tips[..., 0], 1), 8.5, atol=1) and np.allclose(tips[:4, :, 0], tips[[7, 6, 5, 4], :, 0], atol=.01), "a spider rows with straight legs, left and right together, and its feet are on the ground or over it"
+    for ks, tip in ((dict(rot_z=80), (0, -5.66, -5.66)), (dict(rot_x=20, rot_z=80), (-2.69, -5.65, -4.98)), (dict(pos_x=5, pos_y=-6, pos_z=3), (5, -7.78, .71))):  # as in a real export
+        wolf = p.char("wolf")
+        wolf["tail"].key(0, **ks)
+        (turn, at), stood = places(wolf, 1)[0]["tail"], places(p.char("wolf"), 1)[0]["tail"][1]
+        assert np.allclose(at - 8 * turn[:, :, 2] - stood, tip, atol=.01), f"a tail that hangs aslant turns and moves along its own directions: {ks}"
     horse, steve, sheep = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human"), p.char("sheep").at(0, 0, 0, rot_z=90)
     rider, n = Rider(steve, horse), ride(horse, 4, (300, 0), "gallop", stiff=True, on="mob/horse/soft")
     p.save(Path(tempfile.mkdtemp()))
@@ -1278,7 +1285,9 @@ def test_mount():
     for o in (steve, *steve.parts.values()):
         ks = [(f, v) for f, v in keys(o.d) if on <= f <= off + MOUNT]
         assert all(abs(a[1].get(k, 0) - b[1].get(k, 0)) < 60 for a, b in zip(ks, ks[1:]) for k in ("ROT_X", "ROT_Y", "ROT_Z")), "nothing spins between two frames"
-    assert keys(horse["neck"].d)[1][1]["ROT_Z"] > 5, "the horse looks round at him"
+    neck, tail = saddle["neck"][0][on:on + MOUNT + 1, :, 1], -saddle["tail"][0][on:on + MOUNT + 1, :, 2]
+    assert neck[8, 1] > .2 > .01 > np.ptp(neck[:, 2]), "the horse looks round at him, and doesn't lay its neck over"  # it looks to -X, he stands at +Y
+    assert min(tail[13, 1], -tail[18, 1]) > .1 > .01 > np.ptp(tail[:, 2]), "its tail swings to one side and to the other, as high as it hangs"
     knees = np.array([[value(keys(horse[name].d), f, "BEND_ANGLE_X") for f in range(n)] for name in horse.legs.names])
     assert knees[:, [*range(on + 21), on + MOUNT, *range(off - 6, n)]].max() < .1 and 8 < knees[:, on:on + MOUNT].min(0).max() < 15, "the horse stands on straight legs, and gives a little when he sits down"
     assert all(abs(low[[*range(on + MOUNT), *range(off, n)], 2]).max() < .04 for low, _ in soles(horse, n)), "and keeps its hooves on the ground"

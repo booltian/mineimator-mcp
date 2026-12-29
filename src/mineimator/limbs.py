@@ -174,6 +174,17 @@ def _angles(r):
     return [math.degrees(v) for v in (-math.asin(max(-1, min(1, r[2, 1]))), math.atan2(r[2, 0], r[2, 2]), math.atan2(r[0, 1], r[1, 1]))]
 
 
+def _rest(part):
+    """How a part is turned by itself, as a tail, the neck of a horse or a spider's leg. Mine-imator turns and moves it from there, along its own directions: its keys are not added to these angles."""
+    side, up, front = part.get("rotation") or (0, 0, 0)
+    return _turn(side, front, up)
+
+
+def _aim(part, turn):
+    """rot_x, rot_y, rot_z that bring a part to this turn, seen from what it hangs on."""
+    return _angles(_rest(part).T @ turn)
+
+
 def _unit(v):
     return v / max(np.linalg.norm(v), 1e-9)
 

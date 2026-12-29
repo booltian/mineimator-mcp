@@ -13,7 +13,7 @@ import numpy as np
 
 from .check import _turn, keys
 from .faces import _rgb
-from .limbs import body_of, build, colour
+from .limbs import _rest, body_of, build, colour
 
 H = 2  # how high one strip is
 STEPS = 3  # of the calculation per frame
@@ -55,9 +55,8 @@ def track(ks, name, n, default=0.0):
     return out
 
 
-def _turns(ks, n, names=("ROT_X", "ROT_Y", "ROT_Z"), plus=(0, 0, 0)):
-    """plus: the turn a part has by itself, as the neck of a horse; keys come on top of it."""
-    return np.array([_turn(*r) for r in zip(*(track(ks, k, n) + more for k, more in zip(names, plus)))])
+def _turns(ks, n, names=("ROT_X", "ROT_Y", "ROT_Z")):
+    return np.array([_turn(*r) for r in zip(*(track(ks, k, n) for k in names))])
 
 
 def _spots(ks, n):
@@ -91,8 +90,9 @@ def places(mob, n, parts=None):
     for name, part in (parts or body_of(mob)[1]).items():
         turn, at = out[f"{part['owner']}'"]
         ks = keys(mob.parts[name].d) if name in mob.parts else []
-        at = at + np.einsum("fij,fj->fi", turn, _spots(ks, n) + _up(part.get("position", (0, 0, 0)))) * size[:, None]
-        turn = turn @ _turns(ks, n, plus=_up(part.get("rotation", (0, 0, 0))))
+        rest = _rest(part)
+        at = at + np.einsum("fij,fj->fi", turn, _spots(ks, n) @ rest.T + _up(part.get("position", (0, 0, 0)))) * size[:, None]
+        turn = turn @ rest @ _turns(ks, n)
         out[name] = out[name + "'"] = turn, at
         if bend := part.get("bend"):
             joint = bend.get("offset", 0) * np.eye(3)[{"left": 0, "right": 0, "front": 1, "back": 1}.get(bend["part"], 2)]
