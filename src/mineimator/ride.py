@@ -634,17 +634,22 @@ def _as_in_game(mob, frame, spots, speed, v0, was, stop, face, ground, on, volum
     strong = np.minimum(1, 2.5 * much)
     if camel:
         roll = roll + mix * strong * _curve(PACING["body"], at % 1)
-    hooves, lifted = {}, {}
+    hooves, lifted, top = {}, {}, max(min(1, full * GAME[legs.kind][-1]), much.max())
     for name, joint, upper, lower, side, sole in legs.legs:
         back, lift = leg(name, at, much)
         angles = -np.outer(mix * back, (1, 1)) + (np.outer(1 - mix, was["hooves"][name][2]) if was else 0)
+        if was:  # its knees straighten, but no leg turns faster than it swings in the game at a gallop
+            angles[0], most = was["hooves"][name][2], abs(np.diff(leg(name, np.arange(60) * beat * top, top)[0])).max()
+            for i in range(n):
+                angles[i + 1] = angles[i] + np.clip(angles[i + 1] - angles[i], -most, most)
+        bent = np.nonzero(abs(angles[:, 0] - angles[:, 1]) > 1e-6)[0].max(initial=-1)  # the last frame with a bent knee
         aside, up, turn = (before(name, k) for k in ("POS_X", "POS_Z", "ROT_Y"))
         for i in range(n + 1):
             t = math.radians(tip[i]) * legs.hang
             hip = legs.at[1] + high[i] + joint[1] * math.cos(t) - joint[0] * math.sin(t)
             up[i] = max(up[i] + mix[i] * lift[i], (_tall(angles[i], upper, lower, sole) - hip) / math.cos(t))  # up into the body, or the edge of its hoof goes into the ground
-            bend, swing, turned = max(0, side * (angles[i, 0] - angles[i, 1])), angles[i, 0] + (tip[i] if legs.hang else 0), name in legs.turned and mix[i] < 1
-            mob[name].key(frame + i, "linear" if i < n and not (turned and mix[i + 1] == 1) else "instant", rot_x=float(swing if turned else -swing), rot_y=float(turn[i]), rot_z=180 if turned else 0, bend_angle_x=float(-bend if name in legs.other else bend), pos_x=float(aside[i]), pos_z=float(up[i]))
+            bend, swing, turned = max(0, side * (angles[i, 0] - angles[i, 1])), angles[i, 0] + (tip[i] if legs.hang else 0), name in legs.turned and i <= bent
+            mob[name].key(frame + i, "linear" if i < n and not (turned and i == bent) else "instant", rot_x=float(swing if turned else -swing), rot_y=float(turn[i]), rot_z=180 if turned else 0, bend_angle_x=float(-bend if name in legs.other else bend), pos_x=float(aside[i]), pos_z=float(up[i]))
         (a, b), most = angles[-1], 22.5 if camel else abs(front if "front" in name else hind)
         place = legs.at[0] + joint[0] + upper * math.sin(math.radians(a)) + lower * math.sin(math.radians(b))
         air = legs.long * (1 - math.cos(math.radians(a))) if legs.kind in QUICK else .33 + .27 * a / most  # the next ride takes it for a leg in the air, with time enough to come down

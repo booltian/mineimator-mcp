@@ -1022,6 +1022,20 @@ def test_as_in_game():
             assert np.ptp(where[m.legs.trunk][1][:, 2]) < .01 and abs(where[m.legs.trunk][1][0, 2] - stands[m.legs.trunk][1][0, 2]) < .01 and abs(where[m.legs.trunk][0][:, 2, 1]).max() < .001, f"{kind}, {gait}: the body stays as high as it stands, and level"
             if kind == "wolf":
                 assert np.corrcoef([v["ROT_Z"] for _, v in keys(m["tail"].d)][:n], legs["right_back_leg"])[0, 1] < -.99, "its tail is to its left while its right hind leg is back"
+        rule = {name: 1.03 * abs(np.diff(a)).max() for name, a in legs.items()}  # the last one was the gallop, as far and as quick as in the game; a ride can be a little faster, so that it ends on a whole frame
+        m, f, before = p.char(kind).at(0, 0, 0, rot_z=90), 0, 0
+        ways = [(gait, True) for gait in ("walk", "trot", "gallop", "walk", "gallop", "trot")] + [way for one, two in itertools.product(GAITS, repeat=2) for way in ((one, False), (two, True))]
+        parts = []
+        for k, (gait, stiff) in enumerate(ways):  # sets off, every change from a stiff gait and from a usual one into a stiff one, and a halt
+            first, now = f, pace(m, gait, stiff)
+            f, before = ride(m, f, (m.last["POS_X"] + (20 if stiff else 30) * (now + before), 0), gait, stop=k == len(ways) - 1, stiff=stiff), now
+            parts += [(first, f, f"{('usual ', 'stiff ')[ways[k - 1][1]] + ways[k - 1][0] if k else 'standing'} to stiff {gait}")] * stiff
+        where = places(m, f + 1)[0]
+        for name in m.legs.names:
+            for half in (name, name + "'"):
+                turns = turn(where, half)
+                for first, last, what in parts:
+                    assert abs(np.diff(turns[first:last + 1])).max() < rule[name], f"{kind}, from {what}: {half} turns no faster than it can in the game, {abs(np.diff(turns[first:last + 1])).max():.1f} against {rule[name]:.1f} degrees a frame"
         for one, two, *stiff in (("walk", "gallop", False, True), ("gallop", "walk", True, False), ("gallop", "gallop", True, False), ("trot", "gallop", True, True), ("gallop", "trot", False, True)):
             m = p.char(kind).at(0, 0, 0, rot_z=90)
             f = ride(m, 0, (pace(m, one, stiff[0]) * 40 + 60, 0), one, stop=False, stiff=stiff[0])
