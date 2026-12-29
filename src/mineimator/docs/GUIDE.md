@@ -32,6 +32,7 @@ p.save()
 - **To jump in one frame** (cuts, teleports, showing or hiding), put `"instant"` on the last key before the jump.
 - Eases seen: `linear`, `easeinoutquad` (default), `easeoutback` (overshoots), `easeoutbounce`, `easeoutelastic`, `easeinquad` (falling), `easeinoutsine`, `instant`.
 - `obj.curve(f0, f1, fn)` keys every frame from a function, for moves where each axis needs its own curve. `hop(a, b, height)` is a jump.
+- The tail of a wolf and a horse, a horse's neck, a hoglin's head and a spider's legs are turned by themselves. Keys start from there and go along the part's own directions, so `rot_z` alone spins a wolf's tail around itself. To wag it 40 degrees to one side: `rot_x=6.7, rot_y=-27.2, rot_z=27.2`; to the other: `rot_x=6.7, rot_y=27.2, rot_z=-27.2`.
 
 ### Mobs (shots 3, 4)
 - `p.char(name)`: all 68 load. Seen on screen: human (Steve), zombie, skeleton, creeper, enderman, witch, villager, piglin, spider, slime, chicken, wolf, iron_golem, ghast.
