@@ -832,6 +832,13 @@ def jaw(mob, n):
     return np.min(under, 0), np.any(inside, (0, 2))
 
 
+def nods(mob, n):
+    """How high the head of a wolf is on its body in the first n frames, and how far it is turned against that, nose down."""
+    where, _ = places(mob, n)
+    (body, middle), (head, neck) = where["body"], where["head"]
+    return np.einsum("fji,fj->fi", body, neck - middle)[:, 2], np.degrees(np.arcsin(-np.einsum("fji,fjk->fik", body, head)[:, 2, 1]))
+
+
 def test_ride():
     p = Project("Ride check", 1280, 720, 24, "balanced")
     horse, steve = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human")
@@ -952,6 +959,9 @@ def test_legs():
                 dive, high, (much, low) = np.degrees(np.arctan2(-turn[:, 2, 1], turn[:, 0, 1])), at[:, 2], {"llama": (2.8, 1.9), "cow": (2.8, 1.9), "goat": (1.4, .6), "wolf": (1.8, 1.3), "polar_bear": (1.3, .5)}[kind]
                 assert np.ptp(high) > much and high.mean() < places(p.char(kind), 1)[0][m.legs.trunk][1][0, 2] - low, f"the body of the {kind} goes up and down enough, and low"
                 assert np.ptp(dive) > (20 if kind == "polar_bear" else 10) and .45 < phase[dive.argmax()] % 1 < (.8 if kind == "polar_bear" else .7), f"the {kind} dives with its nose and comes up again"
+            if kind == "wolf":
+                slides, turns = nods(m, n)
+                assert np.ptp(slides) < .05 and np.ptp(turns) < 6.5, f"wolf, {gait}: its head doesn't wobble on its neck"
             if kind == "polar_bear" and gait == "walk":
                 roll, *legs = (np.degrees(np.arcsin(where[o][0][:, 2, 0])) for o in (m.legs.trunk, *m.legs.names))
                 assert np.ptp(roll) > 9 and np.abs(legs).max() < 1.5, "the bear waddles from side to side over legs that stay upright"
@@ -979,6 +989,7 @@ def test_legs():
                 if kind == "wolf":
                     under, inside = jaw(m, f + 1)
                     assert under.min() > 1 and not inside.any(), f"wolf, from {one} to {two}: its front legs stay out of its face, and its paws under its chin"
+                    assert max(abs(np.diff(v)).max() / most for v, most in zip(nods(m, f + 1), (.45, 3))) < 1, f"wolf, from {one} to {two}: its head goes up and down softly"
 
 
 def test_as_in_game():
