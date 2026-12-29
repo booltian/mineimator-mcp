@@ -52,12 +52,21 @@ SWING = {
     "gallop": (((-58, -30), (-61, -66), (-71, -67), (-81, -35), (-81, 6), (-59, 33), (-24, 50), (-10, 50), (-12, 46)), ((-40, -45), (-34, -97), (-10, -110), (14, -100), (55, -51), (71, -8), (70, 33), (54, 50), (25, 35))),
     "bear": (((-45, -49), (-43, -57), (-33, -60), (-18, -55), (-3, -43), (12, -25), (26, -7), (38, 7), (42, 14)), ((-34, -42), (-34, -56), (-24, -59), (-8, -51), (9, -33), (25, -16), (39, 1), (47, 14), (42, 18))),
 }
+# its head hangs low before its chest: a dog reaches out low and straight, and folds its forearm back level under the chest (Muybridge's plate of a galloping dog)
+SWING["wolf"] = SWING["gallop"][0], ((-40, -50), (-36, -82), (-15, -94), (10, -86), (30, -55), (44, -10), (47, 30), (42, 42), (36, 38))
+SWING["wolf trot"] = SWING["trot"][0], ((-28, -35), (-14, -62), (4, -80), (20, -82), (32, -66), (38, -32), (38, 2), (34, 22), (31, 31))
 SWING["cow"] = ((-56, -30), (-58, -62), (-60, -63), (-54, -35), (-42, 4), (-28, 32), (-16, 48), (-10, 50), (-12, 46)), SWING["gallop"][1]  # its legs are at the very edge of its body: the hind one comes forwards with its upper half first, or that sticks out under the tail like a stub
 # how much of the QUICK ones' hop and tip these have when they trot or gallop, and how much lower they go than their legs need: the body goes up and down and dives with its nose, and the front legs give way. A horse and a camel carry it steadily
-ACTION = {"llama": (1.2, 1.5, .9), "cow": (1.2, 1.5, .2), "goat": (1.4, 1.5, 0), "wolf": (1.5, 1.7, .6), "polar_bear": (1.2, 1.4, 0)}
+ACTION = {"llama": (1.2, 1.5, .9), "cow": (1.2, 1.5, .2), "goat": (1.4, 1.5, 0), "wolf": (1.5, 1.7, .4), "polar_bear": (1.2, 1.4, 0)}
 BENDS = {"polar_bear": (22, 45)}  # how far a leg bends at most where it stands and in the air: a square one gets no shorter by it, it stands on its corner. It slides up into the body instead
 # of these. ahead: as in GAITS, reach: the same for the front hooves; slide: how much of a hind and of a front leg can go up into the body, like a shoulder blade, before its joint has to bend far
 GIVES = {"walk": dict(ahead=.5, reach=.5, slide=(.3, .3), hop=(0, 1, 0), tip=(0, 0)), "trot": dict(ahead=.36, reach=.6, slide=(.3, .3)), "gallop": dict(ahead=.36, reach=.7, slide=(0, .3))}
+# what one of these does in its own way. held: how much of the body's going down the head doesn't follow, or the front legs would be in front of its face; with slide 1 a front leg stands nearly straight, like a strut
+OWN = {
+    ("cow", "gallop"): dict(swing="cow"),
+    ("wolf", "trot"): dict(swing="wolf trot", slide=(.3, 1), held=.9),
+    ("wolf", "gallop"): dict(swing="wolf", slide=(0, 1), reach=.6, neck=(0, 7, 1, .62), held=.9),
+}
 STEP = {"polar_bear": .65, "camel": .85, "pig": .75, "chicken": .7}  # shorter steps than a horse of that size: the heavy ones, and stubby or very long legs
 STIFF = {  # no knees, as in the game: the legs only swing from the hip. Units and frames of a stride; with longer ones the ravager's legs of one side run into each other, the strider's swing further than in the game, and the hoglin steps into its own face
     "ravager": {"walk": (22, 30), "trot": (28, 16), "gallop": (28, 11)}, "strider": {"walk": (18, 24), "trot": (26, 15), "gallop": (28, 11)},
@@ -212,7 +221,7 @@ def _gait(mob, gait):
         g = {**g, **CAMEL[gait], "feet": (0, .5, .08, .58), "swing": "walk" if gait == "walk" else "trot"}
     if mob.legs.kind in ACTION:
         (hop, *when), (tip, at), much = PATH[gait]["hop"], PATH[gait]["tip"], ACTION[mob.legs.kind]
-        g = {**g, "hop": (hop * much[0], *when), "tip": (tip * much[1], at), "low": much[2] * (gait == "gallop"), **GIVES[gait], "swing": "cow" if (mob.legs.kind, gait) == ("cow", "gallop") else gait}
+        g = {**g, "hop": (hop * much[0], *when), "tip": (tip * much[1], at), "low": much[2] * (gait == "gallop"), **GIVES[gait], **OWN.get((mob.legs.kind, gait), {})}
     if mob.legs.kind == "polar_bear" and gait in BEAR:
         return {**g, **BEAR[gait]}, BEAR[gait]["stride"], BEAR[gait]["frames"]
     k = mob.legs.long / 11 * STEP.get(mob.legs.kind, 1)
@@ -530,13 +539,13 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
         hop = {"pos_z": float(high[i])}  # legs that don't hang on the body only go up and down with the whole mob
         mob.key(frame + i, ease, pos_x=float(at[0]), pos_y=float(at[1]), rot_z=face, **({} if legs.hang else {"pos_z": ground + hop["pos_z"] * big}))
         mob[legs.trunk].key(frame + i, ease, rot_x=float(tip[i]), **(hop if legs.hang else {}), **({"rot_y": float(roll[i])} if roll.any() else {}))
-    _follow(mob, legs, frame, g, phase, strong, tip, was)
+    _follow(mob, legs, frame, g, phase, strong, tip, high, was)
     mob.going = dict(frame=frame + n, speed=0 if stop else float(speed[-1]), ground=ground, sway=float(sway[-1]), roll=float(roll[-1]), hips=None if stiff else hips[:, -1:], slide=slide[:, -1:] if real else 0, hooves=hooves)
     mob.strides = getattr(mob, "strides", {}) | {frame + i: (gait, float(phase[i]), float(min(1, strong[i]))) for i in range(n + 1)}
     return frame + n
 
 
-def _follow(mob, legs, frame, g, phase, strong, tip, was):
+def _follow(mob, legs, frame, g, phase, strong, tip, high, was):
     """Neck, head and tail swing along."""
     out, nod, often, when = g["neck"]
     lead = "neck" if "neck" in legs.parts else "head"
@@ -544,6 +553,8 @@ def _follow(mob, legs, frame, g, phase, strong, tip, was):
     if lead in mob.parts and lead != legs.trunk:
         much = 1 if legs.kind == "horse" else .35
         values[lead] = dict(rot_x=strong * (out + nod * _wave(phase * often, when * often)) * much - tip * (.3 if lead == "neck" else .8))
+        if "held" in g:
+            values[lead]["pos_z"] = -g["held"] * high
     if "tail" in mob.parts:
         up, wag = g["tail"]
         values["tail"] = dict(rot_x=strong * (up + wag * _wave(phase, .6)), bend_angle_x=strong * (wag * 1.6 * _wave(phase, .85)))

@@ -817,6 +817,21 @@ def tops(mob, n, name):
     return np.stack([np.einsum("fji,fj->fi", body, at + turn @ (x, z, s["to"][1]) - middle)[:, 2] for x in (s["from"][0], s["to"][0]) for z in (s["from"][2], s["to"][2])], 1)
 
 
+def jaw(mob, n):
+    """How far the front paws of a wolf stay under its chin in the first n frames, and whether any part of its front legs that the chest doesn't hide is in the outline of its head, seen from the side."""
+    where, _ = places(mob, n)
+    seen = lambda part, spots: np.moveaxis(np.einsum("fji,fpj->fpi", where[part][0], spots - where[part][1][:, None]), 2, 0)[1:]  # forwards and up, from that part
+    chin = np.min([(where["head"][1] + where["head"][0] @ (0, y, -3))[:, 2] for y in (-1, 6)], 0)
+    under, inside = [], []
+    for name in mob.legs.names[2:]:
+        for half, low in ((name, -4), (name + "'", -8)):
+            spots = where[half][1][:, None] + np.einsum("fij,pj->fpi", where[half][0], [(0, y, z) for z in np.linspace(low, low + 4, 9) for y in np.linspace(-1, 1, 5)])
+            (chest, up), (y, z) = seen("body", spots), seen("head", spots)
+            inside.append(((chest > 6) | (up < -3)) & (z > -3) & ((y > -1) & (y < 3) & (z < 3) | (y >= 3) & (y < 6) & (z < 0)))
+        under.append(chin - spots[:, :5, 2].max(1))
+    return np.min(under, 0), np.any(inside, (0, 2))
+
+
 def test_ride():
     p = Project("Ride check", 1280, 720, 24, "balanced")
     horse, steve = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human")
@@ -961,6 +976,9 @@ def test_legs():
                 f = ride(m, ride(m, 0, (pace(m, one) * n, 0), one, stop=False), (pace(m, one) * n + pace(m, two) * more * n + 120, 0), two)
                 assert max(abs(value(keys(m[name].d), f, k)) for name in m.legs.names for k in ("ROT_X", "ROT_Y", "ROT_Z", "POS_Z", "BEND_ANGLE_X")) < .1 and max(abs(at[f, 2]) for at, _ in soles(m, f + 1)) < .01, f"{kind}, from {one} to {two} and halt: it stands on straight legs"
                 assert kind in QUICK or max(abs(value(keys(m[name].d), f - 1, "ROT_X")) for name in m.legs.names) < 7, f"{kind}, from {one} to {two} and halt: no leg jumps in the last frame"
+                if kind == "wolf":
+                    under, inside = jaw(m, f + 1)
+                    assert under.min() > 1 and not inside.any(), f"wolf, from {one} to {two}: its front legs stay out of its face, and its paws under its chin"
 
 
 def test_mount():
