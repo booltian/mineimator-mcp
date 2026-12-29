@@ -661,6 +661,17 @@ def test_mods():
             raise AssertionError("a missing picture must be told")
         except (ValueError, FileNotFoundError) as e:
             assert "blue" in str(e)
+        for kind, n, d in (("models", "thing", {"textures": {"a": "x:white"}, "elements": [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#a", "tintindex": 0}}}]}),
+                           *(("blockstates", n, {"variants": {"": {"model": "x:thing"}}}) for n in ("oak_hedge", "wildflowers", "lampshade"))):
+            (folder / f"assets/x/{kind}").mkdir(parents=True, exist_ok=True)
+            (folder / f"assets/x/{kind}/{n}.json").write_text(json.dumps(d))
+        (folder / "assets/x/textures").mkdir()
+        Image.new("RGBA", (16, 16), "white").save(folder / "assets/x/textures/white.png")
+        for n, green in (("oak_hedge", True), ("wildflowers", True), ("lampshade", False)):
+            p = Project("selfcheck 4")
+            p.mod_block(folder, "x:" + n)
+            r, g, b, _ = Image.open(io.BytesIO(next(v[0] for k, v in p.files.items() if k.endswith(".png")))).getpixel((8, 8))
+            assert (g > r > b) == green, f"a mod's {n} is {(r, g, b)}"
 
 
 def test_wear():

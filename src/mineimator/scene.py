@@ -315,7 +315,7 @@ class Project:
         One block per call. `python -m mineimator.mods list <jar>` lists what can be used. Blocks drawn by the mod's own program have no model file.
         """
         from . import mods
-        tint = tint or ("#7DB24C" if re.search("leaves|grass|fern|vine|bush|cane|lily|stem|clover|petals", name) else "#FFFFFF")
+        tint = tint or ("#7DB24C" if re.search("leaves|grass|fern|vine|bush|cane|lily|stem|clover|petals|wildflower|hedge", name) else "#FFFFFF")
         files = self.jars.setdefault(str(jar), mods.Files(jar))
         x, y, z = ((c + s) * B for c, s in zip(corner, (.5, .5, 0)))
         root = self.folder(label or name, parent).at(x, y, z)
