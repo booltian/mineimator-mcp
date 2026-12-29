@@ -35,7 +35,7 @@ CAMEL = {  # as in the game, both legs of one side go together, the hind one a l
 # A bear gallops low, long on the ground, and its rump and its shoulders seesaw: hops has when each of them goes up, how long it is up and how many units; down: for each foot; low: how many units it goes lower than it stands. In the walk it waddles: roll, how far to each side, when to the right one. Stride in units and frames of its own
 BEAR = {
     "walk": dict(stride=14, frames=30, down=.7, feet=(0, .5, .23, .73), lift=.05, neck=(20, 6, 2, .1), low=.6, roll=(5, .28)),
-    "gallop": dict(stride=36, frames=13, down=(.42, .34, .28, .28), feet=(0, .27, .37, .58), reach=.46, lift=.1, swing="bear", neck=(20, 28, 1, .6), low=1, hops=((.61, .39, 3.3), (.86, .51, 3.1))),
+    "gallop": dict(stride=36, frames=13, down=(.42, .34, .28, .28), feet=(0, .27, .37, .58), reach=.46, lift=.1, swing="bear", neck=(20, 28, 1, .6), low=1.6, hops=((.61, .39, 3.3), (.86, .51, 3.1))),
 }
 # these don't go like real animals but with quick little steps: the feet take a path, and the knees bend as they have to, often far, and jump. Another mob goes like that as soon as its name is here
 QUICK = {"pig", "chicken"}
@@ -374,7 +374,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             """How far a hoof is before the hip at a phase, with the body tipped by t."""
             return place - spot(at) - legs.at[0] - (joint[0] * math.cos(t) + joint[1] * math.sin(t) if legs.hang else joint[0])
 
-        if acts:  # in a halt, or from one gait to the next, a hoof may stand further away than in a steady ride: then the body goes down a little more
+        if acts:  # in a halt, or from one gait to the next, a hoof may stand further away than in a steady ride: then the body goes down a little more, but not where it comes to rest, or it jumps up in the last frame
             tip, over = tipped(), np.zeros(n + 1)
             for name, joint, *leg in legs.legs:
                 for i, f in enumerate(phase):
@@ -382,7 +382,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                     if u is None:
                         t = math.radians(tip[i])
                         high, swing = _stand(away(joint, steps[name][0][j][2], f, t), 0, *leg)
-                        over[i] = max(over[i], base[int(joint[0] > 0), i] - high * (1 - .04 * (1 - slow[i])) + _tuck(math.radians(swing) + t, leg[3], *tops[name]))
+                        over[i] = max(over[i], base[int(joint[0] > 0), i] - high * (1 - .04 * (1 - slow[i]) * loose[i] ** 2) + _tuck(math.radians(swing) + t, leg[3], *tops[name]))
             for much in (np.max, np.mean):
                 over = much(np.lib.stride_tricks.sliding_window_view(np.pad(over, 3, "edge"), 7), 1)
             hips = base = base - over
@@ -449,8 +449,8 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                 angles[1] = max(angles) if side < 0 else min(angles)  # no knee bends the other way
             # it may not drag its hoof over the ground: then the hock goes further back, or a front leg folds further and later lifts its knee, or, with the broad foot of a pig, the knee comes up while the foot hangs down
             up, down, less = (-60, 0, 0) if side < 0 else (60, 0, 1) if broad else (60 * _soft(through), 60 * _soft(through) - 60, 0)
-            if acts and side < 0 and angles[0] > -20:  # with its upper half forwards already that would make it longer first
-                part = min(1, angles[0] / 20 + 1)
+            if acts and side < 0 and angles[0] > 0:  # with its upper half forwards already that would make it longer first
+                part = min(1, angles[0] / 20)
                 up, down = -60 * (1 - part), 40 * part
             lift = g["lift"] * legs.long * (math.sin(math.pi * through) if side < 0 else .4 * math.sin(math.pi * through) ** .5)
             for d in np.linspace(0, 1, 31):

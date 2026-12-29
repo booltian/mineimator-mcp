@@ -932,7 +932,7 @@ def test_legs():
                     assert tops(p.char(kind), 1, name).min() - tops(m, n, name).min() < (2.05 if kind == "polar_bear" else .05), f"{kind}, {gait}: no gap between {name} and the body"
             if kind in ACTION and gait == "gallop":  # what the first version had, or more: it goes up and down, and dives with its nose in the middle of the stride
                 turn, at = where[m.legs.trunk]
-                dive, high, (much, low) = np.degrees(np.arctan2(-turn[:, 2, 1], turn[:, 0, 1])), at[:, 2], {"llama": (2.8, 1.9), "cow": (2.8, 1.9), "goat": (1.4, .6), "wolf": (1.8, 1.3), "polar_bear": (1.3, -.1)}[kind]
+                dive, high, (much, low) = np.degrees(np.arctan2(-turn[:, 2, 1], turn[:, 0, 1])), at[:, 2], {"llama": (2.8, 1.9), "cow": (2.8, 1.9), "goat": (1.4, .6), "wolf": (1.8, 1.3), "polar_bear": (1.3, .5)}[kind]
                 assert np.ptp(high) > much and high.mean() < places(p.char(kind), 1)[0][m.legs.trunk][1][0, 2] - low, f"the body of the {kind} goes up and down enough, and low"
                 assert np.ptp(dive) > (20 if kind == "polar_bear" else 10) and .45 < phase[dive.argmax()] % 1 < (.8 if kind == "polar_bear" else .7), f"the {kind} dives with its nose and comes up again"
             if kind == "polar_bear" and gait == "walk":
@@ -957,8 +957,8 @@ def test_legs():
             for more in (1.2, 1.4, 1.7):  # wherever in a stride the halt comes
                 m = p.char(kind).at(0, 0, 0, rot_z=90)
                 f = ride(m, ride(m, 0, (pace(m, one) * n, 0), one, stop=False), (pace(m, one) * n + pace(m, two) * more * n + 120, 0), two)
-                long = .4 if kind == "polar_bear" else 0  # its legs are that much too long, and stand further up in the body
-                assert max(abs(value(keys(m[name].d), f, k) - (long if k == "POS_Z" else 0)) for name in m.legs.names for k in ("ROT_X", "ROT_Y", "ROT_Z", "POS_Z", "BEND_ANGLE_X")) < .1 and max(abs(at[f, 2]) for at, _ in soles(m, f + 1)) < .01, f"{kind}, from {one} to {two} and halt: it stands on straight legs"
+                assert max(abs(value(keys(m[name].d), f, k)) for name in m.legs.names for k in ("ROT_X", "ROT_Y", "ROT_Z", "POS_Z", "BEND_ANGLE_X")) < .1 and max(abs(at[f, 2]) for at, _ in soles(m, f + 1)) < .01, f"{kind}, from {one} to {two} and halt: it stands on straight legs"
+                assert kind in QUICK or max(abs(value(keys(m[name].d), f - 1, "ROT_X")) for name in m.legs.names) < 7, f"{kind}, from {one} to {two} and halt: no leg jumps in the last frame"
 
 
 def test_mount():
