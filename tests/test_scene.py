@@ -26,7 +26,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.limbs import SHAPES, _arms, body_of
-from mineimator.ride import GAITS, SEATS, Rider, cycle, pace, ride
+from mineimator.ride import GAITS, SEATS, STIFF, Rider, cycle, pace, ride
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places
@@ -853,15 +853,18 @@ def test_ride():
     assert len(spots) == len(set(spots)), "a rider changes its parent, and nobody shares a place in the list"
     for kind, who in seats:
         assert abs(places(who, 1)[0]["right_leg"][1][0, 2] - SEATS[kind][2] - .8) < .01, f"the seat of the {kind}"
-    for kind in ("pig", "camel", "strider", "ravager", "chicken", "wolf"):
+    for kind in ("pig", "camel", "strider", "ravager", "chicken", "wolf", "hoglin"):
         for gait in GAITS:
             m = p.char(kind).at(0, 0, 0, rot_z=90)
             ride(m, 0, (pace(m, gait) * 40, 0), gait, start=False, stop=False)
             assert min(low[:, 2].min() for low, _ in soles(m, 40)) > -.03, f"{kind}, {gait}"
-            if kind == "ravager":  # as in the game: no knees, and the legs of one side stay apart
-                assert not any(k.get("BEND_ANGLE_X") for name in m.legs.names for k in m[name].d["keyframes"].values()), "a ravager's legs are stiff"
-                assert all((box(m, 40, s + "_front_leg")[..., 0].min(1) - box(m, 40, s + "_back_leg")[..., 0].max(1)).min() > 1 for s in ("right", "left")), f"a ravager's legs don't cross, {gait}"
+            if kind in STIFF:  # as in the game: no knees
+                assert not any(k.get("BEND_ANGLE_X") for name in m.legs.names for k in m[name].d["keyframes"].values()), f"a {kind}'s legs are stiff"
                 assert np.min([low[:, 2] for low, _ in soles(m, 40)], 0).max() < .03, "one hoof is always on the ground"
+            if kind in ("strider", "hoglin"):
+                assert max(box(m, 40, name)[:, [0, 1, 4, 5], 2].max() for name in m.legs.names) < 6, f"the feet of the {kind} stay below its face"
+            if kind == "ravager":
+                assert all((box(m, 40, s + "_front_leg")[..., 0].min(1) - box(m, 40, s + "_back_leg")[..., 0].max(1)).min() > 1 for s in ("right", "left")), f"a ravager's legs don't cross, {gait}"
     late = p.char("human")
     late["right_arm"].key(8, rot_x=-90)
     Rider(late, p.char("pig"))

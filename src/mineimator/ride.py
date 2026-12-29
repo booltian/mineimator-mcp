@@ -26,7 +26,9 @@ GAITS = {
     "gallop": dict(stride=58, frames=14, down=.22, lift=(5, 3.6), hop=(1.3, 1, .9), tip=(5, .56), neck=(20, 7, 1, .62), tail=(24, 13), feet=(0, .13, .4, .56)),
 }
 STEP = {"polar_bear": .65, "camel": .85, "pig": .75, "chicken": .7}  # shorter steps than a horse of that size: the heavy ones, and stubby or very long legs
-STIFF = {"ravager": {"walk": (22, 30), "trot": (28, 16), "gallop": (28, 11)}}  # no knees, as in the game: the legs only swing from the hip, right hind with left front. Units and frames of a stride; from 30 units on the legs of one side run into each other
+STIFF = {  # no knees, as in the game: the legs only swing from the hip. Units and frames of a stride; with longer ones the ravager's legs of one side run into each other, the strider's swing further than in the game, and the hoglin steps into its own face
+    "ravager": {"walk": (22, 30), "trot": (28, 16), "gallop": (28, 11)}, "strider": {"walk": (18, 24), "trot": (26, 15), "gallop": (28, 11)},
+    "hoglin": {"walk": (16, 22), "trot": (20, 14), "gallop": (22, 10)}}
 # a spider's feet from front to back: how far before the hip, how far beside it, when they land. A stride is 20 units; the foot stands for .4 of it, 8 units, and rises 4
 FEET = ((8.2, 6, 0), (3.7, 11.3, .5), (-3.7, 11.3, .25), (-8.2, 6, .75))
 BODY = ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")
@@ -159,7 +161,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     if abs(face - last) > 100:
         raise ValueError(f"{mob.d['name']} looks the other way: turn it first, rot_z={face % 360:.0f}")
     if stiff:
-        high = np.full(n + 1, -legs.long)  # the lowest hoof carries it, below
+        high = np.full(n + 1, -legs.long, float)  # the lowest hoof carries it, below
     hooves = {}
     for (name, joint, upper, lower, side, sole), first in zip(legs.legs, g["feet"]):
         rest = legs.at[0] + joint[0]
@@ -193,8 +195,8 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             hip = np.array((x[i] + legs.at[0] + joint[0] * c + joint[1] * s, legs.at[1] + high[i] + joint[1] * c - joint[0] * s)) if legs.hang else np.array((x[i], high[i])) + legs.at + joint
             go = np.array((place, up)) - hip
             if stiff:
-                turn = math.asin(max(-1, min(1, go[0] / legs.long)))
-                high[i] = max(high[i], legs.long * (math.cos(turn) - 1) + max(sole) * abs(math.sin(turn)))
+                turn = math.asin(max(-1, min(1, go[0] / (upper + lower))))
+                high[i] = max(high[i], (upper + lower) * (math.cos(turn) - 1) + max(sole) * abs(math.sin(turn)))
                 swing, bend, up = math.degrees(turn), 0, float(f > b or j == 0 and now[1] >= .05)  # up: only whether it is on its way
             else:
                 swing, bend = _leg(go, upper, lower, side, sole)
