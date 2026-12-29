@@ -7,7 +7,7 @@
     end = ride(horse, end, (900, 0), "gallop")           # goes over into a gallop, and comes to a halt there
     Rider(steve, horse, on=60, off=300)                  # or he walks up to it, gets on, and off again
 
-Every hoof stays where it lands until it is lifted. The time of the gaits is measured on Mine-imator's own cycles and on AnxiousCynic's gallop (youtube.com/watch?v=QOg4BtLUQoU), the way the legs swing on real horses and camels; the pig has quick little steps of its own.
+Every hoof stays where it lands until it is lifted. The time of the gaits is measured on Mine-imator's own cycles and on AnxiousCynic's gallop (youtube.com/watch?v=QOg4BtLUQoU), the way the legs swing on real horses and camels; pig and chicken have quick little steps of their own. stiff=True: Minecraft's own straight legs.
 """
 import json
 import math
@@ -32,8 +32,13 @@ CAMEL = {  # as in the game, both legs of one side go together, the hind one a l
     "trot": dict(stride=22, frames=12, down=.43, ahead=.33, hind=(.925, .015, 2, .04)),
     "gallop": dict(stride=30, frames=9, down=.35, ahead=.35, lift=.08, hind=(.925, .015, 2, .04), hop=(.01, 2, .47)),
 }
+# A bear gallops low, long on the ground, and its rump and its shoulders seesaw: hops has when each of them goes up, how long it is up and how many units; down: for each foot; low: how many units it goes lower than it stands. In the walk it waddles: roll, how far to each side, when to the right one. Stride in units and frames of its own
+BEAR = {
+    "walk": dict(stride=14, frames=30, down=.7, feet=(0, .5, .23, .73), lift=.05, neck=(20, 6, 2, .1), low=.6, roll=(5, .28)),
+    "gallop": dict(stride=36, frames=13, down=(.42, .34, .28, .28), feet=(0, .27, .37, .58), reach=.46, lift=.1, swing="bear", neck=(20, 28, 1, .6), low=1.6, hops=((.61, .39, 3.3), (.86, .51, 3.1))),
+}
 # these don't go like real animals but with quick little steps: the feet take a path, and the knees bend as they have to, often far, and jump. Another mob goes like that as soon as its name is here
-QUICK = {"pig"}
+QUICK = {"pig", "chicken"}
 PATH = {  # lift: front and hind feet; hop: how high the body goes, how often a stride, when; tip: nose down, when
     "walk": dict(stride=14, frames=24, down=.62, lift=(1.8, 1.2), hop=(.25, 2, .1), tip=(.6, .3)),
     "trot": dict(stride=30, frames=16, down=.42, lift=(4, 2.6), hop=(.8, 2, .46), tip=(.8, .2)),
@@ -45,11 +50,35 @@ SWING = {
     "walk": (((-47, -14), (-47, -8), (-50, 3), (-49, 12), (-43, 22), (-35, 30), (-20, 36), (-14, 37), (-20, 37)), ((-25, -29), (-18, -40), (-4, -50), (9, -56), (20, -53), (32, -42), (43, -25), (45, -3), (38, 18))),
     "trot": (((-47, -22), (-50, -26), (-54, -12), (-54, 5), (-49, 20), (-37, 33), (-23, 40), (-10, 43), (-10, 41)), ((-28, -35), (-11, -57), (10, -66), (31, -58), (47, -41), (52, -15), (47, 7), (41, 22), (31, 31))),
     "gallop": (((-58, -30), (-61, -66), (-71, -67), (-81, -35), (-81, 6), (-59, 33), (-24, 50), (-10, 50), (-12, 46)), ((-40, -45), (-34, -97), (-10, -110), (14, -100), (55, -51), (71, -8), (70, 33), (54, 50), (25, 35))),
+    "bear": (((-45, -49), (-43, -57), (-33, -60), (-18, -55), (-3, -43), (12, -25), (26, -7), (38, 7), (42, 14)), ((-34, -42), (-34, -56), (-24, -59), (-8, -51), (9, -33), (25, -16), (39, 1), (47, 14), (42, 18))),
+}
+# its head hangs low before its chest: a dog reaches out low and straight, and folds its forearm back level under the chest (Muybridge's plate of a galloping dog)
+SWING["wolf"] = SWING["gallop"][0], ((-40, -50), (-36, -82), (-15, -94), (10, -86), (30, -55), (44, -10), (47, 30), (42, 42), (36, 38))
+SWING["wolf trot"] = SWING["trot"][0], ((-28, -35), (-14, -62), (4, -80), (20, -82), (32, -66), (38, -32), (38, 2), (34, 22), (31, 31))
+SWING["cow"] = ((-56, -30), (-58, -62), (-60, -63), (-54, -35), (-42, 4), (-28, 32), (-16, 48), (-10, 50), (-12, 46)), SWING["gallop"][1]  # its legs are at the very edge of its body: the hind one comes forwards with its upper half first, or that sticks out under the tail like a stub
+# how much of the QUICK ones' hop and tip these have when they trot or gallop, and how much lower they go than their legs need: the body goes up and down and dives with its nose, and the front legs give way. A horse and a camel carry it steadily
+ACTION = {"llama": (1.2, 1.5, .9), "cow": (1.2, 1.5, .2), "goat": (1.4, 1.5, 0), "wolf": (1.5, 1.7, .4), "polar_bear": (1.2, 1.4, 0)}
+BENDS = {"polar_bear": (22, 45)}  # how far a leg bends at most where it stands and in the air: a square one gets no shorter by it, it stands on its corner. It slides up into the body instead
+# of these. ahead: as in GAITS, reach: the same for the front hooves; slide: how much of a hind and of a front leg can go up into the body, like a shoulder blade, before its joint has to bend far
+GIVES = {"walk": dict(ahead=.5, reach=.5, slide=(.3, .3), hop=(0, 1, 0), tip=(0, 0)), "trot": dict(ahead=.36, reach=.6, slide=(.3, .3)), "gallop": dict(ahead=.36, reach=.7, slide=(0, .3))}
+# what one of these does in its own way. held: how much higher it carries its head, or the front legs would be in front of its face, and how far that turns against the dive; with slide 1 a front leg stands nearly straight, like a strut. The wolf's bounce and dive come later in the stride: so they add up at its rump and not at its neck, and the head stays calm
+OWN = {
+    ("cow", "gallop"): dict(swing="cow"),
+    ("wolf", "trot"): dict(swing="wolf trot", slide=(.3, 1), low=-.2, held=(.5, .65)),
+    ("wolf", "gallop"): dict(swing="wolf", slide=(.15, 1), reach=.6, hop=(1.8, 1, .72), tip=(8.5, .66), low=-.5, held=(.5, .65)),
 }
 STEP = {"polar_bear": .65, "camel": .85, "pig": .75, "chicken": .7}  # shorter steps than a horse of that size: the heavy ones, and stubby or very long legs
 STIFF = {  # no knees, as in the game: the legs only swing from the hip. Units and frames of a stride; with longer ones the ravager's legs of one side run into each other, the strider's swing further than in the game, and the hoglin steps into its own face
     "ravager": {"walk": (22, 30), "trot": (28, 16), "gallop": (28, 11)}, "strider": {"walk": (18, 24), "trot": (26, 15), "gallop": (28, 11)},
     "hoglin": {"walk": (16, 22), "trot": (20, 14), "gallop": (22, 10)}}
+# stiff=True, as Minecraft 26.3 itself moves them: straight legs that swing from the hip, as far and as quickly as the speed says. Units a frame when it walks by itself, in between, and when it runs away (the horse: with a rider)
+GAME = {
+    "horse": (.73, 2.1, 6.5), "camel": (.95, 2.4, 3.8), "llama": (.44, 2.2, 4), "cow": (1.2, 3, 4.7), "goat": (1.2, 3, 4.7), "wolf": (2.6, 4.2, 5.9), "polar_bear": (1.8, 4.5, 7.3), "pig": (1.8, 2.3, 2.9), "chicken": (1.8, 2.7, 3.6),
+}
+PACING = {  # the camel's own keys, of its right legs; the left ones do the same half a stride later. At which part of a stride, how many degrees back, and how far lifted; the body: how far it rolls to its left
+    "back": (((0, 22.5), (.417, -22.5), (1, 22.5)), ((0, 0), (.25, 4), (.417, 0))), "front": (((0, 22.5), (.5, -22.5), (1, 22.5)), ((0, 0), (.305, 4), (.5, 0))),
+    "body": ((0, 2.5), (.667, -2.5), (1, 2.5)),
+}
 # a spider's feet from front to back: how far before the hip, how far beside it, when they land. A stride is 20 units; the foot stands for .4 of it, 8 units, and rises 4
 FEET = ((8.2, 6, 0), (3.7, 11.3, .5), (-3.7, 11.3, .25), (-8.2, 6, .75))
 BODY = ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")
@@ -106,15 +135,18 @@ class Legs:
             raise ValueError(f"a {self.kind} can't carry anybody: it takes legs that bend forwards and back, and no arms" + (". Use cycle() for a spider" if self.kind == "spider" else ""))
         self.trunk = self.parts[names[0]]["owner"] or next(n for n in ("body", "head") if n in self.parts)
         self.at = _place(self.parts[self.trunk])[1:]  # forwards, up
-        self.legs, self.other = [], set()  # other: whose bend has to be keyed with a minus for that side
+        self.legs, self.other, self.turned, self.top = [], set(), set(), {}  # other: whose bend has to be keyed with a minus for that side; turned: whose bend can't go below 0, so the whole leg is turned back to front; top: how far the leg goes up over its joint, how deep the joint is in the body
+        block = self.parts[self.trunk]["shapes"][0]
+        under = -block["to"][2] if any(block.get("rotation") or ()) else block["from"][1]
         for n in names:
             q = self.parts[n]
             box, bend = q["shapes"][0], q["bend"]
             joint = _place(q)[1:] - (0 if q["owner"] else self.at)
-            back = bend.get("invert") or "back" in n and "direction_min" not in bend and self.kind not in QUICK  # a hock, or a leg that bends both ways
+            back = bend.get("invert") or "back" in n and ("direction_min" not in bend or self.kind in ACTION and self.kind != "polar_bear") and self.kind not in QUICK  # a hock; a bear's heel is on the ground, and what bends is its knee
             self.legs.append((n, joint, *_halves(q), -1 if back else 1, (box["from"][2], box["to"][2])))
+            self.top[n] = box["to"][1], joint[1] - under
             if back and not bend.get("invert"):
-                self.other.add(n)
+                (self.turned if "direction_min" in bend else self.other).add(n)
         self.hang = self.parts[names[0]]["owner"] is not None
         self.long = min(u + l for _, _, u, l, _, _ in self.legs)
 
@@ -131,6 +163,18 @@ def _leg(far, high, upper, lower, side, sole):
         low, top = (a, top) if upper * math.sin(turn) + lower * math.sin(a) + edge * math.cos(a) - edge < far else (low, a)
     bend = max(0, side * math.degrees(turn - a))
     return (high, math.degrees(turn), bend) if bend else (*_stand(far, 0, upper, lower, side, sole), 0)  # too far for a bent leg
+
+
+def _reach(far, high, upper, lower, side, sole):
+    """The same for the ones with ACTION, whose legs reach further: the upper half also swings over to the other side, so a front leg can push off nearly straight and a hind leg land like that."""
+    edge = sole[0] if far > side * math.sqrt(max(0, upper ** 2 - (high - lower) ** 2)) else sole[1]  # flat on the ground it goes over from one edge to the other
+    way, shin = math.hypot(far + edge, high), math.hypot(lower, edge)
+    if abs(upper - shin) < way < upper + shin:
+        turn = math.atan2(far + edge, high) + side * math.acos((upper ** 2 + way ** 2 - shin ** 2) / (2 * upper * way))
+        bend = math.pi - math.acos((upper ** 2 + shin ** 2 - way ** 2) / (2 * upper * shin)) + side * math.atan2(edge, lower)
+        if bend > 0:
+            return high, math.degrees(turn), math.degrees(bend)
+    return *_stand(far, 0, upper, lower, side, sole), 0
 
 
 def _fold(far, high, upper, lower, side, sole):
@@ -170,38 +214,60 @@ def _tall(angles, upper, lower, sole):
     return upper * math.cos(a) + lower * math.cos(b) - min(z * math.sin(b) for z in sole)
 
 
+def _tuck(turn, sole, top, deep):
+    """How far a leg that is turned this much against the body has to go up into it, or the edge of its upper end comes out below and leaves a gap."""
+    return max(0, max(map(abs, sole)) * abs(math.sin(turn)) - top * math.cos(turn) - deep)
+
+
 def _gait(mob, gait):
     """How this mob goes in this gait: the row of GAITS, and the units and frames of a stride."""
     mob.legs, g = getattr(mob, "legs", None) or Legs(mob), GAITS[gait]
-    g = {**g, "swing": gait, "tip": (0, 0), **({**PATH[gait], "ahead": .5} if mob.legs.kind in QUICK else {})}
+    g = {**g, "swing": gait, "tip": (0, 0), "reach": .5, "slide": (0, 0), "roll": (0, 0), **({**PATH[gait], "ahead": .5} if mob.legs.kind in QUICK else {})}
     if stiff := STIFF.get(mob.legs.kind):
         return {**g, "down": .5, "ahead": .5, "feet": GAITS["trot"]["feet"]}, *stiff[gait]
     if mob.legs.kind == "camel":
         g = {**g, **CAMEL[gait], "feet": (0, .5, .08, .58), "swing": "walk" if gait == "walk" else "trot"}
+    if mob.legs.kind in ACTION:
+        (hop, *when), (tip, at), much = PATH[gait]["hop"], PATH[gait]["tip"], ACTION[mob.legs.kind]
+        g = {**g, "hop": (hop * much[0], *when), "tip": (tip * much[1], at), "low": much[2] * (gait == "gallop"), **GIVES[gait], **OWN.get((mob.legs.kind, gait), {})}
+    if mob.legs.kind == "polar_bear" and gait in BEAR:
+        return {**g, **BEAR[gait]}, BEAR[gait]["stride"], BEAR[gait]["frames"]
     k = mob.legs.long / 11 * STEP.get(mob.legs.kind, 1)
     return g, g["stride"] * k, g["frames"] * math.sqrt(k)
 
 
-def pace(mob, gait="gallop"):
-    """How many units a frame the mob goes in this gait."""
+def pace(mob, gait="gallop", stiff=False):
+    """How many units a frame the mob goes in this gait. stiff: as in ride()."""
     _, stride, frames = _gait(mob, gait)
+    kind = mob.legs.kind
+    if stiff not in (False, True, "rock") or stiff == "rock" and kind != "polar_bear" or stiff is True and kind not in (*GAME, *STIFF):
+        raise ValueError(f"no stiff={stiff!r} for a {kind}: True is for {', '.join((*GAME, *STIFF))}, 'rock' only for a polar_bear")
+    if stiff is True and kind in GAME:
+        return GAME[kind][list(GAITS).index(gait)]
     return stride / frames * mob.last.get("SCA_Z", 1)
 
 
-def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.3):
+def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.3, stiff=False):
     """The mob goes in a straight line from where it is to the point `to`. Returns the frame when it is there.
 
     start=False: it is on the move already, for a shot that begins in the middle of a ride. stop=False: it doesn't slow down at the end, for a cut or for the next ride(), which then goes on from there in any gait.
     on="grass": the sound of its steps, Minecraft's own ("stone", "wood", "gravel", "sand", "snow"), or of the mob itself, as "mob/horse/soft" or "mob/camel/step". Turn it (rot_z) before it sets off.
+    stiff=True: straight legs as in Minecraft itself, at the game's own speed: pace(mob, gait, True). They swing out after it has stopped, and the frame it returns is after that. stiff="rock": a polar bear on stiff legs that rocks as without. Ravager, strider and hoglin are always stiff.
     """
     if gait not in GAITS:
         raise ValueError(f"no gait {gait!r}; there are {', '.join(GAITS)}")
     g, stride, frames = _gait(mob, gait)
-    legs, big = mob.legs, mob.last.get("SCA_Z", 1)
+    legs, big, rest = mob.legs, mob.last.get("SCA_Z", 1), 0
+    units, bends = pace(mob, gait, stiff), (0, 0) if stiff == "rock" else BENDS.get(legs.kind)
+    game = stiff is True and legs.kind in GAME
+    if game:  # it gets going and stops at once, and its legs swing out after that
+        stride, frames, rest = units / big * 5, 5, (24 if legs.kind == "camel" else 12) * stop
     stiff, quick = legs.kind in STIFF, legs.kind in QUICK
-    real = not (stiff or quick)
+    real, acts = not (stiff or quick), legs.kind in ACTION
     if len(legs.names) == 2:  # a hop with each step
         g = {**g, "feet": (0, .5), "hop": (g["hop"][0], 2, g["down"] / 2 + .25), "tip": (1.5, .3)}
+    downs = np.broadcast_to(g["down"], len(legs.legs)).tolist()
+    tops = {name: (top, deep - abs(legs.parts[name]["position"][0]) * math.sin(math.radians(g["roll"][0]))) for name, (top, deep) in legs.top.items()}  # a body that rolls goes up on one side
     here = np.array((mob.last.get("POS_X", 0), mob.last.get("POS_Y", 0)), float)
     way = np.array(to, float)[:2] - here
     far = np.linalg.norm(way) / big
@@ -218,7 +284,8 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     n = n_in + n_out + max(1, round((far - ways) / top))
     t = np.arange(n) + .5
     speed = np.where(t < n_in, v0 + (top - v0) * _soft(np.clip(t / max(n_in, 1), 0, 1)), top) * (1 - _soft(np.clip((t - n + n_out) / max(n_out, 1), 0, 1)))
-    speed *= far / speed.sum()
+    speed = np.r_[speed * (far / speed.sum()), np.zeros(rest)]
+    n += rest
     x = np.r_[0, np.cumsum(speed)]  # where it is at each frame
     strong = np.sqrt(np.clip(np.r_[speed[0] if v0 else 0, (speed[1:] + speed[:-1]) / 2, 0 if stop else speed[-1]] / top, 0, 1.4))  # small steps when it is slow
     phase = np.r_[0, np.cumsum((strong[1:] + strong[:-1]) / 2)] / frames
@@ -226,9 +293,9 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     if was and real:  # it goes on at the moment of the stride that fits its legs best
         def off(start):
             left = 0
-            for (name, joint, _, _, side, _), first in zip(legs.legs, g["feet"]):
-                place, through, _ = was["hooves"][name]
-                a = first - (1 - through) * (1 - g["down"]) if through else first + g["down"] * (g["ahead"] if side < 0 else .5) - (place - legs.at[0] - joint[0]) / stride
+            for (name, joint, _, _, side, _), first, down in zip(legs.legs, g["feet"], downs):
+                place, through, *_ = was["hooves"][name]
+                a = first - (1 - through) * (1 - down) if through else first + down * (g["ahead" if side < 0 else "reach"]) - (place - legs.at[0] - joint[0]) / stride
                 left += (1 - math.cos(2 * math.pi * (start - a)))
             return left
         phase += min(np.arange(0, 1, .05), key=off)
@@ -244,6 +311,8 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     face = last + (face - last + 180) % 360 - 180
     if abs(face - last) > 100:
         raise ValueError(f"{mob.d['name']} looks the other way: turn it first, rot_z={face % 360:.0f}")
+    if game:
+        return _as_in_game(mob, frame, here + np.outer(x, way / np.linalg.norm(way)) * big, speed * big, v0 * big, was, stop, face, ground, on, volume)
     # Where it stands still, all legs are straight. A hoof tips over, so between a straight leg and one with a bent hock the body has to be a little higher than on either: there the bend itself goes to 0, and the body as high as the legs then need it
     slow, loose, rise, steps, hooves = np.minimum(strong, 1), np.ones(n + 1), np.zeros(n + 1), {}, {}
     if v0 == 0:
@@ -251,16 +320,16 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     if stop:
         loose = np.minimum(loose, np.arange(n + 1)[::-1] / n_out / .45)
     loose = _soft(loose)
-    for (name, joint, _, _, side, _), first in zip(legs.legs, g["feet"]):
+    for (name, joint, _, _, side, _), first, down in zip(legs.legs, g["feet"], downs):
         rest = legs.at[0] + joint[0]
         stands = []  # from phase, to phase, where
         for c in range(-2, math.ceil(phase[-1]) + 3):
-            a, b = c + first, c + first + g["down"]
-            stands.append([a, b, spot(a + (b - a) * (g["ahead"] if side < 0 else .5)) + rest])
+            a, b = c + first, c + first + down
+            stands.append([a, b, spot(a + (b - a) * (g["ahead" if side < 0 else "reach"])) + rest])
         now = was["hooves"][name] if was else (rest, 0)  # where the hoof is, how far through the air, and the angles of its leg
         if v0 == 0 or was:
-            stands = [s for s in stands if s[0] > phase[0] + (.6 * (1 - now[1]) * (1 - g["down"]) if now[1] and real else .12)]
-            stands.insert(0, [-1, phase[0] if now[1] else max(phase[0], stands[0][0] - 1 + g["down"]), now[0]])
+            stands = [s for s in stands if s[0] > phase[0] + (.6 * (1 - now[1]) * (1 - down) if now[1] and real else .12)]
+            stands.insert(0, [-1, phase[0] if now[1] else max(phase[0], stands[0][0] - 1 + down), now[0]])
         if was and real:  # it is still faster than this gait: no leg is left far behind, and no hock reaches far ahead
             for s in stands:
                 come, gone = np.interp((s[2] - rest - (.35 if side < 0 else .6) * legs.long, s[2] - rest + .6 * legs.long), x, phase)
@@ -269,7 +338,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             stands = [s for s in stands if s[0] < phase[-1] - .1]
             stands[-1][1] = 99
             if stands[-1][2] < x[-1] + rest - (.02 if stiff else .25) * legs.long:  # one more step, or it halts with a leg far behind
-                stands[-1][1] = min(phase[-1] - .2, stands[-1][0] + g["down"])
+                stands[-1][1] = min(phase[-1] - .2, stands[-1][0] + down)
                 stands.append([phase[-1], 99, 0])
             stands[-1][2] = x[-1] + rest  # straight below the hip
         steps[name] = stands, now
@@ -280,10 +349,11 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
         j = max(j for j, s in enumerate(stands) if s[0] <= f)
         return j, (f - stands[j][1]) / (stands[j + 1][0] - stands[j][1]) if f > stands[j][1] or j == 0 and now[1] else None
 
-    sway = strong * g["tip"][0] * _wave(phase, g["tip"][1])
+    sway, roll = (strong * g[k][0] * _wave(phase, g[k][1]) for k in ("tip", "roll"))
     if was:  # goes over from the gait before
         mix = _soft(np.clip(np.arange(n + 1) / max(n_in, 6), 0, 1))
-        sway = was["sway"] + (sway - was["sway"]) * mix
+        sway, roll = was["sway"] + (sway - was["sway"]) * mix, was["roll"] + (roll - was["roll"]) * mix
+    ready = mix if was and "game" in was else np.ones(n + 1)  # out of a stiff ride the knees only begin to bend
     if stiff:
         high, tip = np.full(n + 1, -legs.long, float), sway  # the lowest hoof carries it
     elif quick:
@@ -294,10 +364,30 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             high = was["hips"][0] + (high - was["hips"][0]) * mix
         hips = high[None]
     else:
-        # how high the hips are over the ground, of the hind legs and of the front legs; the body tips with them. Where the knee points forwards a leg stands straight and carries the body over its hoof; a hock gives way
+        # how high the hips are over the ground, of the hind legs and of the front legs; the body tips with them. Where the knee points forwards a leg stands straight and carries the body over its hoof; a hock gives way, and with ACTION every leg
         ends = [[q for q in legs.legs if (q[1][0] > 0) == front] for front in (False, True)] if legs.hang else [legs.legs]
-        base = []
-        for e, ((_, _, upper, lower, side, sole), *_) in enumerate(ends):
+        base, slide = [], np.outer(g["slide"], np.ones(n + 1))
+        if was:
+            slide = was["slide"] + (slide - was["slide"]) * mix
+        if acts and "hops" not in g:
+            def path(joint, phase, much=1):
+                """Where a hip is when the body goes up and down and tips: forwards, up, and how far it tips."""
+                t, often = np.radians(much * g["tip"][0] * _wave(phase, g["tip"][1])), g["hop"][1]
+                return joint[0] * np.cos(t) + joint[1] * np.sin(t), legs.at[1] + joint[1] * np.cos(t) - joint[0] * np.sin(t) + much * g["hop"][0] * legs.long / 11 * _wave(phase * often, g["hop"][2] * often), t
+            low = []  # how far that is higher than a straight leg reaches, for as long as its hoof stands: so much lower the whole body goes
+            for (name, joint, *leg), first in zip(legs.legs, g["feet"]):
+                for u in np.linspace(0, 1, 9):
+                    fore, up, t = path(joint, first + g["down"] * u)
+                    high, swing = _stand(stride * g["down"] * (g["ahead" if leg[2] < 0 else "reach"] - u) + joint[0] - fore, 0, *leg)
+                    low.append(up - high + _tuck(math.radians(swing) + t, leg[3], *tops[name]))
+        for e, ((name, joint, upper, lower, side, sole), *_) in enumerate(ends):
+            if "hops" in g:
+                begins, lasts, up = g["hops"][e]
+                base.append(legs.long - slow * g["low"] + strong * up * np.sin(np.pi * np.minimum(1, (phase - begins) % 1 / lasts)))
+                continue
+            if acts:
+                base.append(path(joint, phase, strong)[1] - slow * (max(low) + g["low"]))
+                continue
             (part, *hop), long = g["hind"], upper + lower
             if side > 0:
                 part, hop = _stand(stride * g["down"] / 2, 0, upper, lower, side, sole)[0] / long, g["hop"] if e else hop
@@ -309,45 +399,104 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             if not legs.hang:
                 return sway
             (_, a, *_), (_, b, *_) = ends[0][0], ends[1][0]
-            return np.degrees(np.arcsin((b[1] - a[1] - hips[1] + hips[0]) / (b[0] - a[0])))
+            across, down = b[0] - a[0], a[1] - b[1]
+            return np.degrees(np.arcsin((hips[0] - hips[1]) / math.hypot(across, down)) - math.atan2(down, across))
+
+        def away(joint, place, at, t):
+            """How far a hoof is before the hip at a phase, with the body tipped by t."""
+            return place - spot(at) - legs.at[0] - (joint[0] * math.cos(t) + joint[1] * math.sin(t) if legs.hang else joint[0])
+
+        if acts:  # in a halt, or from one gait to the next, a hoof may stand further away than in a steady ride: then the body goes down a little more, but not where it comes to rest, or it jumps up in the last frame
+            tip, over = tipped(), np.zeros(n + 1)
+            for name, joint, *leg in legs.legs:
+                for i, f in enumerate(phase):
+                    j, u = step(name, f)
+                    if u is None:
+                        t = math.radians(tip[i])
+                        high, swing = _stand(away(joint, steps[name][0][j][2], f, t), 0, *leg)
+                        over[i] = max(over[i], base[int(joint[0] > 0), i] - high * (1 - .04 * (1 - slow[i]) * loose[i] ** 2) + _tuck(math.radians(swing) + t, leg[3], *tops[name]))
+            for much in (np.max, np.mean):
+                over = much(np.lib.stride_tricks.sliding_window_view(np.pad(over, 3, "edge"), 7), 1)
+            hips = base = base - over
 
         def stand(leg, e, place, at):
             """How high the hip is, and the angles of both halves of a leg that stands there at that phase."""
-            _, joint, *more = leg
-            t, high, free = (float(np.interp(at, phase, v)) for v in (np.radians(tip), base[e] + (hips[e] - base[e]) * loose, loose))
-            far = place - spot(at) - legs.at[0] - (joint[0] * math.cos(t) + joint[1] * math.sin(t) if legs.hang else joint[0])
-            if more[2] > 0:
-                bend, free = 0, 0
-            else:
-                high, swing, bend = _leg(far, high, *more)
-            if free < 1:
-                bend *= free
-                high, swing = _stand(far, bend, *more)
-            return high, np.array((swing, swing - more[2] * bend))
+            name, joint, *more = leg
+            t, hip, free = (float(np.interp(at, phase, v)) for v in (np.radians(tip), base[e] + (hips[e] - base[e]) * loose, loose))
+            if more[2] > 0 and not acts:
+                free = 0
+            far = away(joint, place, at, t)
+            if legs.kind in BENDS:
+                def bent(bend):
+                    """How far up its hip is in the body and how it swings when it stands there with that bend, and whether that leaves a gap."""
+                    up = 0
+                    for _ in range(4):
+                        high, swing = _stand(far - up * math.sin(t), bend, *more)
+                        up = (high - hip) / math.cos(t)
+                    return up, swing, _tuck(math.radians(swing) + t, more[3], *tops[name]) > up
+                low, bend = 0, free * bends[0] * min(1, max(0, far / legs.long / .45))  # only where it reaches forwards
+                while bent(bend)[2] and bend - low > .1:
+                    half = (low + bend) / 2
+                    low, bend = (low, half) if bent(half)[2] else (half, bend)
+                up, swing, _ = bent(bend)
+                return hip, np.array((swing, swing - more[2] * bend)), up
+            def put(up):
+                """The leg when its hip is that much further up in the body."""
+                there = far - up * math.sin(t)
+                high, swing, bend = (_reach if acts else _leg)(there, hip + up * math.cos(t), *more) if free else (0, 0, 0)
+                if free < 1:
+                    bend *= free
+                    high, swing = _stand(there, bend, *more)
+                return high - up * math.cos(t), swing, bend
+            up, top = 0, tops[name]
+            if deep := free * float(np.interp(at, phase, slide[e])) * (more[0] + more[1]):
+                up = deep * (1 - math.exp(-max(0, _stand(far, 0, *more)[0] - hip) / deep))
+            if acts and _tuck(math.radians(put(up)[1]) + t, more[3], *top) > up:
+                low, up = up, _tuck(math.pi / 2, more[3], *top)
+                for _ in range(12):  # the higher the hip, the less the leg is turned: halve the range until both fit
+                    half = (low + up) / 2
+                    low, up = (half, up) if _tuck(math.radians(put(half)[1]) + t, more[3], *top) > half else (low, half)
+            high, swing, bend = put(up)
+            return high, np.array((swing, swing - more[2] * bend)), up
+
+        def tuck(leg, angles, i, up=0):
+            return max(up, _tuck(math.radians(angles[0] + tip[i]), leg[-1], *tops[leg[0]])) if acts else 0
 
         def pose(leg, e, i):
             """The same for any leg in a frame, and how far through the air it is."""
             name, joint, upper, lower, side, sole = leg
             (stands, now), (j, u) = steps[name], step(name, phase[i])
             if u is None:
-                return *stand(leg, e, stands[j][2], phase[i]), 0
+                need, angles, up = stand(leg, e, stands[j][2], phase[i])
+                return need, angles, 0, up
             begins, broad = now[1] if j == 0 else 0, sole[1] - sole[0] >= lower  # begins: it was in the air already
             through, path = begins + (1 - begins) * u, SWING[g["swing"]][side > 0]
             much = min(1, max(.6, strong[i])) * (.6 if side > 0 and joint[0] < 0 or broad else 1)
             at = lambda u: much * np.array([np.interp(u, np.linspace(0, 1, len(path)), half) for half in zip(*path)])
-            lifts = now[2] if begins else stand(leg, e, stands[j][2], stands[j][1])[1]
-            lands = stand(leg, e, stands[j + 1][2], stands[j + 1][0])[1]
-            angles = at(through) + (lifts - at(begins)) * _soft(max(0, 1 - 1.5 * u)) + (lands - at(1)) * _soft(max(0, 1.5 * u - .5))
+            lifts, high = now[2:] if begins else stand(leg, e, stands[j][2], stands[j][1])[1:]
+            lands, deep = stand(leg, e, stands[j + 1][2], stands[j + 1][0])[1:]
+            off, on, flat = _soft(max(0, 1 - 1.5 * u)), _soft(max(0, 1.5 * u - .5)), math.cos(math.radians(tip[i]))
+            angles, high = at(through) + (lifts - at(begins)) * off + (lands - at(1)) * on, high * off + deep * on
+            if acts:
+                angles[1] = max(angles) if side < 0 else min(angles)  # no knee bends the other way
             # it may not drag its hoof over the ground: then the hock goes further back, or a front leg folds further and later lifts its knee, or, with the broad foot of a pig, the knee comes up while the foot hangs down
             up, down, less = (-60, 0, 0) if side < 0 else (60, 0, 1) if broad else (60 * _soft(through), 60 * _soft(through) - 60, 0)
-            lift = g["lift"] * legs.long * (math.sin(math.pi * through) if side < 0 else .4 * math.sin(math.pi * through) ** .5)
+            if acts and side < 0 and angles[0] > 0:  # with its upper half forwards already that would make it longer first
+                part = min(1, angles[0] / 20)
+                up, down = -60 * (1 - part), 40 * part
+            lift = ready[i] * g["lift"] * legs.long * (math.sin(math.pi * through) if side < 0 else .4 * math.sin(math.pi * through) ** .5)
             for d in np.linspace(0, 1, 31):
                 clear = angles + d * np.array((up, down - less * angles[1]))
-                if _tall(clear, upper, lower, sole) + lift < hips[e, i] + .01 + .03 * legs.long * (1 - slow[i]):  # at a slow step the body may rise a little instead, or the hoof snaps
+                if _tall(clear, upper, lower, sole) + lift < hips[e, i] + tuck(leg, clear, i, high) * flat + .01 + .03 * legs.long * (1 - slow[i] * ready[i]):  # at a slow step the body may rise a little instead, or the hoof snaps
                     break
+            if legs.kind in BENDS:  # neither: it only slides up as far as it has to
+                half = min(max(0, side * (angles[0] - angles[1])), bends[1]) / 2 * side
+                clear = np.array((angles.mean() + half, angles.mean() - half))
+                high = max(high, (_tall(clear, upper, lower, sole) + lift - hips[e, i]) / flat)
             straight = (1 - loose[i]) * (1 - math.sin(math.pi * through ** .8)) * (clear[0] - clear[1]) / 2
             clear = clear + (-straight, straight)
-            return _tall(clear, upper, lower, sole) + lift * min(1, 2 * loose[i]) - .01, clear, through
+            high = tuck(leg, clear, i, high)
+            return _tall(clear, upper, lower, sole) - high * flat + lift * min(1, 2 * loose[i]) - .01, clear, through, high
 
         for _ in range(3):  # how far the body tips depends on how high the legs carry it, and the other way round
             tip, need = tipped(), base.copy()
@@ -356,7 +505,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                     need[e] = np.maximum(need[e], [pose(leg, e, i)[0] for i in range(n + 1)])
             hips = need.copy()
             hips[:, 1:-1] = np.maximum(need[:, 1:-1], (need[:, 2:] + 6 * need[:, 1:-1] + need[:, :-2]) / 8)
-            if not stop:
+            if not stop and not acts:
                 hips[:, -1] = np.maximum(need[:, -1], need[:, -3:].mean(1))
         tip = tipped()
         c, s = np.cos(np.radians(tip)), np.sin(np.radians(tip))
@@ -386,12 +535,25 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                     need, swing = _stand(far, bend, upper, lower, side, sole)
                     rise[i] = max(rise[i], need + up * loose[i] - hip)
                 angles, through = np.array((swing, swing - side * bend)), up * (up >= .05)  # through: here how high
+                if ready[i] < 1:
+                    angles = np.array(now[2]) * (1 - ready[i]) + angles * ready[i]
+                    rise[i] = max(rise[i], _tall(angles, upper, lower, sole) - hip - was["lifted"][name] * (1 - ready[i]))
             else:
-                need, angles, through = pose(leg, e, i)
+                need, angles, through, up = pose(leg, e, i)
                 rise[i] = max(rise[i], need - hips[e, i])
-            bend = max(0, side * (angles[0] - angles[1]))
-            mob[name].key(frame + i, "linear" if i < n else "instant", rot_x=float(-angles[0] - (tip[i] if legs.hang else 0)), bend_angle_x=float(-bend if name in legs.other else bend))
-        hooves[name] = place - x[-1], through, angles
+            bend, swing = max(0, side * (angles[0] - angles[1])), angles[0] + (tip[i] if legs.hang else 0)
+            more, ease = {"pos_x": -.1 * float(loose[i]) * math.copysign(1, legs.parts[name]["position"][0]), "pos_z": float(up)} if real and acts else {}, "linear" if i < n else "instant"  # a little inwards: a cow's leg is flush with its body, and both faces would flicker
+            if was and "game" in was and not (real and acts):  # its legs were lifted
+                more = {"pos_z": was["lifted"][name] * (1 - float(mix[i]))}
+            if roll.any():  # the body rolls, but its legs stay upright and where they are
+                aside, below, r = legs.parts[name]["position"][0], joint[1], math.radians(roll[i])
+                more = dict(pos_x=aside * (math.cos(r) - 1) + (below + up) * math.sin(r), pos_z=(below + up) * math.cos(r) - aside * math.sin(r) - below, rot_y=-roll[i])
+            if name in legs.turned:  # but not where it stands still and straight: from there on its keys are as usual
+                still = i == 0 and v0 == 0 or i == n and stop
+                more["rot_z"], swing = (0, swing) if still else (180, -swing)
+                ease = "instant" if still or i == n - 1 and stop else ease  # turned at once
+            mob[name].key(frame + i, ease, rot_x=float(-swing), bend_angle_x=float(-bend if name in legs.other else bend), **more)
+        hooves[name] = place - x[-1], through, angles, up if real else 0
         if on:
             for a, _, _ in stands:
                 if 0 < a < phase[-1] - .02:  # not the last little step, all four at once
@@ -403,9 +565,9 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
         at = here + way / np.linalg.norm(way) * x[i] * big
         hop = {"pos_z": float(high[i])}  # legs that don't hang on the body only go up and down with the whole mob
         mob.key(frame + i, ease, pos_x=float(at[0]), pos_y=float(at[1]), rot_z=face, **({} if legs.hang else {"pos_z": ground + hop["pos_z"] * big}))
-        mob[legs.trunk].key(frame + i, ease, rot_x=float(tip[i]), **(hop if legs.hang else {}))
+        mob[legs.trunk].key(frame + i, ease, rot_x=float(tip[i]), **(hop if legs.hang else {}), **({"rot_y": float(roll[i])} if roll.any() else {}))
     _follow(mob, legs, frame, g, phase, strong, tip, was)
-    mob.going = dict(frame=frame + n, speed=0 if stop else float(speed[-1]), ground=ground, sway=float(sway[-1]), hips=None if stiff else hips[:, -1:], hooves=hooves)
+    mob.going = dict(frame=frame + n, speed=0 if stop else float(speed[-1]), ground=ground, sway=float(sway[-1]), roll=float(roll[-1]), hips=None if stiff else hips[:, -1:], slide=slide[:, -1:] if real else 0, hooves=hooves)
     mob.strides = getattr(mob, "strides", {}) | {frame + i: (gait, float(phase[i]), float(min(1, strong[i]))) for i in range(n + 1)}
     return frame + n
 
@@ -418,14 +580,115 @@ def _follow(mob, legs, frame, g, phase, strong, tip, was):
     if lead in mob.parts and lead != legs.trunk:
         much = 1 if legs.kind == "horse" else .35
         values[lead] = dict(rot_x=strong * (out + nod * _wave(phase * often, when * often)) * much - tip * (.3 if lead == "neck" else .8))
+        if "held" in g:
+            values[lead] = dict(rot_x=-g["held"][1] * tip, pos_z=np.minimum(strong, 1) * g["held"][0])
     if "tail" in mob.parts:
         up, wag = g["tail"]
-        values["tail"] = dict(rot_x=strong * (up + wag * _wave(phase, .6)), bend_angle_x=strong * (wag * 1.6 * _wave(phase, .85)))
+        values["tail"] = dict(rot_x=strong * (up + wag * _wave(phase, .6)), bend_angle_x=strong * (wag * 1.6 * _wave(phase, .85)), **({"rot_z": 0 * phase} if was and "game" in was else {}))
     for part, tracks in values.items():
         before = dict(mob[part].last) if was else {}
         for i in range(len(phase)):
             mix = min(1, i / 8) if was else 1
             mob[part].key(frame + i, "linear" if i < len(phase) - 1 else "instant", **{k: float(before.get(k.upper(), 0) * (1 - mix) + v[i] * mix) for k, v in tracks.items()})
+
+
+def _curve(marks, t):
+    """The game's curve through its keys (Catmull-Rom). Before the first and after the last one nothing moves."""
+    at, v = np.array(marks, float).T
+    i = np.clip(np.searchsorted(at, t, "right") - 1, 0, len(at) - 2)
+    u = np.clip((t - at[i]) / (at[i + 1] - at[i]), 0, 1)
+    a, b, c, d = (v[np.clip(i + k, 0, len(v) - 1)] for k in (-1, 0, 1, 2))
+    return b + u / 2 * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * b - a - 3 * c + d)))
+
+
+def _as_in_game(mob, frame, spots, speed, v0, was, stop, face, ground, on, volume):
+    """Key a ride as Minecraft does it, from where the mob is in every frame and how fast it goes: the legs swing as sticks, right hind with left front, and slide over the ground; the body stays level."""
+    legs, n, big, camel = mob.legs, len(speed), mob.last.get("SCA_Z", 1), mob.legs.kind == "camel"
+    full, soon, beat = (.45, .17, 1 / 18) if camel else (.3, .347, .5552 / (2 * math.pi))  # how the swing goes with the speed, how soon it follows, strides a frame
+    hind, front = (-28.6, -45.8) if legs.kind == "horse" else (80.2, 80.2)
+
+    def leg(name, at, much):
+        """How far back a leg swings, and how far it is lifted."""
+        if camel:
+            side, end, _ = name.split("_")
+            return [_curve(marks, (at + (side == "left") / 2) % 1) * np.minimum(1, 2.5 * much) for marks in PACING[end]]
+        return (front if "front" in name else hind) * (1 if name in ("right_back_leg", "left_front_leg", "right_leg") else -1) * much * _wave(at, 0), 0 * at
+
+    if was and "game" in was:
+        much, at = was["game"]
+    else:
+        much, at = min(1, full * v0), 0
+        if was:  # at the moment of a stride that fits its legs best
+            at = min(np.arange(0, 1, .05), key=lambda at: sum((leg(name, at, much)[0] + a[0]) ** 2 for name, (_, _, a, _) in was["hooves"].items()))
+    much, at = [much], [at]
+    for v in speed:
+        much.append(much[-1] + soon * (min(1, full * v) - much[-1]))
+        at.append(at[-1] + beat * much[-1])
+    much, at = np.array(much), np.array(at, float)
+    if stop:
+        much[-1] = 0
+    mix = _soft(np.minimum(1, np.arange(n + 1) / 8)) if was and "game" not in was else np.ones(n + 1)  # out of a ride with knees
+    before = lambda part, k: float(mob[part].last.get(k, 0)) * (1 - mix)
+    tip, roll = before(legs.trunk, "ROT_X"), before(legs.trunk, "ROT_Y")
+    high = before(legs.trunk, "POS_Z") if legs.hang else (mob.last.get("POS_Z", 0) - ground) / big * (1 - mix)
+    strong = np.minimum(1, 2.5 * much)
+    if camel:
+        roll = roll + mix * strong * _curve(PACING["body"], at % 1)
+    hooves, lifted, top = {}, {}, max(min(1, full * GAME[legs.kind][-1]), much.max())
+    for name, joint, upper, lower, side, sole in legs.legs:
+        back, lift = leg(name, at, much)
+        angles = -np.outer(mix * back, (1, 1)) + (np.outer(1 - mix, was["hooves"][name][2]) if was else 0)
+        if was:  # its knees straighten, but no leg turns faster than it swings in the game at a gallop
+            angles[0], most = was["hooves"][name][2], abs(np.diff(leg(name, np.arange(60) * beat * top, top)[0])).max()
+            for i in range(n):
+                angles[i + 1] = angles[i] + np.clip(angles[i + 1] - angles[i], -most, most)
+        bent = np.nonzero(abs(angles[:, 0] - angles[:, 1]) > 1e-6)[0].max(initial=-1)  # the last frame with a bent knee
+        aside, up, turn = (before(name, k) for k in ("POS_X", "POS_Z", "ROT_Y"))
+        for i in range(n + 1):
+            t = math.radians(tip[i]) * legs.hang
+            hip = legs.at[1] + high[i] + joint[1] * math.cos(t) - joint[0] * math.sin(t)
+            up[i] = max(up[i] + mix[i] * lift[i], (_tall(angles[i], upper, lower, sole) - hip) / math.cos(t))  # up into the body, or the edge of its hoof goes into the ground
+            bend, swing, turned = max(0, side * (angles[i, 0] - angles[i, 1])), angles[i, 0] + (tip[i] if legs.hang else 0), name in legs.turned and i <= bent
+            mob[name].key(frame + i, "linear" if i < n and not (turned and i == bent) else "instant", rot_x=float(swing if turned else -swing), rot_y=float(turn[i]), rot_z=180 if turned else 0, bend_angle_x=float(-bend if name in legs.other else bend), pos_x=float(aside[i]), pos_z=float(up[i]))
+        (a, b), most = angles[-1], 22.5 if camel else abs(front if "front" in name else hind)
+        place = legs.at[0] + joint[0] + upper * math.sin(math.radians(a)) + lower * math.sin(math.radians(b))
+        air = legs.long * (1 - math.cos(math.radians(a))) if legs.kind in QUICK else .33 + .27 * a / most  # the next ride takes it for a leg in the air, with time enough to come down
+        hooves[name], lifted[name] = (place, air * (air >= .05), (float(a), float(b)), float(up[-1]) if legs.kind in ACTION else 0), float(up[-1])
+    wave, lead = _wave(at, 0), "neck" if "neck" in legs.parts else "head"
+    tracks = {"tail": dict(rot_x=43 * much if legs.kind == "horse" else 16 * strong * camel, rot_z=80.2 * much * wave if legs.kind == "wolf" else 21 * strong * wave * camel, bend_angle_x=0 * at)}
+    if lead != legs.trunk:
+        tracks[lead] = dict(rot_x=8.6 * much * _wave(1.2008 * at, 0) * (much > .2) if legs.kind == "horse" else 2.5 * strong * _wave(2 * at, 0) * camel, pos_z=0 * at)
+    for part, track in tracks.items():
+        if part in mob.parts:
+            now = {k: before(part, k.upper()) + mix * v for k, v in track.items()}
+            for i in range(n + 1):
+                mob[part].key(frame + i, "linear" if i < n else "instant", **{k: float(v[i]) for k, v in now.items()})
+    for i in range(n + 1):
+        ease = "linear" if i < n else "instant"
+        mob.key(frame + i, ease, pos_x=float(spots[i, 0]), pos_y=float(spots[i, 1]), rot_z=face, **({} if legs.hang else {"pos_z": ground + float(high[i]) * big}))
+        mob[legs.trunk].key(frame + i, ease, rot_x=float(tip[i]), rot_y=float(roll[i]), **({"pos_z": float(high[i])} if legs.hang else {}))
+    if on:
+        first = 0 if camel else .25  # whenever a pair of legs comes down
+        for k in range(math.ceil((at[0] - first) * 2), math.floor((at[-1] - first) * 2) + 1):
+            f = float(np.interp(first + k / 2, at, np.arange(n + 1)))
+            if f < n and speed[int(f)]:
+                mob.p.sound(f"minecraft:{on if '/' in on else 'step/' + on}{k % 4 + 1}", round(frame + f), volume)
+    hips = [[0.]] if legs.kind in QUICK else [[legs.at[1] + next(q[1][1] for q in legs.legs if (q[1][0] > 0) == front)] for front in ((False, True) if legs.hang else (False,))]
+    mob.going = dict(frame=frame + n, speed=0 if stop else float(speed[-1] / big), ground=ground, sway=float(tip[-1]), roll=float(roll[-1]), hips=np.array(hips) + high[-1], slide=np.zeros((2, 1)), hooves=hooves, lifted=lifted, game=(float(much[-1]), float(at[-1])))
+    mob.strides = getattr(mob, "strides", {}) | {frame + i: ("walk", float(at[i]), 0.) for i in range(n + 1)}  # who sits on it sits still
+    return frame + n
+
+
+def _row(mob, frame, n, speed):
+    """A spider's legs as in the game: straight, left and right the same at the same time, like oars. The two pairs before go by the sine, the two behind by the cosine."""
+    much = min(1, .3 * speed)
+    for m, names in ((1, (1, 2, 3, 4)), (-1, (8, 7, 6, 5))):
+        for number, way, first in zip(names, (1, -1, -1, 1), (.25, .25, 0, 0)):
+            for i in range(n + 1):
+                at = .5552 * much * i / (2 * math.pi)
+                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", rot_y=float(m * 22.9 * much * abs(_wave(at, .25 - first))), rot_z=float(-m * way * 22.9 * much * _wave(2 * at, first)), bend_angle_y=0)
+    for part in ("body", "head"):
+        mob[part].key(frame, "instant", rot_z=0)
 
 
 def _scuttle(mob, parts, frame, n, speed):
@@ -452,12 +715,14 @@ def _scuttle(mob, parts, frame, n, speed):
         mob["head"].key(frame + i, "linear", rot_z=-sway)
 
 
-def cycle(mob, frame, to, speed=None, gait="walk"):
-    """For mobs without such legs: a spider, or Mine-imator's own cycle for a ghast and others, from where the mob is to the point `to` (x, y or x, y, z). speed: units a frame; 2.6 is a spider that runs. Returns the frame when it is there."""
+def cycle(mob, frame, to, speed=None, gait="walk", stiff=False):
+    """For mobs without such legs: a spider, or Mine-imator's own cycle for a ghast and others, from where the mob is to the point `to` (x, y or x, y, z). speed: units a frame; 2.6 is a spider that runs. stiff=True: a spider's straight legs as in the game, where they slide. Returns the frame when it is there."""
     kind, parts, _ = body_of(mob)
     f = assets_dir() / f"models/character/loops/{kind}_{gait}.miframes"
     if not f.is_file():
         raise ValueError(f"Mine-imator has no {gait} for a {kind}")
+    if stiff and kind != "spider":
+        raise ValueError(f"no stiff legs for a {kind} here: ride() has them, and Mine-imator's own cycle is stiff already")
     d = json.loads(f.read_text(encoding="utf-8-sig"))
     here = np.array([mob.last.get(f"POS_{a}", 0) for a in "XYZ"], float)
     goal = np.array((*to, here[2])[:3], float)
@@ -466,7 +731,8 @@ def cycle(mob, frame, to, speed=None, gait="walk"):
         at = goal if i else here
         mob.key(f, "instant" if i else "linear", **{f"pos_{a}": float(v) for a, v in zip("xyz", at)}, rot_z=math.degrees(math.atan2(*(goal - here)[:2])))
     if kind == "spider":
-        _scuttle(mob, parts, frame, n, float(np.linalg.norm(goal - here)) / n / mob.last.get("SCA_Z", 1))
+        far = float(np.linalg.norm(goal - here)) / n
+        _row(mob, frame, n, far) if stiff else _scuttle(mob, parts, frame, n, far / mob.last.get("SCA_Z", 1))
         return frame + n
     steps = {}
     for q in d["keyframes"]:

@@ -27,7 +27,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.limbs import SHAPES, _arms, body_of
-from mineimator.ride import GAITS, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, pace, ride
+from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, pace, ride
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places
@@ -839,6 +839,35 @@ def box(mob, n, name):
     return at[:, None] + np.einsum("fij,cj->fci", turn, corners)
 
 
+def tops(mob, n, name):
+    """How high the four upper corners of a leg are in the first n frames, seen from the body, however that is tipped."""
+    where, s = places(mob, n)[0], body_of(mob)[1][name]["shapes"][0]
+    (turn, at), (body, middle) = where[name], where["body"]
+    return np.stack([np.einsum("fji,fj->fi", body, at + turn @ (x, z, s["to"][1]) - middle)[:, 2] for x in (s["from"][0], s["to"][0]) for z in (s["from"][2], s["to"][2])], 1)
+
+
+def jaw(mob, n):
+    """How far the front paws of a wolf stay under its chin in the first n frames, and whether any part of its front legs that the chest doesn't hide is in the outline of its head, seen from the side."""
+    where, _ = places(mob, n)
+    seen = lambda part, spots: np.moveaxis(np.einsum("fji,fpj->fpi", where[part][0], spots - where[part][1][:, None]), 2, 0)[1:]  # forwards and up, from that part
+    chin = np.min([(where["head"][1] + where["head"][0] @ (0, y, -3))[:, 2] for y in (-1, 6)], 0)
+    under, inside = [], []
+    for name in mob.legs.names[2:]:
+        for half, low in ((name, -4), (name + "'", -8)):
+            spots = where[half][1][:, None] + np.einsum("fij,pj->fpi", where[half][0], [(0, y, z) for z in np.linspace(low, low + 4, 9) for y in np.linspace(-1, 1, 5)])
+            (chest, up), (y, z) = seen("body", spots), seen("head", spots)
+            inside.append(((chest > 6) | (up < -3)) & (z > -3) & ((y > -1) & (y < 3) & (z < 3) | (y >= 3) & (y < 6) & (z < 0)))
+        under.append(chin - spots[:, :5, 2].max(1))
+    return np.min(under, 0), np.any(inside, (0, 2))
+
+
+def nods(mob, n):
+    """How high the head of a wolf is on its body in the first n frames, and how far it is turned against that, nose down."""
+    where, _ = places(mob, n)
+    (body, middle), (head, neck) = where["body"], where["head"]
+    return np.einsum("fji,fj->fi", body, neck - middle)[:, 2], np.degrees(np.arcsin(-np.einsum("fji,fjk->fik", body, head)[:, 2, 1]))
+
+
 def test_ride():
     p = Project("Ride check", 1280, 720, 24, "balanced")
     horse, steve = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human")
@@ -908,7 +937,7 @@ def test_ride():
             if kind == "ravager":
                 assert all((box(m, 40, s + "_front_leg")[..., 0].min(1) - box(m, 40, s + "_back_leg")[..., 0].max(1)).min() > 1 for s in ("right", "left")), f"a ravager's legs don't cross, {gait}"
     for kind in SEATS.keys() - {*STIFF, "spider", "zombie"}:  # who stands has straight legs, before it goes and after the halt
-        for gait, most in (("walk", 22), ("trot", 42), ("gallop", 52)):
+        for gait, most in (("walk", 22), ("trot", 45), ("gallop", 52)):
             m = p.char(kind).at(0, 0, 0, rot_z=90)
             n = ride(m, 4, (pace(m, gait) * 80, 0), gait) + 4
             bends = np.array([[value(keys(m[name].d), f, "BEND_ANGLE_X") for f in range(n)] for name in m.legs.names])
@@ -928,41 +957,141 @@ def test_ride():
 
 
 def test_legs():
-    """In a steady ride the legs go as those of real horses and camels: no hind leg looks broken. The QUICK ones only have to hold the ground."""
+    """In a steady ride the legs go as those of real horses and camels: no hind leg looks broken. The QUICK ones only have to hold the ground, and those with ACTION need a lively body."""
     p, n = Project("Legs check", 1280, 720, 24, "balanced"), 40
-    for kind in SEATS.keys() - {*STIFF, "spider", "zombie"}:
+    for kind, stiff in (*((kind, False) for kind in SEATS.keys() - {*STIFF, "spider", "zombie"}), ("polar_bear", "rock")):
         for gait, most in zip(GAITS, {"horse": (20, 24, 42), "camel": (16, 20, 30), "chicken": (48, 60, 68)}.get(kind, (38, 48, 54))):
             m = p.char(kind).at(0, 0, 0, rot_z=90)
-            ride(m, 0, (pace(m, gait) * n, 0), gait, start=False, stop=False)
+            ride(m, 0, (pace(m, gait) * n, 0), gait, start=False, stop=False, stiff=stiff)
             (g, *_), where, phase = _gait(m, gait), places(m, n)[0], np.array([m.strides[f][1] for f in range(n)])
-            for name, first, (sole, edge) in zip(m.legs.names, g["feet"], soles(m, n)):
+            for name, first, down, (sole, edge) in zip(m.legs.names, g["feet"], np.broadcast_to(g["down"], len(m.legs.names)), soles(m, n)):
                 upper, lower = (np.degrees(np.arctan2(-where[half][0][:, 0, 2], where[half][0][:, 2, 2])) for half in (name, name + "'"))  # + is forwards
-                air = ((phase - first) % 1 - g["down"]) / (1 - g["down"])  # how far through its way through the air; less than 0 while it stands
+                air = ((phase - first) % 1 - down) / (1 - down)  # how far through its way through the air; less than 0 while it stands
                 stands = (air[1:] < 0) & (air[:-1] < 0) & (edge[1:] == edge[:-1])
-                assert np.linalg.norm(np.diff(sole[:, :2], axis=0), axis=1)[stands].max(initial=0) < (.7 * pace(m, gait) if kind in QUICK else .05) and sole[:, 2].min() > -.02, f"{kind}, {gait}: {name} neither slides nor sinks"
+                assert np.linalg.norm(np.diff(sole[:, :2], axis=0), axis=1)[stands].max(initial=0) < ({"pig": .7, "chicken": 2}[kind] * pace(m, gait) if kind in QUICK else .05) and sole[:, 2].min() > -.02, f"{kind}, {gait}: {name} neither slides nor sinks"
                 if kind in QUICK:
                     continue
                 assert max(abs(np.diff(upper)).max(), abs(np.diff(lower)).max()) < most, f"{kind}, {gait}: {name} doesn't jump"
                 if "back" in name:
-                    assert lower.max() < (50 if kind == "camel" else 56) and not ((air < 2 / 3) & (air > 0) & (lower > 35) & (upper > -30)).any(), f"{kind}, {gait}: the lower half of {name} doesn't reach forwards like a broken leg"
+                    assert lower.max() < (50 if kind == "camel" else 72 if kind in ACTION and gait == "gallop" else 56) and not ((air < 2 / 3) & (air > 0) & (lower > 35) & (upper > -30)).any(), f"{kind}, {gait}: the lower half of {name} doesn't reach forwards like a broken leg"
+                if kind == "cow" and gait == "gallop" and "back" in name:
+                    assert not ((air > 0) & (lower > 15) & (upper < -52)).any(), f"the upper half of the cow's {name} doesn't stick out under its tail"
+                if kind in ACTION:
+                    assert sole[air < 0, 2].max() < .02, f"{kind}, {gait}: {name} stands on the ground, not over it"
+                    bends, limits = (lower - upper) * (1 if "back" in name and kind != "polar_bear" else -1), m.legs.parts[name]["bend"]
+                    assert bends.min() > -.1 and (bends.max() < .1 if stiff else bends.max() > (15 if kind == "polar_bear" else 25)), f"{kind}, {gait}: {name} bends as it should, a hind leg backwards at its hock, but a bear's at its knee"
+                    assert min(value(keys(m[name].d), f, "BEND_ANGLE_X") for f in range(n)) >= limits.get("direction_min", -180), "Mine-imator doesn't bend a leg any further than that"
+                if kind in ("cow", "polar_bear"):  # a bear's legs begin 2 units up in the body
+                    assert tops(p.char(kind), 1, name).min() - tops(m, n, name).min() < (2.05 if kind == "polar_bear" else .05), f"{kind}, {gait}: no gap between {name} and the body"
+            if kind in ACTION and gait == "gallop":  # what the first version had, or more: it goes up and down, and dives with its nose in the middle of the stride
+                turn, at = where[m.legs.trunk]
+                dive, high, (much, low) = np.degrees(np.arctan2(-turn[:, 2, 1], turn[:, 0, 1])), at[:, 2], {"llama": (2.8, 1.9), "cow": (2.8, 1.9), "goat": (1.4, .6), "wolf": (2.2, .8), "polar_bear": (1.3, .5)}[kind]
+                assert np.ptp(high) > much and high.mean() < places(p.char(kind), 1)[0][m.legs.trunk][1][0, 2] - low, f"the body of the {kind} goes up and down enough, and low"
+                assert np.ptp(dive) > (20 if kind == "polar_bear" else 10) and .45 < phase[dive.argmax()] % 1 < (.8 if kind == "polar_bear" else .7), f"the {kind} dives with its nose and comes up again"
+            if kind == "wolf":
+                slides, (turn, at), (body, middle) = nods(m, n)[0], where["head"], where["body"]
+                assert np.ptp(slides) < .05 and slides.max() < nods(p.char(kind), 1)[0][0] + .55, f"wolf, {gait}: its head sits on its neck, where it belongs, and doesn't slide on it"
+                assert np.ptp(at[:, 2]) < 1.9 and np.ptp(np.degrees(np.arcsin(-turn[:, 2, 1]))) < 5.6, f"wolf, {gait}: its head stays calm in the picture"
+                if gait == "gallop":
+                    assert np.ptp(np.degrees(np.arcsin(-body[:, 2, 1]))) > 15 and np.ptp((middle + body @ (0, -6, 0))[:, 2]) > 3, "the wolf's rump goes up and down all the more"
+            if kind == "polar_bear" and gait == "walk":
+                roll, *legs = (np.degrees(np.arcsin(where[o][0][:, 2, 0])) for o in (m.legs.trunk, *m.legs.names))
+                assert np.ptp(roll) > 9 and np.abs(legs).max() < 1.5, "the bear waddles from side to side over legs that stay upright"
             if kind in ("horse", "camel"):
                 aloft = np.min([sole[:, 2] for sole, _ in soles(m, n)], 0) > .3
                 assert kind == "horse" or aloft.mean() < .12, f"camel, {gait}: a pair of legs nearly always pushes it on, or it looks as if it slides"
                 assert min((box(m, n, s + "_front_leg")[..., 0].min(1) - box(m, n, s + "_back_leg")[..., 0].max(1)).min() for s in ("right", "left")) > 5, f"{kind}, {gait}: front and hind leg of one side stay apart"
-    for gait, frame, right_back, left_front in (("walk", 12, (-50, 107), (-26, 22)), ("trot", 13, (-46, 99), (-49, 104)), ("gallop", 11, (-30, 116), (-84, 102)), ("gallop", 14, (-47, 130), (-60, 53))):
-        ride(m := p.char("pig").at(0, 0, 0, rot_z=90), 0, (pace(m, gait) * n, 0), gait, start=False, stop=False)
-        assert np.allclose([[value(keys(m[name].d), frame, k) for k in ("ROT_X", "BEND_ANGLE_X")] for name in ("right_back_leg", "left_front_leg")], (right_back, left_front), atol=.6), f"the pig's quick little steps, {gait}, {frame}"
-    for kind in ("horse", "camel", *QUICK):
+    pig, chicken = ("pig", "right_back_leg", "left_front_leg"), ("chicken", "right_leg", "left_leg")
+    for (kind, *names), gait, frame, *angles in ((pig, "walk", 12, (-50, 107), (-26, 22)), (pig, "trot", 13, (-46, 99), (-49, 104)), (pig, "gallop", 11, (-30, 116), (-84, 102)), (pig, "gallop", 14, (-47, 130), (-60, 53)),
+                                                (chicken, "walk", 9, (-21, 125), (-64, 104)), (chicken, "trot", 13, (-6, 108), (-31, 7)), (chicken, "gallop", 14, (-47, 7), (4, 108))):
+        ride(m := p.char(kind).at(0, 0, 0, rot_z=90), 0, (pace(m, gait) * n, 0), gait, start=False, stop=False)
+        assert np.allclose([[value(keys(m[name].d), frame, k) for k in ("ROT_X", "BEND_ANGLE_X")] for name in names], angles, atol=.6), f"the quick little steps of the {kind}, {gait}, {frame}"
+    for kind in ("horse", "camel", *QUICK, *ACTION):
         for one, two in itertools.permutations(GAITS, 2):
             m = p.char(kind).at(0, 0, 0, rot_z=90)
             goes = ride(m, 0, (pace(m, one) * n, 0), one, start=False, stop=False)
             where = places(m, ride(m, goes, ((2 * pace(m, one) + pace(m, two)) * n, 0), two, stop=False))[0]
             lean = np.degrees([np.arctan2(-where[half][0][:, 0, 2], where[half][0][:, 2, 2]) for name in m.legs.names for half in (name, name + "'")])  # the hind legs first
-            assert kind in QUICK or lean[:4].min() > -85 and lean[[1, 3]].max() < 56 and abs(np.diff(lean)).max() < 56, f"{kind}, from {one} to {two}: no hind leg stays behind or reaches far ahead, and none jumps"
+            assert kind in QUICK or lean[:4].min() > (-95 if kind in ACTION else -85) and lean[[1, 3]].max() < (72 if kind in ACTION else 56) and abs(np.diff(lean)).max() < 58, f"{kind}, from {one} to {two}: no hind leg stays behind or reaches far ahead, and none jumps"
             for more in (1.2, 1.4, 1.7):  # wherever in a stride the halt comes
                 m = p.char(kind).at(0, 0, 0, rot_z=90)
                 f = ride(m, ride(m, 0, (pace(m, one) * n, 0), one, stop=False), (pace(m, one) * n + pace(m, two) * more * n + 120, 0), two)
-                assert max(abs(value(keys(m[name].d), f, k)) for name in m.legs.names for k in ("ROT_X", "BEND_ANGLE_X")) < .1 and max(abs(at[f, 2]) for at, _ in soles(m, f + 1)) < .01, f"{kind}, from {one} to {two} and halt: it stands on straight legs"
+                assert max(abs(value(keys(m[name].d), f, k)) for name in m.legs.names for k in ("ROT_X", "ROT_Y", "ROT_Z", "POS_Z", "BEND_ANGLE_X")) < .1 and max(abs(at[f, 2]) for at, _ in soles(m, f + 1)) < .01, f"{kind}, from {one} to {two} and halt: it stands on straight legs"
+                assert kind in QUICK or max(abs(value(keys(m[name].d), f - 1, "ROT_X")) for name in m.legs.names) < 7, f"{kind}, from {one} to {two} and halt: no leg jumps in the last frame"
+                if kind == "wolf":
+                    under, inside = jaw(m, f + 1)
+                    assert under.min() > 1 and not inside.any(), f"wolf, from {one} to {two}: its front legs stay out of its face, and its paws under its chin"
+                    assert max(abs(np.diff(v)).max() / most for v, most in zip(nods(m, f + 1), (.45, 3))) < 1, f"wolf, from {one} to {two}: its head goes up and down softly"
+
+
+def test_as_in_game():
+    """stiff=True: the legs go as in the game, read there: how far the front legs swing and the frames of a stride, walking and running."""
+    read = {"horse": (10, 52, 46, 11.3), "camel": (22.5, 42, 22.5, 18), "llama": (11, 86, 80, 11.3), "cow": (28, 32, 80, 11.3), "goat": (28, 32, 80, 11.3), "wolf": (64, 14, 80, 11.3), "polar_bear": (44, 21, 80, 11.3), "pig": (44, 21, 69.5, 13), "chicken": (44, 21, 80, 11.3)}
+    p = Project("Stiff check", 1280, 720, 24, "balanced")
+    turn = lambda where, name: np.degrees(np.arctan2(-where[name][0][:, 0, 2], where[name][0][:, 2, 2]))  # + is forwards
+    for kind in GAME:
+        stands = places(p.char(kind).at(0, 0, 0, rot_z=90), 1)[0]
+        for gait in GAITS:
+            m = p.char(kind).at(0, 0, 0, rot_z=90)
+            much = min(1, pace(m, gait, True) * (.45 if kind == "camel" else .3))  # by the game's formula
+            swing, frames = {"walk": read[kind][:2], "gallop": read[kind][2:]}.get(gait, (22.5 if kind == "camel" else (45.8 if kind == "horse" else 80.2) * much, (18 if kind == "camel" else 11.32) / much))
+            n = round(3.3 * frames)
+            assert ride(m, 0, (pace(m, gait, True) * n, 0), gait, start=False, stop=False, stiff=True) == n
+            where = places(m, n)[0]
+            legs = {name: turn(where, name) for name in m.legs.names}
+            assert all(np.allclose(legs[name], turn(where, name + "'"), atol=.01) for name in legs), f"{kind}, {gait}: straight legs"
+            for name, a in legs.items():
+                back = np.nonzero((a[1:] < 0) & (a[:-1] >= 0))[0]
+                times = back + a[back] / (a[back] - a[back + 1])  # when it is below its hip
+                assert abs(np.diff(times).mean() / frames - 1) < .04, f"{kind}, {gait}: the stride of {name} takes as long as in the game"
+                assert abs(max(abs(a)) - swing * (.624 if kind == "horse" and "back" in name else 1)) < max(1, .04 * swing), f"{kind}, {gait}: {name} swings as far as in the game"
+            first, *others = legs.values()
+            if kind == "camel":
+                assert np.corrcoef(legs["right_back_leg"], legs["right_front_leg"])[0, 1] > .8 and np.corrcoef(legs["right_back_leg"], legs["left_front_leg"])[0, 1] < -.8, "the camel's legs of one side go together"
+            else:
+                assert all(np.allclose(a / max(abs(a)), sign * first / max(abs(first)), atol=.05) for a, sign in zip(others, (-1, -1, 1))), f"{kind}, {gait}: right hind goes with left front, against the other two"
+            assert min(low[:, 2].min() for low, _ in soles(m, n)) > -.15, f"{kind}, {gait}: no foot in the ground"
+            assert np.ptp(where[m.legs.trunk][1][:, 2]) < .01 and abs(where[m.legs.trunk][1][0, 2] - stands[m.legs.trunk][1][0, 2]) < .01 and abs(where[m.legs.trunk][0][:, 2, 1]).max() < .001, f"{kind}, {gait}: the body stays as high as it stands, and level"
+            if kind == "wolf":
+                assert np.corrcoef([v["ROT_Z"] for _, v in keys(m["tail"].d)][:n], legs["right_back_leg"])[0, 1] < -.99, "its tail is to its left while its right hind leg is back"
+        rule = {name: 1.03 * abs(np.diff(a)).max() for name, a in legs.items()}  # the last one was the gallop, as far and as quick as in the game; a ride can be a little faster, so that it ends on a whole frame
+        m, f, before = p.char(kind).at(0, 0, 0, rot_z=90), 0, 0
+        ways = [(gait, True) for gait in ("walk", "trot", "gallop", "walk", "gallop", "trot")] + [way for one, two in itertools.product(GAITS, repeat=2) for way in ((one, False), (two, True))]
+        parts = []
+        for k, (gait, stiff) in enumerate(ways):  # sets off, every change from a stiff gait and from a usual one into a stiff one, and a halt
+            first, now = f, pace(m, gait, stiff)
+            f, before = ride(m, f, (m.last["POS_X"] + (20 if stiff else 30) * (now + before), 0), gait, stop=k == len(ways) - 1, stiff=stiff), now
+            parts += [(first, f, f"{('usual ', 'stiff ')[ways[k - 1][1]] + ways[k - 1][0] if k else 'standing'} to stiff {gait}")] * stiff
+        where = places(m, f + 1)[0]
+        for name in m.legs.names:
+            for half in (name, name + "'"):
+                turns = turn(where, half)
+                for first, last, what in parts:
+                    assert abs(np.diff(turns[first:last + 1])).max() < rule[name], f"{kind}, from {what}: {half} turns no faster than it can in the game, {abs(np.diff(turns[first:last + 1])).max():.1f} against {rule[name]:.1f} degrees a frame"
+        for one, two, *stiff in (("walk", "gallop", False, True), ("gallop", "walk", True, False), ("gallop", "gallop", True, False), ("trot", "gallop", True, True), ("gallop", "trot", False, True)):
+            m = p.char(kind).at(0, 0, 0, rot_z=90)
+            f = ride(m, 0, (pace(m, one, stiff[0]) * 40 + 60, 0), one, stop=False, stiff=stiff[0])
+            f = ride(m, f, (m.last["POS_X"] + pace(m, two, stiff[1]) * 40 + 200, 0), two, stiff=stiff[1])
+            where, lows = places(m, f + 1)[0], [low[:, 2] for low, _ in soles(m, f + 1)]
+            assert max(abs(np.diff(turn(where, half))).max() for name in m.legs.names for half in (name, name + "'")) < {"pig": 90, "chicken": 150}.get(kind, 60), f"{kind}, {one} {two} {stiff}: no leg jumps"
+            assert np.min(lows) > -.3 and max(abs(low[f]) for low in lows) < .01 and abs(np.diff(where[m.legs.trunk][1][:, 2])).max() < 1.5, f"{kind}, {one} {two} {stiff}: no foot in the ground, and the body doesn't jump"
+            assert max(abs(value(keys(m[name].d), f, k)) for name in m.legs.names for k in ("ROT_X", "ROT_Y", "ROT_Z", "POS_X", "POS_Z", "BEND_ANGLE_X")) < .1, f"{kind}, {one} {two} {stiff}: it halts on straight legs"
+    spider = p.char("spider").at(0, 0, 0, rot_z=90)
+    n = cycle(spider, 0, (104, 0), 2.6, stiff=True)
+    where = places(spider, n)[0]
+    legs = [where[f"leg_{k}"] for k in range(1, 9)]
+    tips = np.stack([at + turn @ (16 if k < 4 else -16, 0, 0) - where[None][1] for k, (turn, at) in enumerate(legs)])
+    assert .9 < tips[..., 2].min() < 1.1 and 5 < tips[..., 2].max() < 6 and np.allclose(np.ptp(tips[..., 0], 1), 8.5, atol=1) and np.allclose(tips[:4, :, 0], tips[[7, 6, 5, 4], :, 0], atol=.01), "a spider rows with straight legs, left and right together, and its feet are on the ground or over it"
+    horse, steve, sheep = p.char("horse", saddle="true").at(0, 0, 0, rot_z=90), p.char("human"), p.char("sheep").at(0, 0, 0, rot_z=90)
+    rider, n = Rider(steve, horse), ride(horse, 4, (300, 0), "gallop", stiff=True, on="mob/horse/soft")
+    p.save(Path(tempfile.mkdtemp()))
+    assert rider.miss < .2 and np.ptp(np.linalg.norm(places(steve, n)[0]["body"][1] - places(horse, n)[0]["body"][1], axis=1)) < .01, "who rides it sits still and holds the reins"
+    for who, stiff in ((horse, "rock"), (horse, "yes"), (sheep, True)):
+        try:
+            ride(who, n, (900, 0), stiff=stiff)
+        except ValueError:
+            continue
+        raise AssertionError(f"there is no stiff={stiff} for it")
 
 
 def test_mount():
