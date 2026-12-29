@@ -67,7 +67,7 @@ Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures
 
 **Faces:** `PaintedFace(mob).pose(24, "scared")` gives almost every mob a face that feels and blinks, each with eyes of its own design. `depth=True` sinks eyes and mouth into the head and gives it lids. `.voice(40, "minecraft:mob/cow/say1")` opens the mouth as far as the sound is loud, `.say(40, "Who is there?")` makes mouth shapes for words. Animals keep their snout and get a jaw.
 
-![Twenty-five mobs, each with its own eyes and mouth](docs/mob-faces.jpg)
+![Twenty-five mobs, each with a face of its own](docs/mob-faces.jpg)
 
 Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 feelings:
 
