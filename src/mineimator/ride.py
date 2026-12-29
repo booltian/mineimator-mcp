@@ -7,7 +7,7 @@
     end = ride(horse, end, (900, 0), "gallop")           # goes over into a gallop, and comes to a halt there
     Rider(steve, horse, on=60, off=300)                  # or he walks up to it, gets on, and off again
 
-Every hoof stays where it lands until it is lifted. The time of the gaits is measured on Mine-imator's own cycles and on AnxiousCynic's gallop (youtube.com/watch?v=QOg4BtLUQoU), the way the legs swing on real horses and camels; the pig has quick little steps of its own.
+Every hoof stays where it lands until it is lifted. The time of the gaits is measured on Mine-imator's own cycles and on AnxiousCynic's gallop (youtube.com/watch?v=QOg4BtLUQoU), the way the legs swing on real horses and camels; pig and chicken have quick little steps of their own. stiff=True: Minecraft's own straight legs.
 """
 import json
 import math
@@ -252,7 +252,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
 
     start=False: it is on the move already, for a shot that begins in the middle of a ride. stop=False: it doesn't slow down at the end, for a cut or for the next ride(), which then goes on from there in any gait.
     on="grass": the sound of its steps, Minecraft's own ("stone", "wood", "gravel", "sand", "snow"), or of the mob itself, as "mob/horse/soft" or "mob/camel/step". Turn it (rot_z) before it sets off.
-    stiff=True: straight legs as in Minecraft itself, at the game's own speed: pace(mob, gait, True). stiff="rock": a polar bear on stiff legs that rocks as without. Ravager, strider and hoglin are always stiff.
+    stiff=True: straight legs as in Minecraft itself, at the game's own speed: pace(mob, gait, True). They swing out after it has stopped, and the frame it returns is after that. stiff="rock": a polar bear on stiff legs that rocks as without. Ravager, strider and hoglin are always stiff.
     """
     if gait not in GAITS:
         raise ValueError(f"no gait {gait!r}; there are {', '.join(GAITS)}")
