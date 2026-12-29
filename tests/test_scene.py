@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 import buildings
 from mineimator.background import find_button
@@ -140,6 +140,23 @@ def test_mouths():
             holes = np.array(f.paint(st, {}))[:, :, 3] == 0
             across = holes[f.rim * 20 + 8:-(f.rim * 20 + 8), holes.shape[1] // 2 + 13 * 2]  # a line down through the inner part of an eye and the side of the mouth
             assert across.any() and np.abs(np.diff(across.astype(int))).sum() == 4 or st["wide"] < .6, f"a {mob}, {mood}: some face between the eye and the mouth"
+    talk = {f"talking {o}": {**FEELINGS["shocked"], "open": o, "wide": wide, "teeth": teeth} for o, wide, teeth in ((.4, 1.3, "top"), (.8, 1.05, "top"), (.25, 1.05, "clench"))}
+    talk |= {"smiling between two sounds": {**FEELINGS["excited"], "open": 0, "wide": .85, "teeth": ""}, "bored and loud": {**FEELINGS["bored"], "open": 1, "wide": 1, "teeth": "top"}}
+    for mob, style, jaw in (("human", "horror", False), ("human", "comic", False), ("human", "comic", True), ("human", "pixel", False), ("human", "block", False), ("human", "screen", False), ("zombie", "own", False), ("villager", "comic", False), ("strider", "own", False)):
+        f = PaintedFace(p.char(mob), style, jaw=jaw)
+        f.style.update(glow="", marks="")
+        eyes, mouth = f.eyes, f._mouth
+        picture = lambda st: np.array(f.paint(st)).astype(int)
+        for mood, st in {**FEELINGS, **talk}.items():
+            st = {**st, **dict.fromkeys(("tear", "blush", "sweat", "vein", "shade"), 0)}
+            if st["open"] < .07 and mood in FEELINGS:
+                continue
+            whole, f._mouth = picture(st), lambda *a: None
+            shut, f.eyes = picture(st), []
+            blank, f.eyes, f._mouth = picture(st), eyes, mouth
+            eye, lips = (np.abs(a - b).max(2) > 30 for a, b in ((shut, blank), (whole, shut)))  # as drawn, with outlines, lashes and lips
+            near = np.array(Image.fromarray(eye).convert("L").filter(ImageFilter.MaxFilter(5))) > 0
+            assert (lips.any() or st["open"] < .07) and not (near & lips).any(), f"a {mob} in the style {style}, {mood}: skin between the eyes and the mouth"
     calm, chin = PaintedFace(p.char("human")), PaintedFace(p.char("human"), jaw=True)
     assert len(inside(chin, open=1)) > 1.5 * len(inside(calm, open=1)), "with a chin that moves the mouth opens wider"
     end = chin.say(10, "oh no")

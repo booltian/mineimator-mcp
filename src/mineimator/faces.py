@@ -483,8 +483,12 @@ class PaintedFace:
                     planes["eyes"].putalpha(ImageChops.subtract(planes["eyes"].getchannel("A"), ImageChops.subtract(wide, eyes)))
                 holes = ImageChops.lighter(holes, mask)
 
+        eyes, looking = Image.new("L", (W, H)), False  # all of the eyes as they are painted, for the mouth to keep clear of
+
         def layer(fill, mask, strength=1.0):
-            nonlocal holes
+            nonlocal holes, eyes
+            if looking and strength == 1:  # a soft glow is no part of the eye
+                eyes = ImageChops.lighter(eyes, mask)
             if self.deep:
                 holes = ImageChops.subtract(holes, mask)  # what is painted later lies on the face again
             if box := mask.getbbox():
@@ -541,6 +545,7 @@ class PaintedFace:
             spin = lambda a, b, mx=cx, my=ey, u=math.cos(turn), v=math.sin(turn): (mx + (a - mx) * u - (b - my) * v, my + (a - mx) * v + (b - my) * u)
             part = lambda *polys, ovals=(): shape(*[[spin(*c) for c in q] for q in polys], ovals=[(*spin(a, b), *size) for a, b, *size in ovals])
             line = lambda points, *more: stroke([spin(*c) for c in points], *more)
+            looking = True
             if st["eyes"]:
                 self._sign(st["eyes"], cx, ey, s or 1, size, stroke, shape, layer, ink)
             else:
@@ -630,6 +635,7 @@ class PaintedFace:
                         for i in range(max(y["lashes"], y["lash"] >= .5)):  # lashes outwards
                             a, b = lid[29 - 4 * i if s > 0 else 4 * i]
                             line([(a, b), (a + s * (.42 - .1 * i), b + .28 + .12 * i)], .2, ink)
+            looking = False
             if y["brow"] and not y["raised"] and not (self.own and self.own["eyes"]):
                 _, top_y, tilt = self._brow(st, s, x_, y_, size)
                 half = y["long"] / 2
@@ -645,7 +651,9 @@ class PaintedFace:
                 layer("#7FD0FF", ImageChops.multiply(face, shape([(s * ex - .55, ey - grow * .4), (s * ex + .55, ey - grow * .4), (s * ex + .7, end), (s * ex - .7, end)])), .85)
                 layer("#D8F3FF", ImageChops.multiply(face, shape([(s * ex - .3, ey - grow * .5), (s * ex - .05, ey - grow * .5), (s * ex - .05, end), (s * ex - .35, end)])))
         if not self.own or self.own["mouth"] == "painted":
-            self._mouth(st, shape, stroke, layer, sink, ink)
+            if y["grid"]:
+                eyes = eyes.resize((W * y["grid"] // k, H * y["grid"] // k), Image.NEAREST).resize((W, H), Image.NEAREST)
+            self._mouth(st, shape, stroke, layer, sink, ink, eyes)
         if st["sweat"] and not y["flat"]:
             sx, sy, r = self.w / 2 - .6, self.h - 1.6 - st["sweat"], .5
             layer("#7FD0FF", shape([(sx - r * .93, sy + .15), (sx, sy + 1.5), (sx + r * .93, sy + .15)], ovals=[(sx, sy, r, r)]))
@@ -701,7 +709,7 @@ class PaintedFace:
             much = st["right"] if s < 0 else st["left"]
             yield abs(k["x"] if x is None else x) - k["w"] / 2 * size * (1 + .12 * max(0, much - 1)), (k["y"] if y is None else y) - k["h"] / 2 * size * max(1, .55 + .45 * much) - (.3 if self.deep else 0)  # between two holes there is some face
 
-    def _mouth(self, st, shape, stroke, layer, sink, ink):
+    def _mouth(self, st, shape, stroke, layer, sink, ink, eyes):
         y = self.style
         half, smile, o = y["size"] / 2 * st["wide"], st["smile"], st["open"]
         scale = y["size"] / 3.2
@@ -730,9 +738,21 @@ class PaintedFace:
             return
         ts = np.linspace(-1, 1, 33)
         mid = {t: y["mouth"] + smile * (.95 * t * t - .4) * min(1.2, .5 + scale / 2) + st["skew"] * .45 * t for t in ts}
+        k = 2 * S
+        rows, column = np.asarray(eyes)[::-1] > 127, lambda x: max(0, round((x + self.w / 2 + self.rim) * k))
+        sills = np.where(rows.any(0), rows.argmax(0) / k - self.rim - self.below, 99)  # where the eyes end as they are drawn, with their outline
+
+        def below(line, lips):
+            """(height, how far it has to go down) for every point of the line without a strip of skin under the eyes."""
+            lips += (.6 if y["flat"] else .45) / y["grid"] if y["grid"] else .1
+            edge = [(b, b + lips - sills[column(a - lips):column(a + lips) + 1].min(initial=99)) for a in np.linspace(-half, half, 129) for b in [np.interp(a, *zip(*line))]]
+            return [(b, over + (.2 if y["grid"] else min(over, .15))) for b, over in edge if over > 0]
+
         if o < .07:
             drop = max(0, max(mid.values()) - self.roof)
-            return stroke([(t * half, mid[t] - drop) for t in ts], y["lips"], ink)
+            line = [(t * half, mid[t] - drop) for t in ts]
+            down = min(max((n for _, n in below(line, y["lips"] / 2)), default=0), max(0, min(b for _, b in line) - .4))
+            return stroke([(a, b - down) for a, b in line], y["lips"], ink)
         tall = o * 2.3 * min(1.15, .45 + scale / 2)
         up = .5 - .38 * smile  # a smile opens downwards, a cry upwards
         edge = lambda t: max(0, 1 - abs(t) ** 2.4) ** .55
@@ -747,6 +767,12 @@ class PaintedFace:
         flat = min(flat, max((sill - floor) / (peak - floor), .5 if self.deep else .8))  # and out of the eyes, but not squashed
         if flat < 1:
             top, low = ([(a, floor + (b - floor) * flat) for a, b in row] for row in (top, low))
+        if need := below(top, y["lips"] * .35 * (not y["flat"])):  # lower, and flatter where the chin leaves no room
+            floor = min(b for _, b in low)
+            down = min(max(n for _, n in need), max(0, floor + fall - (1.3 if y["visor"] else .4)))
+            flat = max(.3, min([1] + [(b - n - floor + down) / (b - floor) for b, n in need if b > floor]))
+            top, low = ([(a, floor - down + (b - floor) * flat) for a, b in row] for row in (top, low))
+            tall *= flat
         inside = shape(top + low[::-1])
         if y["flat"]:
             return layer(ink, inside)
