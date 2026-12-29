@@ -27,7 +27,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.limbs import SHAPES, _arms, body_of
-from mineimator.ride import GAITS, MOUNT, SEATS, STIFF, Rider, _gait, beside, cycle, pace, ride
+from mineimator.ride import GAITS, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, pace, ride
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places
@@ -899,7 +899,7 @@ def test_ride():
 
 
 def test_legs():
-    """In a steady ride the legs go as those of real horses and camels: no hind leg looks broken."""
+    """In a steady ride the legs go as those of real horses and camels: no hind leg looks broken. The QUICK ones only have to hold the ground."""
     p, n = Project("Legs check", 1280, 720, 24, "balanced"), 40
     for kind in SEATS.keys() - {*STIFF, "spider", "zombie"}:
         for gait, most in zip(GAITS, {"horse": (20, 24, 42), "camel": (16, 20, 30), "chicken": (48, 60, 68)}.get(kind, (38, 48, 54))):
@@ -910,19 +910,26 @@ def test_legs():
                 upper, lower = (np.degrees(np.arctan2(-where[half][0][:, 0, 2], where[half][0][:, 2, 2])) for half in (name, name + "'"))  # + is forwards
                 air = ((phase - first) % 1 - g["down"]) / (1 - g["down"])  # how far through its way through the air; less than 0 while it stands
                 stands = (air[1:] < 0) & (air[:-1] < 0) & (edge[1:] == edge[:-1])
-                assert np.linalg.norm(np.diff(sole[:, :2], axis=0), axis=1)[stands].max(initial=0) < .05 and sole[:, 2].min() > -.02, f"{kind}, {gait}: {name} neither slides nor sinks"
+                assert np.linalg.norm(np.diff(sole[:, :2], axis=0), axis=1)[stands].max(initial=0) < (.7 * pace(m, gait) if kind in QUICK else .05) and sole[:, 2].min() > -.02, f"{kind}, {gait}: {name} neither slides nor sinks"
+                if kind in QUICK:
+                    continue
                 assert max(abs(np.diff(upper)).max(), abs(np.diff(lower)).max()) < most, f"{kind}, {gait}: {name} doesn't jump"
                 if "back" in name:
                     assert lower.max() < (50 if kind == "camel" else 56) and not ((air < 2 / 3) & (air > 0) & (lower > 35) & (upper > -30)).any(), f"{kind}, {gait}: the lower half of {name} doesn't reach forwards like a broken leg"
             if kind in ("horse", "camel"):
+                aloft = np.min([sole[:, 2] for sole, _ in soles(m, n)], 0) > .3
+                assert kind == "horse" or aloft.mean() < .12, f"camel, {gait}: a pair of legs nearly always pushes it on, or it looks as if it slides"
                 assert min((box(m, n, s + "_front_leg")[..., 0].min(1) - box(m, n, s + "_back_leg")[..., 0].max(1)).min() for s in ("right", "left")) > 5, f"{kind}, {gait}: front and hind leg of one side stay apart"
-    for kind in ("horse", "camel"):
+    for gait, frame, right_back, left_front in (("walk", 12, (-50, 107), (-26, 22)), ("trot", 13, (-46, 99), (-49, 104)), ("gallop", 11, (-30, 116), (-84, 102)), ("gallop", 14, (-47, 130), (-60, 53))):
+        ride(m := p.char("pig").at(0, 0, 0, rot_z=90), 0, (pace(m, gait) * n, 0), gait, start=False, stop=False)
+        assert np.allclose([[value(keys(m[name].d), frame, k) for k in ("ROT_X", "BEND_ANGLE_X")] for name in ("right_back_leg", "left_front_leg")], (right_back, left_front), atol=.6), f"the pig's quick little steps, {gait}, {frame}"
+    for kind in ("horse", "camel", *QUICK):
         for one, two in itertools.permutations(GAITS, 2):
             m = p.char(kind).at(0, 0, 0, rot_z=90)
             goes = ride(m, 0, (pace(m, one) * n, 0), one, start=False, stop=False)
             where = places(m, ride(m, goes, ((2 * pace(m, one) + pace(m, two)) * n, 0), two, stop=False))[0]
             lean = np.degrees([np.arctan2(-where[half][0][:, 0, 2], where[half][0][:, 2, 2]) for name in m.legs.names for half in (name, name + "'")])  # the hind legs first
-            assert lean[:4].min() > -85 and lean[[1, 3]].max() < 56 and abs(np.diff(lean)).max() < 56, f"{kind}, from {one} to {two}: no hind leg stays behind or reaches far ahead, and none jumps"
+            assert kind in QUICK or lean[:4].min() > -85 and lean[[1, 3]].max() < 56 and abs(np.diff(lean)).max() < 56, f"{kind}, from {one} to {two}: no hind leg stays behind or reaches far ahead, and none jumps"
             for more in (1.2, 1.4, 1.7):  # wherever in a stride the halt comes
                 m = p.char(kind).at(0, 0, 0, rot_z=90)
                 f = ride(m, ride(m, 0, (pace(m, one) * n, 0), one, stop=False), (pace(m, one) * n + pace(m, two) * more * n + 120, 0), two)
