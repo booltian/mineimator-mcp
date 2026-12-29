@@ -63,6 +63,7 @@ CLIMB = {
     "reins": ((0, 0), (22, 0), (26, 1)),
 }
 NUDGE = {"neck": ((2, 0), (8, 14), (15, 14), (24, 0)), "tail": ((9, 0), (13, -16), (18, 14), (24, 0))}  # what the horse does meanwhile: frame, how far to its left
+GIVE = 12, ((21, 0), (24, 1), (27, 0))  # how far its knees bend when he sits down, and when
 
 
 def _wave(phase, top):
@@ -114,6 +115,17 @@ def _leg(way, upper, lower, side, sole):
             low, high = (lift, high) if reach(lift, on)[2] > lift else (low, lift)
         swing, bend, _, on = reach(lift, on)
     return math.degrees(swing), math.degrees(bend)
+
+
+def _stand(far, bend, upper, lower, side, sole):
+    """How high the hip is over the ground, and the swing, when a leg with this bend stands with its hoof `far` before the hip, on its lowest edge as in _leg()."""
+    b, rows = side * math.radians(bend), []
+    for z in sole:
+        on, down = z * math.cos(b) - lower * math.sin(b), upper + lower * math.cos(b) + z * math.sin(b)  # this edge, seen from the hip, if the upper half hangs straight down
+        long = math.hypot(on, down)
+        turn = math.asin(max(-1, min(1, (far + z) / long)))
+        rows.append((long * math.cos(turn), math.degrees(turn - math.atan2(on, down))))
+    return max(rows)
 
 
 def _gait(mob, gait):
@@ -188,7 +200,13 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
         raise ValueError(f"{mob.d['name']} looks the other way: turn it first, rot_z={face % 360:.0f}")
     if stiff:
         high = np.full(n + 1, -legs.long, float)  # the lowest hoof carries it, below
-    hooves = {}
+    # Straight legs and legs bent by 38 degrees, on the tips of their hooves, carry a horse equally high, and _leg() finds the second. So where it stands the bend itself goes to 0, and the body as high as the legs then need it
+    loose, rise, hooves = np.ones(n + 1), np.zeros(n + 1), {}
+    if v0 == 0:
+        loose = np.minimum(loose, np.arange(n + 1) / n_in / .45)
+    if stop:
+        loose = np.minimum(loose, np.arange(n + 1)[::-1] / n_out / .45)
+    loose = _soft(loose)
     for (name, joint, upper, lower, side, sole), first in zip(legs.legs, g["feet"]):
         rest = legs.at[0] + joint[0]
         stands = []  # from phase, to phase, where
@@ -206,17 +224,19 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
             stands[-1][1] = 99
             if stands[-1][2] < x[-1] + rest - (.02 if stiff else .25) * legs.long:  # one more step, or it halts with a leg far behind
                 stands[-1][1] = min(phase[-1] - .2, stands[-1][0] + g["down"])
-                stands.append([phase[-1], 99, x[-1] + rest])
+                stands.append([phase[-1], 99, 0])
+            stands[-1][2] = x[-1] + rest  # straight below the hip
         for i in range(n + 1):
             f = phase[i]
             j = max(j for j, s in enumerate(stands) if s[0] <= f)
             a, b, place = stands[j]
-            up = 0
+            up = arc = 0
             if f > b or j == 0 and now[1] >= .05:
                 nxt = stands[j + 1]
                 u = (f - b) / (nxt[0] - b)
                 place += (nxt[2] - place) * (u - math.sin(2 * math.pi * u) / (2 * math.pi))
-                up = g["lift"]["back" in name] * k * short * min(1, max(.35, strong[i])) * math.sin(math.pi * u ** .8) + (now[1] * (1 - u) ** 2 if j == 0 else 0)
+                arc = math.sin(math.pi * u ** .8)
+                up = g["lift"]["back" in name] * k * short * min(1, max(.35, strong[i])) * arc + (now[1] * (1 - u) ** 2 if j == 0 else 0)
             c, s = math.cos(math.radians(tip[i])), math.sin(math.radians(tip[i]))
             hip = np.array((x[i] + legs.at[0] + joint[0] * c + joint[1] * s, legs.at[1] + high[i] + joint[1] * c - joint[0] * s)) if legs.hang else np.array((x[i], high[i])) + legs.at + joint
             go = np.array((place, up)) - hip
@@ -226,6 +246,10 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                 swing, bend, up = math.degrees(turn), 0, float(f > b or j == 0 and now[1] >= .05)  # up: only whether it is on its way
             else:
                 swing, bend = _leg(go, upper, lower, side, sole)
+                if loose[i] < 1:
+                    bend *= loose[i] + (1 - loose[i]) * arc  # one that is on its way has to come off the ground
+                    height, swing = _stand(go[0], bend, upper, lower, side, sole)
+                    rise[i] = max(rise[i], height + up * loose[i] - hip[1])
             mob[name].key(frame + i, "linear" if i < n else "instant", rot_x=-swing - (float(tip[i]) if legs.hang else 0), bend_angle_x=bend)
         hooves[name] = place - x[-1], up
         if on:
@@ -233,6 +257,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                 if 0 < a < phase[-1] - .02:  # not the last little step, all four at once
                     beat = frame + float(np.interp(a, phase, np.arange(n + 1)))
                     mob.p.sound(f"minecraft:{on if '/' in on else 'step/' + on}{round(a * 8) % 4 + 1}", round(beat), volume)
+    high = high + rise
     for i in range(n + 1):
         ease = "linear" if i < n else "instant"
         at = here + way / np.linalg.norm(way) * x[i] * big
@@ -425,7 +450,7 @@ class Rider:
             return dict(root=seen(where[None][1][f]), turn=_angles(body[f].T @ where[None][0][f])[2], lean=angles["body"][f, 0], look=angles["head"][f, [0, 2]],
                         **{f"{side}_{end}": seen(where[f"{side}_{limb}'"][1][f] - where[f"{side}_{limb}'"][0][f][:, 2] * sum(_halves(parts[f"{side}_{limb}"])) * big) for side in ("right", "left") for limb, end in (("leg", "foot"), ("arm", "hand"))})
         first, last = ends(stood, during[0]), ends(seated, during[-1])
-        if np.ptp(under[min(during):max(during) + 1], 0).max() > .1 or np.linalg.norm(first["root"] - (*SIDE, 0)) > 3 or abs(first["turn"] + 90) > 30:
+        if np.ptp(under[min(during):max(during) + 1], 0).max() > .3 or np.linalg.norm(first["root"] - (*SIDE, 0)) > 3 or abs(first["turn"] + 90) > 30:
             raise ValueError(f"{self.who.d['name']} stands in the wrong place at {during[0]}, or the horse goes: he has to be beside(horse) and look at it, and it stands still from {min(during)} to {max(during)}")
         rows = {}
         for name, marks in CLIMB.items():
@@ -447,18 +472,21 @@ class Rider:
                 angles[name][f] = stood[1][name][during[0]] * (1 - much) + np.array(v) * much  # out of the pose he had
 
     def nudge(self, n):
-        """The horse looks round at him and swings its tail, if it has nothing else to do, and gives way in the knees when he sits down: a horse that never went yet stands on straight legs."""
+        """The horse looks round at him and swings its tail, if it has nothing else to do, and gives a little in the knees when he sits down."""
         from .wear import track
-        for begins in (self.on, self.off):
-            for part, marks in NUDGE.items() if begins is not None else ():
-                d = self.mount[part].d
-                ks = keys(d)
-                still = next((v for f, v in reversed(ks) if f <= begins), ks[0][1] if ks else {})
-                if not any(np.ptp(track(ks, k, n)[begins:begins + MOUNT + 1]) for k in ("ROT_X", "ROT_Y", "ROT_Z")):
-                    d["keyframes"] = {str(f): v for f, v in sorted({**dict(ks), **{begins + f: {**still, "ROT_Z": still.get("ROT_Z", 0) + v, "TRANSITION": "easeinoutsine"} for f, v in marks}}.items())}
-        for d in (self.mount[part].d for part in self.parts if part.endswith("_leg")):
-            if self.on is not None and d["keyframes"] and (first := keys(d)[0])[0] >= self.on + MOUNT:
-                d["keyframes"] = {str(self.on + MOUNT - 9): {**first[1], "ROT_X": 0.0, "BEND_ANGLE_X": 0.0, "TRANSITION": "easeinoutsine"}, str(self.on + MOUNT): first[1], **d["keyframes"]}
+        moves = [(begins, part, {"ROT_Z": 1}, marks) for begins in (self.on, self.off) if begins is not None for part, marks in NUDGE.items()]
+        if self.on is not None:
+            legs, (bend, when) = Legs(self.mount), GIVE
+            for name, _, *leg in legs.legs:
+                height, swing = _stand(0, bend, *leg)
+                moves.append((self.on, name, {"ROT_X": -swing, "BEND_ANGLE_X": bend}, when))
+            moves.append((self.on, legs.trunk, {"POS_Z": height - legs.long}, when))  # on the tips of its hooves
+        for begins, part, way, marks in moves:
+            d = self.mount[part].d
+            ks = keys(d)
+            still = next((v for f, v in reversed(ks) if f <= begins), ks[0][1] if ks else {})
+            if not any(np.ptp(track(ks, k, n)[begins:begins + MOUNT + 1]) for k in ("ROT_X", "ROT_Y", "ROT_Z")):
+                d["keyframes"] = {str(f): v for f, v in sorted({**dict(ks), **{begins + f: {**still, **{k: still.get(k, 0) + v * much for k, v in way.items()}, "TRANSITION": "easeinoutsine"} for f, much in marks}}.items())}
 
     def sit(self):
         from .wear import places

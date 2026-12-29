@@ -877,6 +877,15 @@ def test_ride():
                 assert min((hooves[2] - hooves[0]).min(), (hooves[3] - hooves[1]).min()) > 10, f"a camel's front and hind legs don't meet, {gait}"
             if kind == "ravager":
                 assert all((box(m, 40, s + "_front_leg")[..., 0].min(1) - box(m, 40, s + "_back_leg")[..., 0].max(1)).min() > 1 for s in ("right", "left")), f"a ravager's legs don't cross, {gait}"
+    for kind in SEATS.keys() - {*STIFF, "spider", "zombie"}:  # who stands has straight legs, before it goes and after the halt
+        for gait, most in (("walk", 22), ("trot", 42), ("gallop", 52)):
+            m = p.char(kind).at(0, 0, 0, rot_z=90)
+            n = ride(m, 4, (pace(m, gait) * 80, 0), gait) + 4
+            bends = np.array([[value(keys(m[name].d), f, "BEND_ANGLE_X") for f in range(n)] for name in m.legs.names])
+            low, steps = np.stack([at for at, _ in soles(m, n)]), abs(np.diff(bends)).max(0)
+            assert max(bends[:, :5].max(), bends[:, -4:].max()) < .1 and abs(low[:, [0, 4, -4, -1], 2]).max() < .01, f"{kind}, {gait}: it stands on straight legs, its hooves flat on the ground"
+            assert np.ptp(low[:, -1, 0] - low[:, 0, 0]) < .01 and low[..., 2].min() > -.03, f"{kind}, {gait}: it halts with its hooves below the hips, and none sinks into the ground"
+            assert kind == "chicken" or max(steps[:12].max(), steps[-10:].max()) < most, f"{kind}, {gait}: no knee snaps where it sets off and where it halts"  # a chicken's do all the time
     late = p.char("human")
     late["right_arm"].key(8, rot_x=-90)
     Rider(late, late_on := p.char("pig"))
@@ -911,6 +920,7 @@ def test_mount():
     for part, (turn, at) in sitting.items():
         assert np.allclose(where[part][1][on + MOUNT:off + 1], at[on + MOUNT:off + 1], atol=.02) and np.allclose(where[part][0][on + MOUNT:off + 1], turn[on + MOUNT:off + 1], atol=.01), f"he sits as without on and off: {part}"
     ends = {name: where[name + "'"][1] - where[name + "'"][0][:, :, 2] * long for name, long in dict(right_leg=12, left_leg=12, right_arm=10, left_arm=10, head=-4).items()}
+    ends["left_leg"] -= saddle["body"][1] * (0, 0, 1)  # in the stirrup it goes up and down with the horse
     for name, spot in ends.items():
         step = np.linalg.norm(np.diff(spot, axis=0), axis=1)
         assert max(step[on:on + MOUNT].max(), step[off:off + MOUNT].max()) < 7, f"no jump: {name}"
@@ -929,6 +939,9 @@ def test_mount():
         ks = [(f, v) for f, v in keys(o.d) if on <= f <= off + MOUNT]
         assert all(abs(a[1].get(k, 0) - b[1].get(k, 0)) < 60 for a, b in zip(ks, ks[1:]) for k in ("ROT_X", "ROT_Y", "ROT_Z")), "nothing spins between two frames"
     assert keys(horse["neck"].d)[1][1]["ROT_Z"] > 5, "the horse looks round at him"
+    knees = np.array([[value(keys(horse[name].d), f, "BEND_ANGLE_X") for f in range(n)] for name in horse.legs.names])
+    assert knees[:, [*range(on + 21), on + MOUNT, *range(off - 6, n)]].max() < .1 and 8 < knees[:, on:on + MOUNT].min(0).max() < 15, "the horse stands on straight legs, and gives a little when he sits down"
+    assert all(abs(low[[*range(on + MOUNT), *range(off, n)], 2]).max() < .04 for low, _ in soles(horse, n)), "and keeps its hooves on the ground"
 
     def wrong(mount="horse", start=on + MOUNT, aside=0, **more):
         p = Project("Mount check", 1280, 720, 24, "balanced")
