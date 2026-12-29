@@ -420,6 +420,17 @@ def test_longer_arms():
     assert abs(near + .1) < .02 and abs(arm.miss[20] - .1) < .02, (near, arm.miss[20])
     assert [check.longer(p.data, who.d, "right") for who in (m, a, b, c)] == [1, 1, 0, 2]
     assert any("right hand is 1.7 units inside the head" in x for x in check.project(p.data)[1]) and check.in_head((-20, 0, 60, 120), (0, 0, 0), "right") < .2, "check sees the longer arm"
+    held = []  # reins and saddle are where they were: a rider's hands go there, whatever the length of his arms
+    for longer in (0, 1):
+        p = Project("selfcheck longer rider", tempo=24)
+        horse, steve = p.char("horse", saddle="true"), p.char("human")
+        h, ((x, y), turn) = Hands(steve, longer=longer), beside(horse)
+        Rider(steve.at(x, y, 0, rot_z=turn), horse, on=5)
+        p.camera().look(50, (0, 100, 30), (0, 0, 20))
+        p.save(Path(tempfile.mkdtemp()))
+        held += [np.array([places(h.hands[side], 51, h.trees[side])[0]["hand"][1] for side in ("right", "left")])]
+    off = np.linalg.norm(held[1] - held[0], axis=2)[:, [*range(18, 23), *range(33, 51)]]  # in between he stretches, and a longer arm gets nearer
+    assert off.max() < .3, f"the hands of a rider are {off.max():.2f} off"
     for bad in (-1, 5, float("nan"), "1", None):
         try:
             Hands(p.char("human"), longer=bad)

@@ -140,7 +140,7 @@ h["right"].key(70, rot_z=-90)                         # turns the hand at the wr
 ```
 - The end of the arm is cut off the skin and comes back as a palm with four fingers and a thumb in the skin's own pixels, sleeves and hooves too.
 - Styles: `block`, the standard (fingers as wide as the arm and one pixel thick; shut, it is the arm's own square with a hole for a handle), and `spread` (gaps between the fingers). A thin arm like alex's gets a thinner hand with shorter fingers. `fingers=3`, or `1` for a mitten.
-- `longer=1`: arms one pixel longer (0 to 4), with more forearm above the hand. `hold`, `both`, `press`, `Stiff` and `check` know it. Angles stay as they are, so the hand goes 1 further: stand 1 further away for `press`, and 18.8 instead of 17 apart for a handshake. A bite in the same place: `rot_x=-46, bend_angle_x=76, rot_z=28`. `Rider` and `ik_target` still count with Minecraft's arm.
+- `longer=1`: arms one pixel longer (0 to 4), with more forearm above the hand. `hold`, `both`, `press`, `Stiff`, `Rider` and `check` know it. Angles stay as they are, so the hand goes 1 further: stand 1 further away for `press`, and 18.8 instead of 17 apart for a handshake. A bite in the same place: `rot_x=-46, bend_angle_x=76, rot_z=28`. `ik_target` still counts with Minecraft's arm.
 - Poses: relaxed, open, fist, point, grip, thumbs_up, claw, two; `press` through `hands.press()`, see "Limbs that reach". An own one is written like those in `HANDS`. `relaxed` is as solid as Minecraft's own arm, with the lines of the fingers on it; `open` and `claw` are for a gesture, not for resting.
 - `tilt=15` in `hold` leans the blade forward.
 - **One sword in both hands** (reach reel, impact reel): key only the sword; arms and wrists follow by themselves and both fists stay shut around the handle, in every frame.
@@ -261,7 +261,7 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 - `p.char("human", skin="me.png")` takes any player skin. Thin arms are seen in the picture itself; say `type="wide"` or `"slim"` if it guesses wrong.
 
 ### Limbs that reach, and routes (R15, R16, reach reel)
-- `steve["right_arm"].key(0, ik_target=ball)`: the hand follows the object `ball` and the elbow bends by itself. Works for legs too. Out of reach (an arm and a leg are 12 long), the arm just points at it.
+- `steve["right_arm"].key(0, ik_target=ball)`: the hand follows the object `ball` and the elbow bends by itself. Works for legs too. Out of reach (an arm and a leg are 12 long), the arm just points at it. In the very first frame of an export the limb still hangs as without it: begin one frame earlier and cut that one off.
 ```python
 hand, elbow = p.folder("hand", steve), p.folder("elbow", steve)              # folders are never seen; right is -x, left is +x
 hand.at(-6.5, .5, 14.5), elbow.at(-30, -6, 18)                                # a hand on the hip, the elbow out to the side
