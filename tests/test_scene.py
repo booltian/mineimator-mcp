@@ -1057,22 +1057,6 @@ def test_ride():
         raise AssertionError("too short a way, no such gait, a mount or rider that can't, no room for one more, or keys that would be lost")
 
 
-def test_strider_seat():
-    """Whoever rides a strider has his legs on its head in every frame, be they thick or thin: no gap under them, and they don't sink in."""
-    p, rides = Project("Strider check", 1280, 720, 24, "balanced"), []
-    for kind, variant in (("piglin", "zombified_piglin"), ("human", "steve"), ("skeleton", "stray"), ("piglin", "piglin_baby")):
-        for gait in (None, "trot", "gallop"):
-            strider, who = p.char("strider").at(0, 0, 0, rot_z=90), p.char(kind, variant=variant)
-            Rider(who, strider)
-            rides.append((strider, who, ride(strider, 0, (pace(strider, gait) * 30, 0), gait) if gait else 1, f"{variant}, {gait or 'stands'}"))
-    p.save(Path(tempfile.mkdtemp()))
-    for strider, who, n, name in rides:
-        (head, middle), top = places(strider, n)[0]["head"], body_of(strider)[1]["head"]["shapes"][0]["to"][1]
-        for leg in ("right_leg", "left_leg"):
-            low = np.einsum("fji,fcj->fci", head, box(who, n, leg) - middle[:, None])[..., 2].min(1) - top
-            assert -.1 < low.min() and low.max() < -.01, f"{name}: his {leg} is {low.min():.2f} to {low.max():.2f} over the strider's head"
-
-
 def test_legs():
     """In a steady ride the legs go as those of real horses and camels: no hind leg looks broken. The QUICK ones only have to hold the ground, and those with ACTION need a lively body."""
     p, n = Project("Legs check", 1280, 720, 24, "balanced"), 40
@@ -1336,6 +1320,22 @@ def test_server():
     got = [json.loads(line) for line in r.stdout.splitlines()]
     assert [g.get("id") for g in got] == [1, 2, 3, None] and "error" in got[2] and got[3]["error"]["code"] == -32700, r.stdout + r.stderr
     assert {t["name"] for t in got[1]["result"]["tools"]} == {"doctor", "guide", "catalog", "projects", "build", "check", "preview", "render", "status", "stop"}
+
+
+def test_strider_seat():
+    """Whoever rides a strider has his legs on its head in every frame, be they thick or thin: no gap under them, and they don't sink in."""
+    p, rides = Project("Strider check", 1280, 720, 24, "balanced"), []
+    for kind, variant in (("piglin", "zombified_piglin"), ("human", "steve"), ("skeleton", "stray"), ("piglin", "piglin_baby")):
+        for gait in (None, "trot", "gallop"):
+            strider, who = p.char("strider").at(0, 0, 0, rot_z=90), p.char(kind, variant=variant)
+            Rider(who, strider)
+            rides.append((strider, who, ride(strider, 0, (pace(strider, gait) * 30, 0), gait) if gait else 1, f"{variant}, {gait or 'stands'}"))
+    p.save(Path(tempfile.mkdtemp()))
+    for strider, who, n, name in rides:
+        (head, middle), top = places(strider, n)[0]["head"], body_of(strider)[1]["head"]["shapes"][0]["to"][1]
+        for leg in ("right_leg", "left_leg"):
+            low = np.einsum("fji,fcj->fci", head, box(who, n, leg) - middle[:, None])[..., 2].min(1) - top
+            assert -.1 < low.min() and low.max() < -.01, f"{name}: his {leg} is {low.min():.2f} to {low.max():.2f} over the strider's head"
 
 
 if __name__ == "__main__":
