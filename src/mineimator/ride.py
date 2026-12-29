@@ -731,14 +731,17 @@ def _as_in_game(mob, frame, spots, speed, v0, was, stop, face, ground, on, volum
     return frame + n
 
 
-def _row(mob, frame, n, speed):
+def _row(mob, parts, frame, n, speed):
     """A spider's legs as in the game: straight, left and right the same at the same time, like oars. The two pairs before go by the sine, the two behind by the cosine."""
     much = min(1, .3 * speed)
     for m, names in ((1, (1, 2, 3, 4)), (-1, (8, 7, 6, 5))):
         for number, way, first in zip(names, (1, -1, -1, 1), (.25, .25, 0, 0)):
+            part = parts[f"leg_{number}"]
+            _, fan, down = part["rotation"]
             for i in range(n + 1):
                 at = .5552 * much * i / (2 * math.pi)
-                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", rot_y=float(m * 22.9 * much * abs(_wave(at, .25 - first))), rot_z=float(-m * way * 22.9 * much * _wave(2 * at, first)), bend_angle_y=0)
+                turn = _turn(0, down + m * 22.9 * much * abs(_wave(at, .25 - first)), fan - m * way * 22.9 * much * _wave(2 * at, first))
+                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _aim(part, turn)))), bend_angle_y=0)
     for part in ("body", "head"):
         mob[part].key(frame, "instant", rot_z=0)
 
@@ -749,7 +752,7 @@ def _scuttle(mob, parts, frame, n, speed):
     for m, names in ((1, (1, 2, 3, 4)), (-1, (8, 7, 6, 5))):
         for number, (front, aside, when) in zip(names, FEET):
             part = parts[f"leg_{number}"]
-            half, hip, (_, fan, down) = abs(part["bend"]["offset"]), part["position"][1], part["rotation"]
+            half, hip = abs(part["bend"]["offset"]), part["position"][1]
             for i in range(n + 1):
                 u = (i * speed / (20 * much) + when + (m < 0) / 2) % 1
                 w = max(0, u - .4) / .6
@@ -760,7 +763,8 @@ def _scuttle(mob, parts, frame, n, speed):
                     bend = 2 * math.acos(min(1, math.hypot(far, low) / 2 / half))
                     tilt = math.atan2(low, far) - bend / 2
                     sole = abs(math.cos(tilt + bend))
-                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", rot_y=-m * math.degrees(tilt) - down, rot_z=-m * math.degrees(math.atan2(way, aside)) - fan, bend_angle_y=math.degrees(bend))
+                turn = _turn(0, -m * math.degrees(tilt), -m * math.degrees(math.atan2(way, aside)))
+                mob[f"leg_{number}"].key(frame + i, "linear" if i < n else "instant", **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _aim(part, turn)))), bend_angle_y=math.degrees(bend))
     for i in range(n + 1):
         sway = 4 * math.sin(2 * math.pi * i * speed / (20 * much))
         mob["body"].key(frame + i, "linear", rot_z=sway)
@@ -784,7 +788,7 @@ def cycle(mob, frame, to, speed=None, gait="walk", stiff=False):
         mob.key(f, "instant" if i else "linear", **{f"pos_{a}": float(v) for a, v in zip("xyz", at)}, rot_z=math.degrees(math.atan2(*(goal - here)[:2])))
     if kind == "spider":
         far = float(np.linalg.norm(goal - here)) / n
-        _row(mob, frame, n, far) if stiff else _scuttle(mob, parts, frame, n, far / mob.last.get("SCA_Z", 1))
+        _row(mob, parts, frame, n, far) if stiff else _scuttle(mob, parts, frame, n, far / mob.last.get("SCA_Z", 1))
         return frame + n
     steps = {}
     for q in d["keyframes"]:
