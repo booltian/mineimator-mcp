@@ -33,8 +33,9 @@ STIFF = {  # no knees, as in the game: the legs only swing from the hip. Units a
 FEET = ((8.2, 6, 0), (3.7, 11.3, .5), (-3.7, 11.3, .25), (-8.2, 6, .75))
 BODY = ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")
 # where one sits, read from Minecraft 26.3 and brought to the size of Mine-imator's models: the part he goes with, how far forward, how high over the ground
+# only on the strider he sits higher than in the game (27.2) and with flat legs: there they sink into its head and come out of its forehead
 SEATS = {
-    "horse": ("body", -.5, 21), "camel": ("body", 8, 32), "llama": ("body", -4.8, 21.9), "pig": ("body", 0, 13.9), "strider": ("head", 0, 27.2), "ravager": ("body", -1, 36.2), "polar_bear": ("body", 0, 18.7), "wolf": ("body", -1, 13.1),
+    "horse": ("body", -.5, 21), "camel": ("body", 8, 32), "llama": ("body", -4.8, 21.9), "pig": ("body", 0, 13.9), "strider": ("head", 0, 29.5), "ravager": ("body", -1, 36.2), "polar_bear": ("body", 0, 18.7), "wolf": ("body", -1, 13.1),
     "goat": ("body", 0, 17.8), "cow": ("body", 0, 21.9), "hoglin": ("body", 0, 23.9), "chicken": ("body", -1.6, 11.2), "spider": ("body", 0, 12.2), "zombie": ("head", 0, 32.2),
 }
 HIPS = {"human": 1.65, "illager": 1.65}  # how high his hips are over that; .8 for the others
@@ -97,6 +98,8 @@ def _gait(mob, gait):
     mob.legs, g = getattr(mob, "legs", None) or Legs(mob), GAITS[gait]
     if stiff := STIFF.get(mob.legs.kind):
         return {**g, "down": .5, "feet": GAITS["trot"]["feet"], "lift": (0, 0), "hop": (0, 1, 0), "tip": (0, 0)}, *stiff[gait]
+    if mob.legs.kind == "camel":  # as in the game, both legs of one side go together, the hind one a little ahead: they never meet under the belly
+        g = {**g, "feet": (0, .5, .08, .58), "hop": (g["hop"][0], 2, g["down"] / 2 + .29), "tip": (g["tip"][0] / 4, g["tip"][1])}
     k = mob.legs.long / 11 * STEP.get(mob.legs.kind, 1)
     return g, g["stride"] * k, g["frames"] * math.sqrt(k)
 
@@ -339,7 +342,8 @@ class Rider:
         arms = -80 if body_of(who)[0] == "zombie" else -36
         reins = {s: self.mount[f"{s}_rein"] for s in ("right", "left")} if "right_rein" in self.mount.parts and self.saddled() else {}
         (where, size), (lean, rise, nod) = places(self.mount, n), self.sway(n)
-        top += .4 if reins else HIPS.get(body_of(who)[0], .8)  # with his feet in the stirrups he sits deeper
+        flat = self.kind == "strider"
+        top += .4 if reins else .8 if flat else HIPS.get(body_of(who)[0], .8)  # with his feet in the stirrups he sits deeper
         lean, rise = (lean + self.more, rise) if reins else (lean * .4 + self.more, rise * .2)  # without stirrups nobody stands up
         body, at = where[on]
         seat = np.array((0, forward, top)) - (0, middle[1], middle[2])
@@ -353,7 +357,7 @@ class Rider:
             for side, m in (("right", -1), ("left", 1)):
                 leg, arm = parts[f"{side}_leg"], parts[f"{side}_arm"]
                 if not reins:
-                    for name, turn in ((f"{side}_leg", dict(rot_x=-81.0, rot_z=m * 18.0)), (f"{side}_arm", dict(rot_x=float(arms - lean[f] + 2 * nod[f])))):
+                    for name, turn in ((f"{side}_leg", dict(rot_x=-90.0 if flat else -81.0, rot_z=m * 18.0)), (f"{side}_arm", dict(rot_x=float(arms - lean[f] + 2 * nod[f])))):
                         if name not in self.free:
                             who[name].key(f, "linear", **turn)
                     continue
