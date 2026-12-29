@@ -85,15 +85,25 @@ end = ride(horse, 12, (90, 0), "walk", stop=False)    # sets off by itself; give
 end = ride(horse, end, (300, 0), "trot", stop=False)  # from one gait into the next
 end = ride(horse, end, (900, 0), "gallop")            # and comes to a halt
 ```
+Getting on and off a saddled horse (scene Get on):
+```python
+from mineimator.ride import MOUNT, Rider, beside, ride
+spot, turn = beside(horse)                            # where he has to stand for it, at its left side, and his rot_z
+on = walk(steve, 0, spot)                             # from further left, so that he looks at the horse when he is there
+end = ride(horse, on + MOUNT, (300, 0), "trot")       # MOUNT frames later he sits; the horse stands still until then
+Rider(steve, horse, on=on, off=end + 8)               # after ride(), before what he does next
+walk(steve, end + 8 + MOUNT, (320, 60))               # MOUNT frames later he stands beside it and is free again
+```
 - Mounts: horse (also as skeleton or zombie horse), camel, llama, pig, strider, ravager, polar bear, wolf, goat, cow, hoglin, chicken, spider, zombie. Riders: everybody with a body, head, two arms and two legs, babies too (`variant="zombie_baby"`).
 - **Everybody sits where Minecraft puts them**, with the game's legs (forwards, a little apart) and arms. On a saddled horse he has his feet in the stirrups and holds the reins. A camel's rider sits before the hump.
 - The hooves stand still on the ground until they are lifted. A straight line only: turn the mob with `rot_z` before it sets off, and make a bend with a cut. `start=False, stop=False`: at full speed all the time, for a shot in the middle of a ride; `pace(mob, "gallop")` says how far it comes in a frame (horse 4.1 units, camel 5.3, pig 2.7, ravager 2.5).
 - `on="mob/horse/soft"` or `"mob/pig/step"` puts the mob's own steps on every landing, `on="grass"` the ground's.
 - A spider has eight legs: `cycle(spider, 0, (200, 0), 2.6)`, 2.6 units a frame, which is a run in the game. Its feet stand where they land and no leg crosses the next one. For other mobs `cycle` plays Mine-imator's own walk, where the feet slide. A zombie that carries somebody walks with `walk` or `run`.
 - A sword, a bow or a wave: `Rider(who, mount, free=("right_arm", "left_arm"))`, then key those arms. A bow drawn: right `rot_x=-90, rot_z=6`, left `rot_x=-90, rot_z=-28`. `lean=10` bends him further forwards.
+- Getting on: hands on the saddle, left foot into the stirrup, up, the right leg over the horse's back, down into the seat; getting off is the same backwards. Without `on` he sits there from the start, without `off` to the end. The horse looks round at him by itself. It shows best from the horse's left side: with `rot_z=-90` that is the side of a camera at +Y. Only on a saddled horse, and for legs as long as a player's: no babies.
 - Side by side they need a lane each, 20 units apart (ravager 26, spider 38), or the faster one rides through the other.
 - The ravager has no knees, as in the game: stiff legs that swing only from the hip, right hind with left front. Its steps are short, or the legs of one side would run into each other, so it is slower than a horse.
-- Not made: getting on and off, bends in the way, jumps, two on a camel, happy ghast, nautilus.
+- Not made: getting on and off other mounts, bends in the way, jumps, two on a camel, happy ghast, nautilus.
 
 ### Calm poses (poses reel)
 ```python
