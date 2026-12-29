@@ -898,7 +898,7 @@ class Rider:
             """Where everything of CLIMB is in that pose, seen from the horse."""
             (where, angles), seen = pose, lambda spot: body[f].T @ (spot - under[f])
             return dict(root=seen(where[None][1][f]), turn=_angles(body[f].T @ where[None][0][f])[2], lean=angles["body"][f, 0], look=angles["head"][f, [0, 2]],
-                        **{f"{side}_{end}": seen(where[f"{side}_{limb}'"][1][f] - where[f"{side}_{limb}'"][0][f][:, 2] * sum(_halves(parts[f"{side}_{limb}"])) * big) for side in ("right", "left") for limb, end in (("leg", "foot"), ("arm", "hand"))})
+                        **{f"{side}_{end}": seen(where[f"{side}_{limb}'"][1][f] - where[f"{side}_{limb}'"][0][f][:, 2] * sum(_halves(parts[f"{side}_{limb}"], self.who[f"{side}_{limb}"])) * big) for side in ("right", "left") for limb, end in (("leg", "foot"), ("arm", "hand"))})
         first, last = ends(stood, during[0]), ends(seated, during[-1])
         if np.ptp(under[min(during):max(during) + 1], 0).max() > .3 or np.linalg.norm(first["root"] - (*SIDE, 0)) > 3 or abs(first["turn"] + 90) > 30:
             raise ValueError(f"{self.who.d['name']} stands in the wrong place at {during[0]}, or the horse goes: he has to be beside(horse) and look at it, and it stands still from {min(during)} to {max(during)}")
@@ -915,7 +915,7 @@ class Rider:
                 leg, arm = parts[f"{side}_leg"], parts[f"{side}_arm"]
                 turn, bend, _ = bend_to(face.T @ (row[f"{side}_foot"] - root) / big - _place(leg), row[f"{side}_knee"] * (m, 1, 1), *_halves(leg))
                 now[f"{side}_leg"] = *_angles(turn @ np.diag((-1, -1, 1))), bend
-                turn, bend, _ = bend_to(chest.T @ (row[f"{side}_hand"] - root - face @ _place(parts["body"]) * big) / big - _place(arm), np.array((m * .6, -.8, -.7)), *_halves(arm))
+                turn, bend, _ = bend_to(chest.T @ (row[f"{side}_hand"] - root - face @ _place(parts["body"]) * big) / big - _place(arm), np.array((m * .6, -.8, -.7)), *_halves(arm, self.who[f"{side}_arm"]))
                 now[f"{side}_arm"] = *_angles(turn), bend
             turns[f], spots[f], much = body[f] @ face, under[f] + body[f] @ root, min(1, i / 4)
             for name, v in now.items():
@@ -985,7 +985,7 @@ class Rider:
                 reins[side].key(f, "linear", rot_x=math.degrees(math.atan2(line[2], -line[1])) - rein["rotation"][0])
                 if f"{side}_arm" not in self.free:
                     way = chest.T @ (goal - root - big * _place(parts["body"])) / big - _place(arm)
-                    turn, bend, far = bend_to(way, np.array((m * .6, -.8, -.7)), *_halves(arm))
+                    turn, bend, far = bend_to(way, np.array((m * .6, -.8, -.7)), *_halves(arm, who[f"{side}_arm"]))
                     self.miss = max(self.miss, float(far) * big)
                     self.key(f"{side}_arm", f, turn, bend)
         for o in (who, *(who[name] for name in BODY if name not in self.free), *reins.values()):
@@ -1019,7 +1019,7 @@ def _place(part):
     return np.array(part["position"], float)[[0, 2, 1]]
 
 
-def _halves(part):
-    """How long a limb is down to its joint, and from there to its end."""
+def _halves(part, limb=None):
+    """How long a limb is down to its joint, and from there to its end. limb: the one of the mob itself, which Hands(longer=) may have made longer."""
     joint = part["bend"]["offset"]
-    return -joint, joint - min(s["from"][1] for s in part["shapes"][:1])
+    return -joint, joint - min(s["from"][1] for s in part["shapes"][:1]) + getattr(limb, "longer", 0)
