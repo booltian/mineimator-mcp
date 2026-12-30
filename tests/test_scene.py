@@ -908,9 +908,9 @@ def soles(mob, n, where=None):
         yield edges[np.arange(n), which], which
 
 
-def box(mob, n, name):
-    """The eight corners of a leg, of the half that bends, in the first n frames."""
-    (turn, at), s = places(mob, n)[0][name + "'"], body_of(mob)[1][name]["shapes"][0]
+def box(mob, n, name, where=None):
+    """The eight corners of a leg, of the half that bends, in the first n frames. where: what places() gave already."""
+    (turn, at), s = (where or places(mob, n)[0])[name + "'"], body_of(mob)[1][name]["shapes"][0]
     corners = np.array([(x, z, y) for x in (s["from"][0], s["to"][0]) for y in (s["from"][1], s["to"][1]) for z in (s["from"][2], s["to"][2])], float)
     return at[:, None] + np.einsum("fij,cj->fci", turn, corners)
 
@@ -1244,6 +1244,76 @@ def test_as_in_game():
         except ValueError:
             continue
         raise AssertionError(f"there is no stiff={stiff} for it")
+
+
+def test_curve():
+    """A ride in bends: the hooves do what they do in the same ride on a straight line, but beside the way; the mob leans into the bend, and who rides it goes with it."""
+    p = Project("Curve check", 1280, 720, 24, "balanced")
+
+    def ahead(m, *steps):
+        """Points before a mob and beside its line: units forwards, units aside."""
+        c, s = math.cos(a := math.radians(m.last.get("ROT_Z", 0))), math.sin(a)
+        return [(m.last["POS_X"] + f * s + b * c, m.last["POS_Y"] + f * c - b * s) for f, b in steps]
+
+    def ways(m, r):
+        """It sets off into a bend, goes on in another gait to and fro, and then straight on to a halt."""
+        yield "trot", ahead(m, (.6 * r, 0), (1.3 * r, .3 * r), (1.6 * r, r))
+        yield "gallop", ahead(m, (1.3 * r, .3 * r), (2.6 * r, -.3 * r))
+        yield "walk", ahead(m, (130, 0))[0]
+    turned = lambda turn: np.degrees(np.arccos(np.clip((np.einsum("fij,fij->f", turn[1:], turn[:-1]) - 1) / 2, -1, 1)))
+    for kind, stiff in (("horse", False), ("cow", False), ("chicken", False), ("ravager", False), ("polar_bear", "rock"), ("camel", True)):
+        m, twin = (p.char(kind, **({"saddle": "true"} if kind == "horse" else {})).at(0, 0, 0, rot_z=90) for _ in range(2))
+        rider, f, line, what = Rider(p.char("human"), m) if kind == "horse" else None, 0, [], f"{kind}, stiff={stiff}"
+        for gait, to in ways(m, max(90, 22 * pace(m, "gallop", stiff))):
+            first, halt, x = f, gait == "walk", np.array((m.last["POS_X"], m.last["POS_Y"]))
+            f = ride(m, first, to, gait, stop=halt, stiff=stiff)
+            line.append(np.transpose(m.going["course"](np.arange(0 if first else -30, (long := m.going["course"].long) + 30 * halt, .25))[:2]))
+            assert np.linalg.norm(np.array(to if halt else to[-1]) - (m.last["POS_X"], m.last["POS_Y"])) < .1 and long >= np.linalg.norm(to - x if halt else to[-1] - x) - .1, f"{what}: it gets there"
+            assert ride(twin, first, (twin.last["POS_X"] + long, 0), gait, stop=halt, stiff=stiff) == f, f"{what}: a bent way takes as long as a straight one"
+        where, there = places(m, f + 1)[0], places(twin, f + 1)[0]
+        turn = where[None][0]
+        face, lean = np.unwrap(np.arctan2(turn[:, 0, 1], turn[:, 1, 1])), np.degrees(np.arcsin(turn[:, 2, 0]))
+        assert np.degrees(abs(np.diff(face, 2))).max() < .6 and abs(np.diff(lean)).max() < 2.1, f"{what}: no kink in its way, and it leans over smoothly"
+        if stiff is True:
+            assert not lean.any(), "in the game it doesn't lean"
+        else:
+            assert lean.max() > 10 and lean.min() < -7 and abs(lean).max() <= 20 and np.corrcoef(lean, np.gradient(face))[0, 1] < -.7, f"{what}: it leans into the bend"
+        for name in m.legs.names:
+            now, once = (box(o, f + 1, name, w)[:, [0, 1, 4, 5]] for o, w in ((m, where), (twin, there)))
+            assert now[..., 2].min() > (-.15 if stiff is True else -.03), f"{what}: {name} goes into the ground"
+            assert max((turned(where[half][0]) - turned(there[half][0])).max() for half in (name, name + "'")) < 8, f"{what}: {name} jumps"
+            if stiff is True:
+                continue
+            low = once[1:, :2, 2].argmin(1)  # the edge on the ground: on a straight line both of its corners, in a bend one
+            step = [np.linalg.norm(np.diff(v[..., :2], axis=0), axis=2) for v in (now, once)]
+            down = (once[1:, :2, 2].min(1) < .02) & (once[:-1, :2, 2].min(1) < .02) & (once[:-1, :2, 2].argmin(1) == low)
+            slides = np.minimum(*(step[0][np.arange(f), low + k] for k in (0, 2))) - step[1][np.arange(f), low]
+            assert down.mean() > .15 and slides[down].max() < .15, f"{what}: {name} slides"
+            off = np.linalg.norm(now[1:][down].mean(1)[:, None, :2] - np.concatenate(line), axis=2).min(1)
+            assert abs(off - abs(once[1:][down].mean(1)[:, 1])).max() < 1, f"{what}: {name} stands as far beside the way as beside a straight one"
+        if rider:
+            p.save(Path(tempfile.mkdtemp()))
+            who, body = places(rider.who, f + 1)[0], where["body"]
+            assert rider.miss == 0, "both hands stay on the reins"
+            for side, k in (("right", -1), ("left", 1)):
+                foot = np.einsum("fji,fj->fi", body[0], np.add(*(who[f"{side}_leg'"][1], who[f"{side}_leg'"][0] @ (0, 0, -12))) - body[1])
+                assert np.ptp(foot, 0).max() < 1 and foot[0, 0] * k > 7, "his feet stay in the stirrups"
+            looks = np.unwrap(np.arctan2(who["head"][0][:, 0, 1], who["head"][0][:, 1, 1])) - face
+            assert np.degrees(np.ptp(looks)) > 20 and np.corrcoef(looks, np.gradient(face))[0, 1] > .7, "his head turns into the bend"
+    spider = p.char("spider").at(0, 0, 0)
+    n = cycle(spider, 0, ahead(spider, (60, 10), (110, 50), (170, 60)), 3) + 1
+    where = places(spider, n)[0]
+    for k in range(1, 9):
+        c = box(spider, n, f"leg_{k}", where)
+        low, foot = c[..., 2].min(1), where[f"leg_{k}'"][1] + where[f"leg_{k}'"][0] @ (16 if k < 5 else -16, 0, 0)
+        down = (low[1:] < .05) & (low[:-1] < .05)
+        assert low.min() > -.1 and down.mean() > .2 and np.linalg.norm(np.diff(foot[:, :2], axis=0), axis=1)[down].max() < .15, f"leg {k} of the spider stands still in a bend"
+    for bad in (lambda m: ride(m, 0, [(0, 60), (30, 60)]), lambda m: ride(m, 0, [(0, 100), (0, 100)]), lambda m: cycle(m, 0, [(0, 20), (20, 20)], 3)):
+        try:
+            bad(p.char("spider" if "cycle" in bad.__code__.co_names else "horse").at(0, 0, 0))
+        except ValueError:
+            continue
+        raise AssertionError("too sharp a bend, or no way at all")
 
 
 def test_mount():
