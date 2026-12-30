@@ -1348,18 +1348,20 @@ def test_wield():
             mob = p.char(who)
             spear = held(mob, "iron_spear", side)
             assert wield(spear, 0, "rest") == 0 and wield(spear, 10, "charge") == 25 and wield(spear, 30, "rest") == 36 and wield(spear, 40, "stab") == 59, "as long as in the game"
-            (turn, at, _), (arm, shoulder) = stand(p, spear.d, 60), places(mob, 60)[0][f"{side}_arm'"]
+            assert wield(spear, 62, "low") == 68 and wield(spear, 70, "upright") == 76
+            (turn, at, _), (arm, shoulder) = stand(p, spear.d, 77), places(mob, 77)[0][f"{side}_arm'"]
             spots.append((at[:, None] + np.einsum("fij,pj->fpi", turn, dots)) * (m, 1, 1))
             fist = (shoulder + arm @ (0, 0, body_of(mob)[1][f"{side}_arm"]["shapes"][0]["from"][1] + 1)) * (m, 1, 1)
         assert np.allclose(*spots, atol=.01), f"{who}: the left hand is the mirror of the right one"
         off, way = np.linalg.norm(spots[1] - fist[:, None], axis=2).min(1), spots[1][:, tip] - spots[1][:, butt]
         up = np.degrees(np.arctan2(way[:, 2], way[:, 1]))
         assert off.max() < 2, f"{who}: the spear is {off.max():.1f} from the fist at frame {off.argmax()}"
-        assert way[:, 1].min() > 20, f"{who}: the tip doesn't lead at frame {way[:, 1].argmin()}"
-        assert np.allclose(up[[0, 10, 36, 40, 59]], 44, atol=1.5) and np.allclose(up[[25, 30, 45, 50]], 4, atol=1.5) and up[41] < -30, f"{who}: aslant at rest, level in the charge and the thrust, drawn back before that: {up.round()}"
+        assert way[:69, 1].min() > 20 and way[69:, 1].min() > 5, f"{who}: the tip doesn't lead at frame {way[:, 1].argmin()}"
+        assert np.allclose(up[[0, 10, 36, 40, 59]], 44, atol=1.5) and np.allclose(up[[25, 30, 45, 50]], 4, atol=1.5) and up[41] < -30 and abs(up[68]) < 1 and abs(up[76] - 80) < 1, f"{who}: aslant at rest, level in the charge, the thrust and low, drawn back before the thrust, upright at the end: {up.round()}"
+        assert way[76, 0] < 0 < way[68, 0], f"{who}: upright it leans outwards, away from a rider's leg, else inwards"
     for spear, way in ((spear, "throw"), (held(mob, "iron_sword"), "rest")):
         try:
-            wield(spear, 60, way)
+            wield(spear, 80, way)
         except ValueError:
             continue
         raise AssertionError("wield() a sword, or in a way there is not")

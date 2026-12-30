@@ -272,6 +272,7 @@ WAYS = {
     "rest": ((1, -44, 4, -8, 0, 0),),
     "charge": ((.5, -84, 3.5, -8.9, 35, 45), (.8, -54, 2.9, -11.9, 56, 72), (1, -74, 2.4, -16.4, 70, 90)),
     "stab": ((.05, 46, 4, -8, 0, 0), (.125, 16, 5.3, -9.7, 17.5, 0), (.2, -74, 3.4, -17.5, 70, 0), (.6, -74, 3.4, -17.5, 70, 0), (.8, -44, 4, -8, 0, 0)),
+    "low": ((1, 0, 4, -8, 0, 0),), "upright": ((1, -80, 4, -8, 0, 0),),  # not in 26.3: the same grip on a hanging arm and on one that reaches forwards, as pictures of riding zombies show it
 }
 SPEARS = dict(wooden=(15, 13), stone=(14, 15), copper=(13, 17), iron=(12, 19), golden=(14, 19), diamond=(10, 21), netherite=(8, 23))  # ticks until it is level, and ticks of a stab
 
@@ -301,7 +302,7 @@ def held(who, name, side="right", **item):
 
 
 def wield(spear, frame, way):
-    """The ways Minecraft holds a spear, for one from held(): "rest" points up at a slant, "charge" is level and points forwards, "stab" draws back, thrusts and comes to rest again.
+    """The ways Minecraft holds a spear, for one from held(): "rest" points up at a slant, "charge" is level and points forwards, "stab" draws back, thrusts and comes to rest again; "low" is level beside the hip, on a hanging arm, "upright" stands on an arm that reaches forwards.
 
     It begins at `frame` and takes as long as in the game; at frame 0 he has it so from the start. Keys his arm, too. Returns the frame when he is there.
     """
@@ -310,8 +311,8 @@ def wield(spear, frame, way):
     if not hasattr(spear, "hold"):
         raise ValueError("wield() takes a spear that held() put into a plain hand")
     (who, side, (level, stab), now), (_, turn, size) = spear.hold, FIST["spear"]
-    arm, long = who[f"{side}_arm"], dict(rest=5, charge=level, stab=stab)[way] * who.p.data["project"]["tempo"] / 20
-    names, inwards = ("rot_x", "rot_y", "rot_z", "bend_angle_x"), 6 if side == "right" else -6
+    arm, long = who[f"{side}_arm"], dict(charge=level, stab=stab).get(way, 5) * who.p.data["project"]["tempo"] / 20
+    names, inwards = ("rot_x", "rot_y", "rot_z", "bend_angle_x"), (-10 if way == "upright" else 6) * (1 if side == "right" else -1)  # upright it would go through a rider's thigh
     steps = np.array([(0, *(arm.last.get(k.upper(), 0) for k in names), *now), *((part * long, x, 0, inwards, 0, *hold) for part, x, *hold in WAYS[way])])
     if frame == 0 and way != "stab":
         steps = steps[-1:]
