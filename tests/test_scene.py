@@ -21,7 +21,7 @@ import buildings
 from mineimator.background import find_button
 from mineimator import glow, mesh, mods, scene
 from mineimator.config import assets_dir
-from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, held, hop, look, place, run, walk
+from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, held, hop, look, place, run, walk, wield
 from mineimator import check, server
 from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
@@ -30,7 +30,7 @@ from mineimator.limbs import SHAPES, _arms, body_of
 from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, pace, ride
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
-from mineimator.wear import places, track
+from mineimator.wear import places, stand, track
 from mineimator.world_map import Land
 
 
@@ -1336,6 +1336,33 @@ def test_strider_seat():
         for leg in ("right_leg", "left_leg"):
             low = np.einsum("fji,fcj->fci", head, box(who, n, leg) - middle[:, None])[..., 2].min(1) - top
             assert -.1 < low.min() and low.max() < -.01, f"{name}: his {leg} is {low.min():.2f} to {low.max():.2f} over the strider's head"
+
+
+def test_wield():
+    """The tip of a spear leads in every hold, the shaft stays in the fist from one to the next, and the left hand mirrors the right one."""
+    p, (y, x) = Project("Wield check", 1280, 720, 24, "balanced"), np.nonzero(np.array(Image.open(assets_dir() / "textures/item/iron_spear_in_hand.png").convert("RGBA"))[..., 3])
+    dots, tip, butt = np.column_stack((x / 2 - 7.75, 0 * x, 15.75 - y / 2)) * (1.7, .85, 1.7), (x + y).argmin(), (x + y).argmax()  # 32 dots a side, the tip in the upper left corner
+    for who in ("zombie", "human"):
+        spots = []
+        for side, m in (("right", 1), ("left", -1)):
+            mob = p.char(who)
+            spear = held(mob, "iron_spear", side)
+            assert wield(spear, 0, "rest") == 0 and wield(spear, 10, "charge") == 25 and wield(spear, 30, "rest") == 36 and wield(spear, 40, "stab") == 59, "as long as in the game"
+            (turn, at, _), (arm, shoulder) = stand(p, spear.d, 60), places(mob, 60)[0][f"{side}_arm'"]
+            spots.append((at[:, None] + np.einsum("fij,pj->fpi", turn, dots)) * (m, 1, 1))
+            fist = (shoulder + arm @ (0, 0, body_of(mob)[1][f"{side}_arm"]["shapes"][0]["from"][1] + 1)) * (m, 1, 1)
+        assert np.allclose(*spots, atol=.01), f"{who}: the left hand is the mirror of the right one"
+        off, way = np.linalg.norm(spots[1] - fist[:, None], axis=2).min(1), spots[1][:, tip] - spots[1][:, butt]
+        up = np.degrees(np.arctan2(way[:, 2], way[:, 1]))
+        assert off.max() < 2, f"{who}: the spear is {off.max():.1f} from the fist at frame {off.argmax()}"
+        assert way[:, 1].min() > 20, f"{who}: the tip doesn't lead at frame {way[:, 1].argmin()}"
+        assert np.allclose(up[[0, 10, 36, 40, 59]], 44, atol=1.5) and np.allclose(up[[25, 30, 45, 50]], 4, atol=1.5) and up[41] < -30, f"{who}: aslant at rest, level in the charge and the thrust, drawn back before that: {up.round()}"
+    for spear, way in ((spear, "throw"), (held(mob, "iron_sword"), "rest")):
+        try:
+            wield(spear, 60, way)
+        except ValueError:
+            continue
+        raise AssertionError("wield() a sword, or in a way there is not")
 
 
 if __name__ == "__main__":

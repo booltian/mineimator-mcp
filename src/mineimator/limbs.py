@@ -267,6 +267,22 @@ FIST = {
     "crossbow": ((-2, 2.1, -13), (0, 120, 0), .9), "flat": ((0, 5, -9), (-90, 0, 180), .55), "spear": ((0, 4, -8), (0, 45, 90), (1.7, .85, 1.7)),
 }
 TOOLS = ("sword", "axe", "shovel", "hoe", "mace", "stick", "bone", "bamboo", "blaze_rod", "breeze_rod")
+# And how it moves a spear, step by step: after which part of the time, rot_x of the arm, the middle of the picture forwards and up from the shoulder, how far that is tipped towards the fist, and how far it is rolled over
+WAYS = {
+    "rest": ((1, -44, 4, -8, 0, 0),),
+    "charge": ((.5, -84, 3.5, -8.9, 35, 45), (.8, -54, 2.9, -11.9, 56, 72), (1, -74, 2.4, -16.4, 70, 90)),
+    "stab": ((.05, 46, 4, -8, 0, 0), (.125, 16, 5.3, -9.7, 17.5, 0), (.2, -74, 3.4, -17.5, 70, 0), (.6, -74, 3.4, -17.5, 70, 0), (.8, -44, 4, -8, 0, 0)),
+}
+SPEARS = dict(wooden=(15, 13), stone=(14, 15), copper=(13, 17), iron=(12, 19), golden=(14, 19), diamond=(10, 21), netherite=(8, 23))  # ticks until it is level, and ticks of a stab
+
+
+def _in_fist(who, side, middle, turn, size):
+    """The keys of a thing in the fist: `middle` and `turn` as in FIST, for the right hand, the turn as a matrix."""
+    mirror = np.diag((-1, 1, 1)) if side == "left" else np.eye(3)
+    turn = mirror @ turn @ np.diag((1, np.linalg.det(mirror), 1))
+    elbow = body_of(who)[1][f"{side}_arm"]["bend"]["offset"]  # what hangs on an arm counts from there
+    spot = mirror @ middle - turn @ (0, 0, 8 * size[2]) - (0, 0, elbow)
+    return {k: float(v) for k, v in zip(("pos_x", "pos_y", "pos_z", "rot_x", "rot_y", "rot_z", "sca_x", "sca_y", "sca_z"), (*spot, *_angles(turn), *size))}
 
 
 def held(who, name, side="right", **item):
@@ -278,12 +294,34 @@ def held(who, name, side="right", **item):
     if kind == "spear":  # in the hand it has a longer picture of its own
         item.setdefault("image", assets_dir() / f"textures/item/{name}_in_hand.png")
     middle, turn, size = FIST[kind]
-    size = np.broadcast_to(size, 3)
-    turn, mirror = _turn(*turn), np.diag((-1, 1, 1)) if side == "left" else np.eye(3)
-    turn = mirror @ turn @ np.diag((1, np.linalg.det(mirror), 1))
-    elbow = body_of(who)[1][f"{side}_arm"]["bend"]["offset"]  # what hangs on an arm counts from there
-    spot = mirror @ middle - turn @ (0, 0, 8 * size[2]) - (0, 0, elbow)
-    return who.p.item(name, parent=who[f"{side}_arm"], **item).at(*map(float, spot), **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _angles(turn)))), **dict(zip(("sca_x", "sca_y", "sca_z"), map(float, size))))
+    thing = who.p.item(name, parent=who[f"{side}_arm"], **item).key(0, **_in_fist(who, side, middle, _turn(*turn), np.broadcast_to(size, 3)))
+    if kind == "spear":
+        thing.hold = who, side, SPEARS.get(first, SPEARS["iron"]), WAYS["rest"][0][2:]
+    return thing
+
+
+def wield(spear, frame, way):
+    """The ways Minecraft holds a spear, for one from held(): "rest" points up at a slant, "charge" is level and points forwards, "stab" draws back, thrusts and comes to rest again.
+
+    It begins at `frame` and takes as long as in the game; at frame 0 he has it so from the start. Keys his arm, too. Returns the frame when he is there.
+    """
+    if way not in WAYS:
+        raise ValueError(f"no way to hold a spear called {way!r}; there are {', '.join(WAYS)}")
+    if not hasattr(spear, "hold"):
+        raise ValueError("wield() takes a spear that held() put into a plain hand")
+    (who, side, (level, stab), now), (_, turn, size) = spear.hold, FIST["spear"]
+    arm, long = who[f"{side}_arm"], dict(rest=5, charge=level, stab=stab)[way] * who.p.data["project"]["tempo"] / 20
+    names, inwards = ("rot_x", "rot_y", "rot_z", "bend_angle_x"), 6 if side == "right" else -6
+    steps = np.array([(0, *(arm.last.get(k.upper(), 0) for k in names), *now), *((part * long, x, 0, inwards, 0, *hold) for part, x, *hold in WAYS[way])])
+    if frame == 0 and way != "stab":
+        steps = steps[-1:]
+        steps[0, 0] = 0
+    for f in range(math.ceil(steps[-1, 0]) + 1):
+        *angles, ahead, up, tip, roll = (float(np.interp(f, steps[:, 0], c)) for c in steps.T[1:])
+        arm.key(frame + f, "linear", **dict(zip(names, angles)))
+        spear.key(frame + f, "linear", **_in_fist(who, side, (0, ahead, up), _turn(tip, 0, 0) @ _turn(0, roll, 0) @ _turn(*turn), size))
+    spear.hold = who, side, (level, stab), WAYS[way][-1][2:]
+    return frame + f
 
 
 class Hands:
