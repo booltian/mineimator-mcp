@@ -1365,7 +1365,7 @@ class Rider:
         before = [keys(rein.d) for rein in reins]
         for o in (*own.values(), *reins):
             o.d["keyframes"] = {}
-        for o in own.values() if self.kind != "horse" else ():  # his last pose, after getting off, doesn't show in the seat; on a horse it still does
+        for o in own.values():  # his last pose, after getting off, doesn't show in the seat
             o.last = {k: v for k, v in o.last.items() if not k.startswith(("ROT_", "BEND_"))}
         who.d["parent"] = self.mount[SEATS[self.kind][0]].id
         self.sit()

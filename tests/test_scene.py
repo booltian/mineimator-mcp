@@ -1382,6 +1382,8 @@ def test_mount():
         before = {name: dict(o.d["keyframes"]) for name, o in steve.parts.items()}
         Rider(steve, horse, **(dict(on=on, off=off) if getting_on else {}))
         end = walk(steve, off + MOUNT, (-200, 60)) if getting_on else off + MOUNT
+        if getting_on:
+            steve["head"].key(end, rot_z=40)  # a pose of afterwards does not show while he sits
         p.folder("the film goes on").at(frame=end)
         p.save(Path(tempfile.mkdtemp()))
         return p, horse, steve, on, off, end, before
