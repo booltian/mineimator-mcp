@@ -1774,6 +1774,27 @@ def test_saved_twice():
             raise AssertionError("keyed what the rider needs, and no word of it")
 
 
+def test_crossing_legs():
+    """Straight legs of one side swing through each other. In the project file they lie in two planes, all the film long, and the new legs with three joints go along; without stiff no leg is moved for it."""
+    for kind, how in (("llama", {}), ("goat", {}), ("wolf", {}), ("cow", {}), ("llama", "llama_brown_baby"), ("goat", "goat_baby"), ("wolf", "wolf_pale_baby"), ("horse", "horse_white_baby"), ("ravager", {})):
+        p = Project("Crossing legs check")
+        mob = p.char(kind, **({"variant": how} if how else {})).at(0, 0, 0, rot_z=90)
+        f = ride(mob, 5, (90, 0), "trot", stop=False)
+        assert kind in ("cow", "ravager") or not p.inwards, f"{kind}: moved without stiff"
+        if kind != "ravager":  # that one is always stiff
+            ride(mob, f, (190, 0), "gallop", stiff=True)
+        with tempfile.TemporaryDirectory() as folder:
+            rows = {t["id"]: t["keyframes"] for t in json.loads(Path(p.save(folder)).read_text(encoding="utf-8"))["timelines"]}
+        for side, out in (("right", -1), ("left", 1)):
+            pairs = [[mob[f"{side}_{end}_leg"] for end in ("back", "front")]]
+            if hasattr(mob, "joints"):
+                pairs.append([mob.joints.o[f"{side}_{end}_leg"]["upper"] for end in ("back", "front")])
+            for legs in pairs:
+                hind, front = (rows[leg.id] for leg in legs)
+                apart = [out * (front[f].get("POS_X", 0) - hind[f].get("POS_X", 0)) for f in hind.keys() & front.keys() if hind[f].get("VISIBLE", True) and front[f].get("VISIBLE", True)]
+                assert len(apart) > 9 and min(apart) > .04 and max(apart) < .06, f"{kind}: its {side} legs are {min(apart):.2f} to {max(apart):.2f} apart"
+
+
 def test_joints_in_a_bend():
     """The new legs lean into a bend with the mob's own, and their hooves stand on the ground beside the way all the same."""
     for kind, gait, radius, way in (("cow", "walk", 32, -1),):

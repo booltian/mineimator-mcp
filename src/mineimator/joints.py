@@ -136,6 +136,8 @@ class Joints:
                 self.o[name] = self._make(name, LONG[mob.legs.kind]["front" if side > 0 else "back"], side)
             for part in self.o[name].parts.values():
                 part.d["keyframes"], part.last = {}, {}
+            if mob.legs.apart:
+                mob.p.inwards[self.o[name]["upper"].id] = mob.p.inwards.get(mob[name].id, 0)  # as its own leg, or it would jump when they change over
             if "cap" in self.o[name].parts:
                 self.o[name]["cap"].key(0, "instant", visible=False)
             self.poses[name] = {}

@@ -277,6 +277,7 @@ class Legs:
             if back and not bend.get("invert"):
                 (self.turned if "direction_min" in bend else self.other).add(n)
         self.pictures = set()  # what Turned gave the turned ones to wear
+        self.apart = False  # whether ride() moves the hind legs away from the front ones
         self.hang = self.parts[names[0]]["owner"] is not None
         self.long = min(u + l for _, _, u, l, _, _ in self.legs)
 
@@ -402,6 +403,10 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     if game:  # it gets going and stops at once, and its legs swing out after that
         stride, frames, rest = units / big * 5, 5, (24 if legs.kind == "camel" else 12) * stop
     mob.comes = gait, stiff
+    if legs.kind == "ravager" or stiff and (legs.kind in ("camel", "llama", "cow", "goat", "wolf") or legs.kind == "horse" and legs.long < 10):  # a foal. Straight legs of one side swing through each other, and in one plane both would flicker there: the hind ones a hair further in, in the whole film, so that nothing jumps
+        legs.apart = True
+        for n in legs.names[:2]:
+            mob.p.inwards.setdefault(mob[n].id, -math.copysign(HAIR, legs.parts[n]["position"][0]))
     rock, level = stiff == "rock" and legs.kind not in BENDS, stiff is True
     stiff, quick = legs.kind in STIFF, legs.kind in QUICK and not rock
     real, acts = not (stiff or quick), legs.kind in ACTION or rock
