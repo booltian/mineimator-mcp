@@ -138,12 +138,12 @@ def stuck(d, shots, every, solid, seen):
 
 
 def floating(d, shots, every, solid, seen):
-    """Mobs that stand on a path as if it were as high as grass: one line per mob and shot, if they do so in more than half of the frames that show them. Less is a hop, or a few steps across."""
+    """Mobs that stand on a path as if it were as high as grass: one line per mob, about the shots where it does so in more than half of the frames that show it. Less is a hop, or a few steps across."""
     out = []
     for m in d["timelines"]:
         if m["type"] != "char" or m["parent"] not in ("root", None):
             continue
-        ks = every[m["id"]]
+        ks, hits = every[m["id"]], []
         for a, b in shots:
             there, over = [f for f in sorted({*range(a, b, 3), b}) if seen(m, f)], {}  # closer than in stuck(): every sixth could always be the same moment of a hop
             for f in there:
@@ -152,7 +152,9 @@ def floating(d, shots, every, solid, seen):
                     if (what := block(x, y, z - .5)) in LOW and not block(x, y, z + .3) and seen(t, f):
                         over[f] = what
             if 2 < len(there) < 2 * len(over):  # seen in two or less: only switched on ahead of a cut
-                out.append(f"frames {min(over)}-{max(over)}: {m['name']} floats 1 unit over the {over[max(over)]}, which is lower than grass; put it 1 lower there")
+                hits.append((min(over), max(over), over[max(over)]))
+        if hits:
+            out.append(f"frames {hits[0][0]}-{hits[0][1]}{f' and in {len(hits) - 1} more shot(s)' if hits[1:] else ''}: {m['name']} floats 1 unit over the {hits[0][2]}, which is lower than grass; put it 1 lower there")
     return out
 
 
@@ -285,7 +287,7 @@ def project(d):
             if f in begins and v.get("VISIBLE", True) and u.get("VISIBLE", True) is False and aim(m, f, f)[2] and not aim(m, f, f - 1)[2]:
                 problems.append(f"frame {f}: {m['name']} is switched on right at a cut and will be missing in that one frame; make it visible at {f - 2}, already in its new place")
     solid = walls(d, every, by)
-    problems += stuck(d, shots, every, solid, seen) + own_head(d, shots, every, seen)
+    problems += stuck(d, shots, every, solid, seen) + floating(d, shots, every, solid, seen) + own_head(d, shots, every, seen)
     for t in lines:
         if t["type"] != "bodypart":
             continue
@@ -305,7 +307,7 @@ def project(d):
             problems.append(f"frame {f}: {len(s)} sounds together reach {sum(v for v, _ in s):.1f}, more than {LOUD}: {', '.join(n for _, n in s)}")
         if f > end:
             problems.append(f"frame {f}: {s[0][1]} starts after the last camera key ({end})")
-    return out, problems + floating(d, shots, every, solid, seen)  # last: a whole cast on a path makes many lines, and report() shows 40
+    return out, problems
 
 
 def seconds(path):
