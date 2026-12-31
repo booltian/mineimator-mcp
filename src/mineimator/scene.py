@@ -68,13 +68,14 @@ def _state(asset, given):
     return state
 
 
+def _chosen(asset, state, what):
+    """The file or the texture that a state chooses for the whole model."""
+    return next((o[what] for k, options in asset.get("states", {}).items() for o in options if isinstance(o, dict) and o.get("value") == state.get(k) and what in o), None)
+
+
 def _model_file(asset, state):
-    if "file" in asset:
-        return asset["file"]
-    for k, options in asset["states"].items():
-        for o in options:
-            if isinstance(o, dict) and o.get("value") == state.get(k) and "file" in o:
-                return o["file"]
+    if file := _chosen(asset, state, "file") or asset.get("file"):  # a foal and a donkey have a file of their own
+        return file
     raise ValueError(f"no model file for {asset['name']} {state}")
 
 
@@ -87,7 +88,7 @@ def _textures(model):
 def _picture_of(shape, model, asset, state):
     """The file a box is drawn with: its own, the one a state chooses for it (a player's variant, a villager's clothes), or the model's."""
     chosen = {d: t for k, options in asset.get("states", {}).items() for o in options if isinstance(o, dict) and o["value"] == state.get(k) for d, t in o.get("shape_texture", {}).items()}
-    return assets_dir() / "textures" / f"{shape.get('texture') or chosen.get(shape.get('description')) or model['texture']}.png"
+    return assets_dir() / "textures" / f"{shape.get('texture') or chosen.get(shape.get('description')) or _chosen(asset, state, 'texture') or model['texture']}.png"
 
 
 def _slim(skin):
@@ -603,7 +604,7 @@ class Project:
         return Obj(self, "audio", Path(path).stem).key(frame, "linear", sound_obj=res, sound_volume=volume, sound_pitch=pitch)
 
     def save(self, folder=None):
-        for w in self.worn:  # hair and clothes move with what is keyed by now
+        for w in sorted(self.worn, key=lambda w: hasattr(w, "after")):  # hair and clothes move with what is keyed by now, and new legs with where getting on put the old ones
             w.swing()
         places = {}
         for t in sorted(self.data["timelines"], key=lambda t: t["parent_tree_index"]):  # who got a new parent left a gap, and two with the same number end up in the wrong place

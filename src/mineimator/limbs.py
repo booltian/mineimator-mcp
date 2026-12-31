@@ -10,6 +10,8 @@
 import io
 import json
 import math
+import zipfile
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -136,10 +138,18 @@ def body_of(mob):
     hidden = {d for k, options in asset.get("states", {}).items() for o in options if isinstance(o, dict) and o["value"] == state.get(k) for d in (*o.get("shape_hide", ()), *o.get("hide", ()))}
     given = next((source for source, i in p.files.values() if i and i == temp["model_tex"]), None)
 
+    def picture(shape):
+        file = _picture_of(shape, model, asset, state)
+        if isinstance(given, Path) and given.suffix.lower() == ".zip":  # after p.pack()
+            with zipfile.ZipFile(given) as z:
+                inside = f"assets/minecraft/textures/{file.relative_to(assets_dir() / 'textures').as_posix()}"
+                return z.read(inside) if inside in z.namelist() else file
+        return given or file
+
     def skin(part, more=()):
         boxes, img, k = [], None, 1
         for s in sorted((s for s in (*part.get("shapes", []), *more) if s["type"] == "block" and s.get("description") not in hidden), key=lambda s: s.get("inflate", 0)):
-            source = given or _picture_of(s, model, asset, state)
+            source = picture(s)
             pic = Image.open(io.BytesIO(source) if isinstance(source, bytes) else source).convert("RGBA")
             at = np.array(s.get("position", (0, 0, 0)), float)
             box = Box(at + s["from"], at + s["to"], s["uv"])

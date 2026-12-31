@@ -476,7 +476,9 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     elif old := getattr(mob, "going", {}).get("course"):  # straight on, but some hooves may still stand beside the bend
         course = Course(here, math.radians(face), [to], was and old)
     if game:
-        return _as_in_game(mob, frame, spots, speed * big, v0 * big, was, stop, faces, ground, on, volume, course)
+        end = _as_in_game(mob, frame, spots, speed * big, v0 * big, was, stop, faces, ground, on, volume, course)
+        _tell(mob, frame=frame, end=end)
+        return end
     # Where it stands still, all legs are straight. A hoof tips over, so between a straight leg and one with a bent hock the body has to be a little higher than on either: there the bend itself goes to 0, and the body as high as the legs then need it
     slow, loose, rise, steps, hooves, keyed = np.minimum(strong, 1), np.ones(n + 1), np.zeros(n + 1), {}, {}, []
     if v0 == 0:
@@ -740,6 +742,11 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
                     beat = frame + float(np.interp(a, phase, np.arange(n + 1)))
                     mob.p.sound(f"minecraft:{on if '/' in on else 'step/' + on}{round(a * 8) % 4 + 1}", round(beat), volume)
     high = high + rise
+    if rock:
+        _tell(mob, frame=frame, end=frame + n)
+    elif real:
+        old = {name: [(angles[0], angles[0] - side * abs(row["bend_angle_x"]), row.get("pos_z", 0), row.get("rot_z") == 180) for (of, *_, side, _), *_, angles, _, row in keyed if of == name] for name in legs.names}
+        _tell(mob, frame=frame, phase=phase, strong=strong, x=x, tip=tip, high=high, old=old, steps=steps, gait=gait, soon=n_in, was=bool(was), start=v0 == 0, stop=stop)
     body, look, lean = high, None, None
     if course:
         fast = top * big * strong ** 2 * (not level)
@@ -758,6 +765,14 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     mob.going = dict(frame=frame + n, speed=0 if stop else float(speed[-1]), ground=ground, sway=float(sway[-1]), roll=float(roll[-1]), hips=None if stiff else hips[:, -1:], slide=slide[:, -1:] if real and (legs.kind in ACTION or not rock) else np.zeros((2, 1)), hooves=hooves, high=float(high[-1]), rock=rock, course=course)
     mob.strides = getattr(mob, "strides", {}) | {frame + i: (gait, float(phase[i]), float(min(1, strong[i]))) for i in range(n + 1)}
     return frame + n
+
+
+def _tell(mob, **how):
+    """Legs with one more joint, for those that have them, need to know every ride; without a phase it is one on the mob's own legs."""
+    from .joints import LONG, Joints  # here, because joints needs this file
+    if mob.legs.kind in LONG and mob.legs.long == sum(LONG[mob.legs.kind]["front"]):
+        mob.joints = getattr(mob, "joints", None) or Joints(mob)
+        mob.joints.rides.append(how)
 
 
 def _spline(marks, t):

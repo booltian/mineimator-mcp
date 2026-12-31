@@ -26,6 +26,7 @@ from mineimator import check, server
 from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
+from mineimator.joints import LONG
 from mineimator.limbs import SHAPES, _arms, body_of
 from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, jump, pace, ride, takes
 from mineimator.scene import assets
@@ -1574,6 +1575,55 @@ def test_floating():
             p.camera().look(0, (0, 200, 30), (0, 0, 16)).key(24)
             got = [line for line in check.project(p.data)[1] if "floats" in line]
             assert len(got) == bool(found) and all(line.startswith(f"frames 0-24: Steve floats 1 unit over the {found},") for line in got), (x, z, up, got)
+
+
+STEADY = (  # what ride() makes of a steady ride: animal, gait, frames, and the angles of the three segments of a hind and a front leg in them
+    ("horse", "walk", (3, 9, 18), [(-45.9, -0.3, -34.4), (-22.0, 37.4, 12.9), (-28.8, -3.5, -2.1), (27.1, -8.6, -6.5), (9.6, 3.5, 7.5), (-0.8, -36.8, -34.5)]),
+    ("camel", "trot", (2, 8, 14), [(-47.9, 6.5, -27.9), (-12.8, 36.9, 17.2), (-33.6, -8.3, -48.0), (19.0, 8.6, 16.4), (-4.0, -35.3, -39.3), (41.8, -7.3, -22.0)]),
+    ("cow", "gallop", (2, 7, 12), [(-3.8, 62.3, 19.8), (-64.1, -38.3, -68.6), (-15.1, 40.0, -4.4), (77.8, 42.7, 1.0), (43.8, -11.4, 3.8), (37.7, -52.3, -75.3)]),
+)
+
+
+def test_joints():
+    """ride() gives a horse legs with one more joint: the steady ones as they were when they were measured, no snap from standing to standing, hooves that stay put, and the mob's own legs back where it goes without knees."""
+    names = "left_back_leg", "right_front_leg"
+    for kind, gait, frames, want in STEADY:
+        mob = Project("Joints check").char(kind).at(0, 0, 0, rot_z=90)
+        ride(mob, 0, (pace(mob, gait) * _gait(mob, gait)[2] * 2, 0), gait, start=False, stop=False)
+        mob.joints.swing()
+        got = [mob.joints.poses[name][f] for name in names for f in frames]
+        assert np.allclose(got, want, atol=2), f"{kind}, {gait}: {np.round(got, 1).tolist()}"
+
+    p = Project("Joints check")
+    horse, foal, f, x = p.char("horse").at(0, 0, 0, rot_z=90).key(4), p.char("horse", variant="horse_white_baby").at(0, 60, 0, rot_z=90), 4, 0
+    for gait, strides, how in (("walk", 2, dict(stop=False)), ("gallop", 3, dict(start=False)), ("walk", 2, dict(stiff=True))):
+        x, begun = x + pace(horse, gait) * _gait(horse, gait)[2] * strides, f
+        f = ride(horse, f, (x, 0), gait, **how)
+    ride(foal, 0, (60, 60), "walk")
+    with tempfile.TemporaryDirectory() as folder:
+        first, again = (Path(p.save(folder)).read_text(encoding="utf-8") for _ in range(2))
+    assert first == again, "saved twice it is the same film"
+    assert not hasattr(foal, "joints"), "a foal has other legs"
+    shown = lambda t: track(keys(t.d), "VISIBLE", f + 1, True) > .5
+    for name, o in horse.joints.o.items():
+        l1, l2, l3 = LONG["horse"]["front" if "front" in name else "back"]
+        joint = dict(part="lower", axis="x")
+        leg = {"upper": dict(owner=None, position=(0, 0, 0), bend=dict(joint, offset=-l1, invert="back" in name)), "lower": dict(owner="upper", position=(0, -l1 - l2 / 2, 0), bend=dict(joint, offset=-l2 / 2))}
+        where = places(o, begun + 1, leg)[0]
+        turn = np.degrees(np.unwrap([np.arctan2(-where[k][0][:, 0, 2], where[k][0][:, 2, 2]) for k in ("upper", "upper'", "lower'")]))
+        snap = abs(np.diff(turn, 2)).max()
+        assert snap < 25, f"{name} snaps by {snap:.0f} degrees"
+        assert abs(turn[:, [0, 4, -1]]).max() < .1, f"{name} isn't straight while it stands"
+        turn, at = where["lower'"]
+        heel, toe = (at + turn @ (0, y, -l2 / 2 - l3) for y in (-2, 2))
+        down = np.minimum(heel[:, 2], toe[:, 2])
+        assert -.1 < down.min() and down.max() > 1, f"{name} goes from {down.min():.2f} to {down.max():.2f} above the ground"
+        flat = down < .02
+        both = flat[:-1] & flat[1:] & np.append(flat[2:], False)  # and not the last frame of a stand, from which it leaves
+        slip = np.minimum(abs(np.diff(heel[:, 0])), abs(np.diff(toe[:, 0])))[both].max()
+        assert both.sum() > 20 and slip < .1, f"{name} slips by {slip:.2f} in a frame"
+        old = shown(horse[name])
+        assert (shown(o) != old).all() and not old[:begun].any() and old[begun:f].all(), f"{name}: the new leg up to the stiff ride, the mob's own in it"
 
 
 if __name__ == "__main__":
