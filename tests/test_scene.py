@@ -1662,6 +1662,24 @@ def test_joints_in_a_bend():
             assert slip < .25, f"{kind}, {name} slips by {slip:.2f} in a frame"
 
 
+def test_joints_in_a_jump():
+    """The new legs jump too: they get over the same fence, no knee or hock folds flat, and landing is no snap; also when the film ends with the jump."""
+    for kind, on in (("cow", True), ("horse", False)):
+        mob = Project("Joints check").char(kind).at(0, 0, 0, rot_z=90)
+        begins = ride(mob, 0, (100, 0), "gallop", start=False, stop=False)
+        end = jump(mob, begins, (260, 0))
+        n = (ride(mob, end, (mob.last["POS_X"] + 100, 0), "gallop", stop=False) if on else end) + 1
+        mob.joints.swing()
+        assert len(mob.joints._runs()) == 1 and not any(v["VISIBLE"] for name in mob.legs.names for v in mob[name].d["keyframes"].values()), f"{kind}: its own legs show"
+        for name in mob.legs.names:
+            sole, a = joints_places(mob, name, n)[1], np.array([mob.joints.poses[name][f] for f in range(n)])
+            fine = np.array([np.interp(np.arange(0, n - 1, .25), range(n), row) for row in sole.reshape(n, -1).T]).T.reshape(-1, 4, 3)
+            over = fine[abs(fine[..., 0] - 260) < 2][:, 2].min()
+            assert over > 16 and sole[..., 2].min() > -.05, f"{kind}, {name} is {over:.1f} high over the fence and {sole[..., 2].min():.2f} over the ground"
+            bend, snap = abs(a[:, 0] - a[:, 1]).max(), abs(np.diff(a, 2, axis=0))[begins - 2:].max()
+            assert bend < 91 and snap < 55, f"{kind}, {name} bends by {bend:.0f} and snaps by {snap:.0f} degrees"
+
+
 if __name__ == "__main__":
     for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some
         f()
