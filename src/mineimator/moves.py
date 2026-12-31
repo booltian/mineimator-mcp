@@ -129,6 +129,7 @@ class _Body:
 
     def start(self, frame):
         """Break off what goes on at `frame` and stay in the pose it has then."""
+        self.mob.p.undo()
         if self.placed and any(abs(self.mob.last.get(k, 0) - v) > .01 for k, v in self.placed.items()):
             self.here(POSES["stand"], frame)  # moved by hand in between
         for name, o in self.objects().items():  # only keys made here are taken back

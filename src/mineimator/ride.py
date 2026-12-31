@@ -1392,9 +1392,9 @@ class Rider:
 
     def swing(self):
         """Without on and off he sits there all the time. Else he stays free, so that he can go on his own feet before and after, and his place in the scene is worked out for every frame in between."""
-        for rider in self.who.p.worn:  # what the mount does under one of them, all of them feel
-            if isinstance(rider, Rider) and rider.mount is self.mount:
-                rider.nudge()
+        self.miss = 0
+        if self is (riders := [w for w in self.who.p.worn if isinstance(w, Rider) and w.mount is self.mount])[0]:  # what the mount does under one of them, all of them feel
+            self.nudge(dict.fromkeys(begins for rider in riders for begins in rider.begin))  # a camel lies down only once for two
         if self.on is None and self.off is None:
             return self.sit()
         from .wear import places, stand, track
@@ -1474,12 +1474,13 @@ class Rider:
             for name, v in now.items():
                 angles[name][f] = stood[1][name][during[0]] * (1 - much) + np.array(v) * much  # out of the pose he had
 
-    def nudge(self):
+    def nudge(self, begin):
         """The mount looks round at him, if it has nothing else to do, and gives in the knees when he sits down. A camel lies down for him and gets up again."""
         from .wear import track
-        begin, self.begin = self.begin, ()  # only once
         if not begin:
             return
+        if joints := _joints(self.mount):
+            joints.downs = []
         n, moves = max(last_frame(self.who.p), *(begins + self.takes for begins, _ in begin)) + 1, []
         for begins, way in begin:
             if self.kind == "camel":
@@ -1494,7 +1495,7 @@ class Rider:
                     height, swing = _stand(0, bend, *leg)
                     moves.append((begins, name, {"ROT_X": -swing, "BEND_ANGLE_X": bend, **({"POS_Z": height - legs.long + deep * legs.hang} if deep else {})}, [mark[:2] for mark in when]))
                 moves.append((begins, legs.trunk, {"POS_Z": -deep or height - legs.long}, when))  # on the tips of its hooves
-                if joints := _joints(self.mount):
+                if joints:
                     joints.downs.append((begins, way))
                 if self.kind == "strider":
                     moves += [(begins, f"{side}_{row}_hair", {"ROT_Y": m}, then(FLAP[side])) for side, m in (("left", 1), ("right", -1)) for row in ("top", "middle", "bottom")]
@@ -1511,10 +1512,6 @@ class Rider:
         """The camel lies down as LIE says, and gets up again: backwards when he gets off. Its feet stand on the ground, or its knees."""
         from .wear import track
         mob, legs, during = self.mount, Legs(self.mount), range(begins, begins + self.takes + 1)
-        mob.lies = getattr(mob, "lies", set())
-        if (begins, way) in mob.lies:  # for the other one already
-            return
-        mob.lies.add((begins, way))
         if joints := _joints(mob):
             joints.downs.append((begins, way))
         rows, was = {name: _way(marks, self.takes) for name, marks in LIE.items()}, {}

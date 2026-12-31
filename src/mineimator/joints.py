@@ -72,7 +72,7 @@ class Joints:
     after = 1  # p.save() moves everything else before: getting on also moves the legs of a mount
 
     def __init__(self, mob):
-        self.mob, self.rides, self.downs, self.o, self.hid, self.poses = mob, [], [], {}, {}, {}  # downs: when somebody gets on (1) or off (-1)
+        self.mob, self.rides, self.downs, self.o, self.poses = mob, [], [], {}, {}  # downs: when somebody gets on (1) or off (-1)
         mob.p.worn.append(self)
 
     def _make(self, name, long, side):
@@ -120,11 +120,9 @@ class Joints:
 
     def swing(self):
         mob, names, lines = self.mob, self.mob.legs.names, self.mob.p.data["timelines"]
-        for d, v in self.hid.values():  # saved before: as the scene had it
-            d.pop("VISIBLE") if v is None else d.update(VISIBLE=v)
         for o in self.o.values():
             o.d["keyframes"] = {"0": {**o.d["keyframes"]["0"], "VISIBLE": False}}
-        self.hid, own = {}, {name: keys(mob[name].d) for name in names}
+        own = {name: keys(mob[name].d) for name in names}
         if any(t["parent"] in {mob[name].id for name in names} for t in lines) or any(v.get("TEXTURE_OBJ") not in (None, *mob.legs.pictures) for ks in own.values() for _, v in ks) or any(isinstance(w, Stiff) and w.mob is mob and w.name in names for w in mob.p.worn):
             return
         runs = self._runs()
@@ -137,7 +135,7 @@ class Joints:
             if name not in self.o:
                 self.o[name] = self._make(name, LONG[mob.legs.kind]["front" if side > 0 else "back"], side)
             for part in self.o[name].parts.values():
-                part.d["keyframes"] = {}
+                part.d["keyframes"], part.last = {}, {}
             if "cap" in self.o[name].parts:
                 self.o[name]["cap"].key(0, "instant", visible=False)
             self.poses[name] = {}
@@ -157,7 +155,6 @@ class Joints:
                 old = False
             else:
                 old = any("phase" not in r and r["frame"] <= f < r["end"] for r in self.rides) or posed[i] or i + 1 < len(ks) and posed[i + 1]
-            self.hid[name, f] = v, v.get("VISIBLE")
             seen = v.get("VISIBLE", True)
             v["VISIBLE"] = seen and old
             if (new := seen and not old) != before:

@@ -114,6 +114,7 @@ def colour(boxes, source, k, side, at):
 
 def dress(limb, name, picture):
     """Give one body part a skin of its own, all through the film."""
+    limb.p.undo()
     b = io.BytesIO()
     Image.fromarray(picture).save(b, "PNG")
     limb.last["TEXTURE_OBJ"] = limb.p._made(f"{name}_{limb.id[:8].lower()}.png", b.getvalue(), "skin")  # a body part ignores any other type, without a word
@@ -153,8 +154,6 @@ class Turned:
             ks = [v for _, v in keys(mob[name].d)]
             if any(v.get("TEXTURE_OBJ") not in (None, *mob.legs.pictures) for v in ks):
                 continue
-            for v in ks:
-                v.pop("TEXTURE_OBJ", None)  # saved before
             if turned := [v for v in ks if v.get("VISIBLE", True) and _turn(*(v.get(f"ROT_{a}", 0) for a in "XYZ"))[0, 0] < 0]:  # its left side is on the right
                 boxes, *more = skin(parts[name])
                 if len(boxes) > 1 and mob[name].d["temp"] == mob.d["temp"]:  # a wolf's collar is a layer over its legs as well, without a pixel there. The picture would be painted on that one too, in the colour of the collar

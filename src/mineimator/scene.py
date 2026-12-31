@@ -113,6 +113,7 @@ class Obj:
                   "default_values": {}, "keyframes": {},
                   "parent": parent.id if parent else "root", "parent_tree_index": siblings}
         project.data["timelines"].append(self.d)
+        project.objects.append(self)
 
     @property
     def id(self):
@@ -127,6 +128,7 @@ class Obj:
         """Pose at a frame. Values you leave out stay as in the previous key. `ease` shapes the move to the NEXT key."""
         if ease not in TRANSITIONS:
             raise ValueError(f"unknown ease {ease!r}")
+        self.p.undo()
         frames = self.d["keyframes"]
         frame = round(frame)
         if frames and frame < max(map(int, frames)):
@@ -214,6 +216,7 @@ class Project:
     def __init__(self, name, width=1920, height=1080, tempo=30, quality="performance"):
         self.rng = random.Random(name)  # same name, same ids: rebuilding gives the same file
         self.name, self.ids, self.files, self.jars, self.worn, self.inwards = name, set(), {}, {}, [], {}  # inwards: how far save() moves legs that would flicker in the side of the body
+        self.objects, self.swung = [], []  # swung: what the last save() moved, each with the keys it had before
         self.data = {"format": 34, "created_in": "2.0.2",
                      "project": {"name": name, "author": "", "description": "", "video_width": width,
                                  "video_height": height, "video_keep_aspect_ratio": True, "tempo": tempo,
@@ -613,9 +616,22 @@ class Project:
             res = self._resource("sound", path)
         return Obj(self, "audio", Path(path).stem).key(frame, "linear", sound_obj=res, sound_volume=volume, sound_pitch=pitch)
 
+    def undo(self):
+        """The scene as it was keyed, without what save() worked out for riders, legs, hair and clothes: the next save() does that anew, with all that has come until then."""
+        for o, frames in self.swung:
+            o.d["keyframes"] = frames
+        self.swung = []
+
     def save(self, folder=None):
-        for w in sorted(self.worn, key=lambda w: getattr(w, "after", 0)):  # hair and clothes move with what is keyed by now, and new legs with where getting on put the old ones
-            w.swing()
+        self.undo()
+        before = [(o, dict(o.last), {f: dict(v) for f, v in o.d["keyframes"].items()}) for o in self.objects]
+        try:
+            for w in sorted(self.worn, key=lambda w: getattr(w, "after", 0)):  # hair and clothes move with what is keyed by now, and new legs with where getting on put the old ones
+                w.swing()
+        finally:
+            for o, last, _ in before:
+                o.last = last  # who goes on acting goes on from his own pose
+            self.swung = [(o, frames) for o, _, frames in before if frames != o.d["keyframes"]]
         places = {}
         for t in sorted(self.data["timelines"], key=lambda t: t["parent_tree_index"]):  # who got a new parent left a gap, and two with the same number end up in the wrong place
             t["parent_tree_index"] = places[t["parent"]] = places.get(t["parent"], -1) + 1

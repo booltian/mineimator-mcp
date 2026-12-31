@@ -1740,6 +1740,40 @@ def test_young_mounts():
             raise AssertionError(f"somebody gets on a young {kind}")
 
 
+def test_saved_twice():
+    """What save() works out for riders, legs and hands is not taken for what was keyed: the second save gives the same file, and keys that come between two saves come out as if there had been only one."""
+    def film(between=lambda p: None):
+        p = Project("Saved twice check")
+        camel, cow = p.char("camel").at(0, 0, 0, rot_z=90), p.char("cow", joints=2).at(0, 200, 0, rot_z=90)
+        two = p.char("human", "Alex"), p.char("human", "Kai")
+        for who, behind in zip(two, (False, True)):
+            (x, y), turn = beside(camel, behind=behind)
+            who.at(x, y, 0, rot_z=turn)
+            Rider(who, camel, on=5, free=("right_arm",) * (not behind))
+        Hands(two[0]).hold("right", p.item("iron_sword"))
+        ride(camel, 5 + takes(camel), (70, 0), "trot")
+        Stiff(cow, "head", p.folder("post").at(60, 240, 20), 10, 30)
+        between(p)
+        two[0]["right_arm"].key(0).key(90, rot_x=-60)
+        ride(cow, 0, (60, 200), "trot")
+        return p, two[1]
+    with tempfile.TemporaryDirectory() as folder:
+        def text(p):
+            return Path(p.save(folder)).read_text(encoding="utf-8")
+        rows = lambda t: sorted(json.dumps([o["name"], o["type"], {f: {k: x for k, x in v.items() if k != "TEXTURE_OBJ"} for f, v in o["keyframes"].items()}]) for o in json.loads(t)["timelines"])  # ids are new, and legs that were made earlier stand earlier in the list
+        p, kai = film()
+        first = text(p)
+        assert text(p) == first, "saved twice it is another film"
+        assert rows(text(film(text)[0])) == rows(first), "saved in between it is another film"
+        kai["left_arm"].key(40, rot_x=-30)
+        try:
+            text(p)
+        except ValueError as e:
+            assert "you keyed the left_arm" in str(e)
+        else:
+            raise AssertionError("keyed what the rider needs, and no word of it")
+
+
 def test_joints_in_a_bend():
     """The new legs lean into a bend with the mob's own, and their hooves stand on the ground beside the way all the same."""
     for kind, gait, radius, way in (("cow", "walk", 32, -1),):
