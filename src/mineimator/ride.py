@@ -773,10 +773,10 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
 
 
 def _joints(mob):
-    """Its legs with one more joint, or None for one that has none."""
+    """Its legs with one more joint, or None for one that has none, or was made with joints=2."""
     from .joints import LONG, Joints  # here, because joints needs this file
     mob.legs = getattr(mob, "legs", None) or Legs(mob)
-    if mob.legs.kind in LONG and mob.legs.long == sum(LONG[mob.legs.kind]["front"]):
+    if mob.leg_joints != 2 and mob.legs.kind in LONG and mob.legs.long == sum(LONG[mob.legs.kind]["front"]):
         mob.joints = getattr(mob, "joints", None) or Joints(mob)
         return mob.joints
 

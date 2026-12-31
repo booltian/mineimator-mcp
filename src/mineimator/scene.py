@@ -253,8 +253,15 @@ class Project:
         add(model["parts"], root)
         return root
 
-    def char(self, name, label="", parent=None, skin=None, **state):
-        """`skin` is a player skin .png of your own, or the path of one of Minecraft's textures. Thin arms (type="slim") are seen in the picture itself."""
+    def char(self, name, label="", parent=None, skin=None, joints=None, **state):
+        """`skin` is a player skin .png of your own, or the path of one of Minecraft's textures. Thin arms (type="slim") are seen in the picture itself.
+
+        joints: how the legs of a grown horse, camel, llama, cow or wolf bend while it walks and carries somebody, all through the film: 3 (hip, knee and ankle), as they do without a word, or 2 (hip and one knee). All others have 2.
+        """
+        from .joints import LONG  # here, because these two need this file
+        from .ride import _joints
+        if joints not in (None, 2, 3):
+            raise ValueError(f"a leg has 2 or 3 joints, not {joints!r}")
         if skin and name == "human" and "type" not in state and _slim(skin):
             state["type"] = "slim"
         o = self._model("char", "char", name, label, parent, state)
@@ -262,6 +269,9 @@ class Project:
             self.data["templates"][-1]["model_tex"] = self._resource("skin", skin, player_skin=name == "human")
         if name == "slime":  # half see-through: at depth 0 it shows the sky instead of the set behind it
             o.set(depth=1)
+        o.leg_joints = joints
+        if joints == 3 and (name not in LONG or not _joints(o)):
+            raise ValueError(f"legs with 3 joints are made for {', '.join(LONG)}, and not for their young: a {name} like this one takes joints=2, or nothing")
         return o
 
     def special(self, name, label="", parent=None, **state):

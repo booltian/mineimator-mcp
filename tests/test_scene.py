@@ -1643,6 +1643,24 @@ def test_joints():
         assert (shown(o) != old).all() and not old[:begun].any() and old[begun:f].all(), f"{name}: the new leg up to the stiff ride, the mob's own in it"
 
 
+def test_two_joints():
+    """joints=2 keeps a cow on its own legs, whatever it does; and joints says so when a mob can't have what it asks for."""
+    p = Project("Two joints check")
+    cow, new = (p.char("cow", variant="cow_cold", **how).at(0, y, 0, rot_z=90) for y, how in ((0, {"joints": 2}), (60, {"joints": 3})))
+    for mob, y in ((cow, 0), (new, 60)):
+        ride(mob, jump(mob, ride(mob, 0, (150, y), "gallop", stop=False), (310, y)), (500, y), "trot")
+    assert not hasattr(cow, "joints") and new.joints.rides
+    assert all(t["model"]["state"]["variant"] == "cow_cold" and "joints" not in t["model"]["state"] for t in p.data["templates"])
+    p.char("creeper", joints=2), p.char("horse", variant="horse_white_baby", joints=2)
+    for name, how in (("pig", dict(joints=3)), ("horse", dict(joints=3, variant="horse_white_baby")), ("cow", dict(joints=4)), ("cow", dict(joints="2"))):
+        try:
+            p.char(name, **how)
+        except ValueError as e:
+            assert "joints" in str(e), e
+        else:
+            raise AssertionError(f"{name}: {how} went through")
+
+
 def test_joints_in_a_bend():
     """The new legs lean into a bend with the mob's own, and their hooves stand on the ground beside the way all the same."""
     for kind, gait, radius, way in (("cow", "walk", 32, -1),):
