@@ -1,7 +1,7 @@
 """Other people's files in one short scene: a goose takes over a class. Nothing of theirs is in this repository.
 
 Put these into packs/ of your work folder first (each keeps its author's licence):
-  packs/duck-mod/*.jar       Untitled Duck Mod, MIT           https://modrinth.com/mod/untitled-duck-mod
+  packs/duck-mod/*.jar       Untitled Duck Mod (only its code is MIT) https://modrinth.com/mod/untitled-duck-mod
   packs/cozy-home/*.jar      Lucky's Cozy Home, MIT           https://modrinth.com/mod/cozy-home
   packs/citygen/region/*.mca Minecraft CityGen, Apache 2.0    https://github.com/chengmarc/minecraft-citygen (src/citygen/data/default_world)
 Optional: a player skin of your own as packs/<name>.png; it gets the seat in the middle.
