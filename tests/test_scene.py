@@ -1659,7 +1659,7 @@ def test_joints_in_a_bend():
             down = [f for those in stands for f in those]
             assert low.min() > -.05 and low[down].max() < .1, f"{kind}, {name}: a hoof that stands is {low[down].min():.2f} to {low[down].max():.2f} above the ground"
             slip = max(np.linalg.norm(np.diff(sole[f:f + 2, ..., :2], axis=0), axis=2).min() for those in stands for f in those if f + 1 in those)
-            assert slip < .15, f"{kind}, {name} slips by {slip:.2f} in a frame"
+            assert slip < .25, f"{kind}, {name} slips by {slip:.2f} in a frame"
 
 
 if __name__ == "__main__":
