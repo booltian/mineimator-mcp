@@ -51,7 +51,7 @@ owl = p.model((mod, "assets/birds/geo/owl.geo.json"), texture="assets/birds/text
 - **Only works when the shape is a file.** Many mods build their mobs, chests and machines in program code; those can't be read. Nearly all plain blocks and mobs made with GeckoLib can.
 - A mod's own animations are not taken over: act it yourself, like any mob. A wing that disappears has turned into the body: other sign.
 - Tried with a made-up mod and with 2802 of Minecraft 26.3's own block models (114 more are drawn by the game's code: air, chests, skulls).
-- Real mods: [Untitled Duck Mod](https://modrinth.com/mod/untitled-duck-mod) 2.0.0, goose and duck with every part moving. [Lucky's Cozy Home](https://modrinth.com/mod/cozy-home) 1.1.20: 218 of 277 blocks (desks, lamps, tables); its chairs, sofas and wall clocks are drawn by the mod's code.
+- Real mods: [Untitled Duck Mod](https://modrinth.com/mod/untitled-duck-mod) 2.0.0, goose and duck with every part moving (a test only: its models and sounds may be used only for work on that mod, so not in a film you post). [Lucky's Cozy Home](https://modrinth.com/mod/cozy-home) 1.1.20: 218 of 277 blocks (desks, lamps, tables); its chairs, sofas and wall clocks are drawn by the mod's code.
 
 ### Texture packs
 - The pack goes on every block, mob, item and place; not on shapes, sky and particles.
