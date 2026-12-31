@@ -135,19 +135,38 @@ class Joints:
 
     def _key(self, name, run, rows):
         """rows: for every frame how far up the hip goes besides, and the angles of the three segments. The leg goes from the turn of the mob's own to its own in the plane of that: in a bend, or where the body rolls, that one leans already."""
-        o, own, side, before = self.o[name], self.mob[name].d["keyframes"], 1 if "front" in name else -1, np.zeros(3)
-        for i, (up, a, b, c) in enumerate(rows):
-            f, tip, (hip, _, _, turned, _) = run["frame"] + i, run["tip"][i], run["old"][name][i]
-            v = own[str(f)]
-            *turn, x, y, z = (v.get(k, 0) for k in POSE)
-            plane = _turn(*turn) @ _turn(0, 0, 180 * turned) @ _turn(hip + tip, 0, 0)
-            x, y, z = (x, y, z) + plane @ _turn(-tip, 0, 0) @ (0, 0, up)
-            turn = np.array(_angles(plane @ _turn(-a - tip, 0, 0)))
+        o, side, before = self.o[name], 1 if "front" in name else -1, np.zeros(3)
+        own, whole, trunk = (t.d["keyframes"] for t in (self.mob[name], self.mob, self.mob[self.mob.legs.trunk]))
+        for i, (row, old) in enumerate(zip(rows, run["old"][name])):
+            f, tip = run["frame"] + i, run["tip"][i]
+            *turn, x, y, z = (own[str(f)].get(k, 0) for k in POSE)
+            plane = _turn(*turn) @ _turn(0, 0, 180 * old[3]) @ _turn(old[0] + tip, 0, 0) @ _turn(-tip, 0, 0)  # how a leg in it that points straight down is turned
+            body = _turn(0, whole[str(f)].get("ROT_Y", 0), 0) @ _turn(tip, trunk[str(f)].get("ROT_Y", 0), 0)
+            roll, most = math.asin((body @ plane)[2, 0]), abs(math.asin(body[2, 0])) + .1
+            if abs(roll) > most:  # the mob's own, folded up to the hip, rolls over to one side much further than the body leans; this one does not
+                plane = plane @ _turn(0, math.degrees(math.copysign(most, roll) - roll), 0)
+            up, a, b, c = self._aslant(name, row, old, (body @ plane)[2])
+            x, y, z = (x, y, z) + plane @ (0, 0, up)
+            turn = np.array(_angles(plane @ _turn(-a, 0, 0)))
             turn = before = min((t + 360 * np.round((before - t) / 360) for t in (turn, np.array((180 - turn[0], turn[1] + 180, turn[2] + 180)))), key=lambda t: np.linalg.norm(t - before))
             ease = "linear" if i < run["n"] else "instant"
             o["upper"].key(f, ease, **dict(zip(map(str.lower, POSE), map(float, (*turn, x, y, z)))), bend_angle_x=float(side * (a - b)))
             o["lower"].key(f, ease, bend_angle_x=float(b - c))
             self.poses[name][f] = a, b, c
+
+    def _aslant(self, name, row, old, level):
+        """The same row where that plane also goes up or down along the way, as in a bend. level: how much each of its axes points up. The hoof stands on the ground all the same, on the spot of the mob's own, and the hip goes up or down for it."""
+        e, (up, a, b, c), shin = math.atan2(-level[1], level[2]), row, math.radians(old[1])
+        if abs(e) < 1e-6:
+            return row
+        _, _, upper, lower, side, sole = next(leg for leg in self.mob.legs.legs if leg[0] == name)
+        l1, l2, _ = LONG[self.mob.legs.kind]["front" if side > 0 else "back"]
+        own, line, flat = upper * _dir(old[0]) + lower * _dir(old[1]), l1 * _dir(a) + l2 * _dir(b), np.array((math.cos(shin), math.sin(shin)))
+        was, now = (min(sole, key=lambda z: z * math.sin(shin - turn)) for turn in (0, e))  # the edge on which the mob's own stands: on level ground, and here
+        x, y = own + now * flat + np.array(((math.cos(e), -math.sin(e)), (math.sin(e), math.cos(e)))) @ (line + (0, up) - own - was * flat + (was - now, 0))  # the fetlock
+        down = math.sqrt(max(0, line @ line - x ** 2))  # the knee stays as it is
+        more = math.degrees(math.atan2(x, down) - math.atan2(line[0], -line[1]))
+        return y + down, a + more, b + more, c + math.degrees(e)
 
     def _runs(self):
         """The rides with knees; those that go on from one into the next are one. t: the strides since it began, x: how far it has come, w: how much of each gait there is in a frame, whole: 1 for its strides at full speed, 0 where it stands; stands: from t, to t, where along the way, and the pose it has if it is in the air when all begins."""

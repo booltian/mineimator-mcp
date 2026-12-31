@@ -1584,6 +1584,16 @@ STEADY = (  # what ride() makes of a steady ride: animal, gait, frames, and the 
 )
 
 
+def joints_places(mob, name, n):
+    """A leg with one more joint in the first n frames, in the scene: how its pieces are turned and where they begin, and the four corners of the sole."""
+    l1, l2, l3 = LONG[mob.legs.kind]["front" if "front" in name else "back"]
+    joint, (half, wide) = dict(part="lower", axis="x"), (mob.legs.legs[0][5][1], mob.legs.parts[name]["shapes"][0]["to"][0])
+    leg = {"upper": dict(owner=None, position=(0, 0, 0), bend=dict(joint, offset=-l1, invert="back" in name)), "lower": dict(owner="upper", position=(0, -l1 - l2 / 2, 0), bend=dict(joint, offset=-l2 / 2))}
+    where = places(mob.joints.o[name], n, leg)[0]
+    turn, at = where["lower'"]
+    return where, np.stack([at + turn @ (x, y, -l2 / 2 - l3) for x in (-wide, wide) for y in (-half, half)], 1)
+
+
 def test_joints():
     """ride() gives a horse legs with one more joint: the steady ones as they were when they were measured, no snap from standing to standing, hooves that stay put, and the mob's own legs back where it goes without knees."""
     names = "left_back_leg", "right_front_leg"
@@ -1617,16 +1627,12 @@ def test_joints():
     assert not hasattr(foal, "joints"), "a foal has other legs"
     shown = lambda t: track(keys(t.d), "VISIBLE", f + 1, True) > .5
     for name, o in horse.joints.o.items():
-        l1, l2, l3 = LONG["horse"]["front" if "front" in name else "back"]
-        joint = dict(part="lower", axis="x")
-        leg = {"upper": dict(owner=None, position=(0, 0, 0), bend=dict(joint, offset=-l1, invert="back" in name)), "lower": dict(owner="upper", position=(0, -l1 - l2 / 2, 0), bend=dict(joint, offset=-l2 / 2))}
-        where = places(o, begun + 1, leg)[0]
+        where, sole = joints_places(horse, name, begun + 1)
         turn = np.degrees(np.unwrap([np.arctan2(-where[k][0][:, 0, 2], where[k][0][:, 2, 2]) for k in ("upper", "upper'", "lower'")]))
         snap = abs(np.diff(turn, 2)).max()
         assert snap < 25, f"{name} snaps by {snap:.0f} degrees"
         assert abs(turn[:, [0, 4, -1]]).max() < .1, f"{name} isn't straight while it stands"
-        turn, at = where["lower'"]
-        heel, toe = (at + turn @ (0, y, -l2 / 2 - l3) for y in (-2, 2))
+        heel, toe = sole[:, 0], sole[:, 1]
         down = np.minimum(heel[:, 2], toe[:, 2])
         assert -.1 < down.min() and down.max() > 1, f"{name} goes from {down.min():.2f} to {down.max():.2f} above the ground"
         flat = down < .02
@@ -1635,6 +1641,25 @@ def test_joints():
         assert both.sum() > 20 and slip < .1, f"{name} slips by {slip:.2f} in a frame"
         old = shown(horse[name])
         assert (shown(o) != old).all() and not old[:begun].any() and old[begun:f].all(), f"{name}: the new leg up to the stiff ride, the mob's own in it"
+
+
+def test_joints_in_a_bend():
+    """The new legs lean into a bend with the mob's own, and their hooves stand on the ground beside the way all the same."""
+    for kind, gait, radius, way in (("horse", "gallop", 60, 1), ("cow", "walk", 32, -1)):
+        mob = Project("Joints check").char(kind).at(0, 0, 0, rot_z=90)
+        turn = [(60 + radius * math.sin(math.radians(a)), way * radius * (1 - math.cos(math.radians(a)))) for a in (0, 30, 60, 90)]
+        n = ride(mob, 0, [*turn, (turn[-1][0], turn[-1][1] + way * 20)], gait, start=False, stop=False) + 1
+        mob.joints.swing()
+        run = mob.joints._runs()[0]
+        for name in mob.legs.names:
+            sole = joints_places(mob, name, n)[1]
+            low = sole[..., 2].min(1)
+            mob.joints._walk(run, name)
+            stands = [{f for f in range(n) if a <= run["t"][f] <= b} for a, b, *_ in run["stands"][name]]
+            down = [f for those in stands for f in those]
+            assert low.min() > -.05 and low[down].max() < .1, f"{kind}, {name}: a hoof that stands is {low[down].min():.2f} to {low[down].max():.2f} above the ground"
+            slip = max(np.linalg.norm(np.diff(sole[f:f + 2, ..., :2], axis=0), axis=2).min() for those in stands for f in those if f + 1 in those)
+            assert slip < .15, f"{kind}, {name} slips by {slip:.2f} in a frame"
 
 
 if __name__ == "__main__":
