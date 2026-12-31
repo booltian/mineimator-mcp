@@ -609,11 +609,16 @@ def test_missing_textures():
 
 
 def test_switched_on_at_a_cut():
-    for on, before, told in ((10, 900, True), (8, 900, False), (10, 0, False)):  # the camera before the cut looked elsewhere; switched on in time; it looked there already
+    """Only with a texture pack, and only the first time: everything else comes on time."""
+    for on, pack, told in (([10], True, True), ([8], True, False), ([2, 10], True, False), ([10], False, False)):
         p = Project("selfcheck")
-        p.char("creeper").at(0, 0, 0, visible=False, ease="instant").key(on, "instant", visible=True).key(20)
-        p.camera().look(0, (before, 100, 20), (before, 0, 20)).look(9, (before, 100, 20), (before, 0, 20), "instant").look(10, (50, 100, 20), (0, 0, 20)).key(20)
-        assert any("switched on" in x for x in check.project(p.data)[1]) == told, (on, before)
+        mob = p.char("creeper").at(0, 0, 0, visible=False, ease="instant")
+        for f in on:
+            mob.key(f, "instant", visible=True).key(f + 5, "instant", visible=False)
+        if pack:
+            p.pack(__file__)
+        p.camera().look(0, (900, 100, 20), (900, 0, 20)).look(9, (900, 100, 20), (900, 0, 20), "instant").look(10, (50, 100, 20), (0, 0, 20)).key(20)
+        assert any("switched on" in x for x in check.project(p.data)[1]) == told, (on, pack)
 
 
 def test_block_size():

@@ -351,7 +351,8 @@ act(zombie, back, "fall")                             # he flies only when the c
   - It lives on the outline: film from the side, with air between the two and the weapon against black. Seen from behind the zombie the sword was gone.
   - Leave the sword where it hit until `back`, then let it go on. The shake starts at `back` too, 6 frames.
   - `white=2, lines=16, push=.25` is slower and grander: three quarters of a second, and the camera glides a quarter of the way to the blow. The one who strikes has to stay down for as long: `*slam, stay, home = MOVES["slam"]; MOVES["held slam"] = *slam, (stay[0] + 20, *stay[1:]), (home[0] + 20, *home[1:])`. Once per fight, and never more than three flashes in a second: some viewers get fits from it.
-- **A mob switched on exactly at a camera cut is missing in that one frame**, if the camera before the cut didn't have its place in the picture: make it visible 2 frames earlier, already in its new place. `check` reports it. Pictures and worlds came on time.
+- **In a film with a texture pack, what is switched on for the first time comes one frame late**: in that frame the mob or the part is missing, and a block has the game's own texture. For a mob right at a cut `check` reports it: make it visible 2 frames earlier, already in its new place, or once before, out of the picture. Without a pack everything is on time, and so is the second time.
+- A picture (`texture_obj`) that changes on something hidden shows the old one for a frame when that is switched on. Change it in the same frame as `visible`.
 - On a character's own row these reach all its parts.
 
 ### Text and shapes (shot 10)

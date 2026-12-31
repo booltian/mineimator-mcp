@@ -249,12 +249,12 @@ def project(d):
     mobs = [t for t in lines if t["type"] == "char"]
     wide = d["project"]["video_width"] / d["project"]["video_height"]
 
-    def aim(m, f, then):
-        """Where the mob of frame f is for the camera of frame `then`: (the way to it, how deep in the picture, is it in the picture)."""
-        at, (fx, fy, fz) = eye(ck, then)
+    def aim(m, f):
+        """Where the mob is for the camera: (the way to it, how deep in the picture, is it in the picture)."""
+        at, (fx, fy, fz) = eye(ck, f)
         flat = math.hypot(fx, fy) or 1e-9
         right, up = (fy / flat, -fx / flat, 0), (-fx * fz / flat, -fy * fz / flat, flat)
-        tan = math.tan(math.radians(value(ck, then, "CAM_FOV", 45)) / 2)
+        tan = math.tan(math.radians(value(ck, f, "CAM_FOV", 45)) / 2)
         x, y, z = place(m, f)
         v = x - at[0], y - at[1], z + 20 * value(every[m["id"]], f, "SCA_Z", 1) - at[2]  # about chest height
         deep = v[0] * fx + v[1] * fy + v[2] * fz
@@ -266,7 +266,7 @@ def project(d):
         for m in mobs:
             if not seen(m, mid):
                 continue
-            v, deep, inside = aim(m, mid, mid)
+            v, deep, inside = aim(m, mid)
             if deep < 4 and math.hypot(v[0], v[1]) < 8 and abs(v[2]) < 20:
                 problems.append(f"frame {mid}: the camera is inside {m['name']}")
             elif inside:
@@ -281,11 +281,14 @@ def project(d):
             problems.append(f"frame {mid}: the camera is under the ground")
 
     begins = {a for a, _ in shots[1:]}
+    packs = {r["id"] for r in d["resources"] if r["type"] == "pack"}
+    packed = {t["id"] for t in d["templates"] if t.get("model_tex") in packs}
     for m in mobs:
-        for (_, u), (f, v) in zip(every[m["id"]], every[m["id"]][1:]):
-            # Mine-imator leaves out what the camera of the frame before did not have in its picture, and only looks again at things that are switched on
-            if f in begins and v.get("VISIBLE", True) and u.get("VISIBLE", True) is False and aim(m, f, f)[2] and not aim(m, f, f - 1)[2]:
-                problems.append(f"frame {f}: {m['name']} is switched on right at a cut and will be missing in that one frame; make it visible at {f - 2}, already in its new place")
+        ks = every[m["id"]]
+        f = next((f for f, v in ks if v.get("VISIBLE", True)), None)
+        # Mine-imator looks up all textures when a project opens; a pack is still loading then, so what is hidden gets its texture only after its first frame
+        if f in begins and f > ks[0][0] and m["temp"] in packed and aim(m, f)[2]:
+            problems.append(f"frame {f}: {m['name']} is switched on for the first time right at a cut and will be missing in that one frame, because of the texture pack; make it visible at {f - 2}, already in its new place, or once before, out of the picture")
     solid = walls(d, every, by)
     problems += stuck(d, shots, every, solid, seen) + floating(d, shots, every, solid, seen) + own_head(d, shots, every, seen)
     for t in lines:
