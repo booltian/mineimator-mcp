@@ -928,7 +928,7 @@ def jump(mob, frame, over, high=16, deep=4, on=None, volume=.3):
         end = begins + leap["n"]
         _key_leap(mob, begins, leap, way)
     for k, t in enumerate(sorted(leap["steps"]) if on else ()):
-        mob.p.sound(steps[k % 2], round(begins + t), min(1, volume * (2.5 if t == leap["t1"] else 1)))
+        mob.p.sound(steps[k % 2], round(begins + t), min(1, volume * (2.5 if t == leap["t1"] and legs.kind != "horse" else 1)))
     if on and legs.kind == "horse":
         for what, t in (("jump", leap["t0"]), ("land", leap["t1"])):
             mob.p.sound(f"minecraft:mob/horse/{what}", round(begins + t), min(1, volume * 2))
