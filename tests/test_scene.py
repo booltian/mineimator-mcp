@@ -1701,6 +1701,9 @@ def test_joints_getting_on():
             if kind == "camel":
                 cap = keys(mob.joints.o[name]["cap"].d)
                 assert {value(cap, f, "VISIBLE", True) for f in (0, 6, *range(up, off + 1, 5), last)} == {False} and value(cap, 5 + 40, "VISIBLE") and value(cap, off + 50, "VISIBLE"), f"{name}: the cap shows where it doesn't lie, or not where it does"
+                boxes = {q["name"]: np.add(q["position"], [q["shapes"][0][end] for end in ("from", "to")]) for q in json.loads(p.files[f"{name}_joints_{mob.id[:8].lower()}.mimodel"][0])["parts"][0]["parts"]}
+                low, high = boxes["cap"][0], boxes["lower"][1]  # they meet in one plane, or the upper piece flickers between them; and the lower one not before the inside of a knee that is bent by 90
+                assert low[1] < high[1] and np.allclose(boxes["cap"][:, ::2], boxes["lower"][:, ::2]) and high[1] < -LONG[kind]["front" if "front" in name else "back"][0] - high[2], f"{name}: the cap ends at {low[1]:.2f}, the lower piece begins at {high[1]:.2f}"
 
 
 if __name__ == "__main__":

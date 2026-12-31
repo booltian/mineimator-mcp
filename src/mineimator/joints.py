@@ -96,13 +96,18 @@ class Joints:
                 seen[key] = tuple(int(v * (.55 if inside else 1)) for v in colour(boxes, source, k, side_, at))
             return seen[key]
 
+        def even(side_, at):  # a lower end that is hidden in the next piece, but whose edge shows here and there: like the side it belongs to, or it is a dark line
+            return pixel(min((at[0] - x0, "right"), (x1 - at[0], "left"), (at[2] - z0, "back"), (z1 - at[2], "front"))[1] if side_ == "bottom" else side_, at)
+
         def cap(side_, at):  # its upper side is the front of the knee
-            return pixel(side_, np.array((at[0], knee + z1 + at[2] - .01, 0)) if side_ == "top" else at)
+            return even(side_, np.array((at[0], knee + z1 + at[2] - .01, 0)) if side_ == "top" else at)
         joint = lambda at, **more: {"offset": at, "end_offset": 1, "part": "lower", "axis": "x", **more}
-        t = np.array((THIN, 0, THIN))  # the lower piece reaches a little over the upper one: folded flat, that has fine gaps where it bends and ends
-        o = build(mob, f"{name} joints", [{"name": "upper", "position": (0, 0, 0), "bend": joint(knee, **({} if front else {"invert": True})), "boxes": [((x0, cut, z0) + t, (x1, y1 + self._above(name, front), z1) - t, pixel)], "parts": [
-            *[{"name": "cap", "position": (0, knee, 0), "boxes": [((x0, knee - z1 - .1, z0) - t, (x1, knee + z1, z1) + t, cap)]}] * (mob.legs.kind == "camel"),
-            {"name": "lower", "position": (0, cut, 0), "bend": joint(ankle - cut), "boxes": [((x0, y0, z0), (x1, cut + .3, z1), pixel)]}]}], mob[part["owner"]])
+        lies = mob.legs.kind == "camel"  # only this one folds past a right angle. Then the two halves of its upper piece flicker wherever they are seen: its lower piece begins right behind the knee, in one plane with the cap, whose end would show as a dark line if it stood out
+        end = knee - z1 - .1 if lies else cut + .3
+        t = np.array((THIN, 0, THIN)) * (1 + lies)  # the lower piece reaches a little over the upper one: folded flat, that has fine gaps where it bends and ends. Under the cap its tip needs twice as much
+        o = build(mob, f"{name} joints", [{"name": "upper", "position": (0, 0, 0), "bend": joint(knee, **({} if front else {"invert": True})), "boxes": [((x0, cut, z0) + t, (x1, y1 + self._above(name, front), z1) - t, even if lies else pixel)], "parts": [
+            *[{"name": "cap", "position": (0, knee, 0), "boxes": [((x0, end - .05, z0), (x1, knee + z1, z1), cap)]}] * lies,
+            {"name": "lower", "position": (0, cut, 0), "bend": joint(ankle - cut), "boxes": [((x0, y0, z0), (x1, end, z1), pixel)]}]}], mob[part["owner"]])
         o.d["inherit"] = {**o.d["inherit"], "alpha": True, "color": True}  # it fades and turns red with the mob, as a leg does
         more = {k: v for k, v in mob[name].d.items() if k not in o["upper"].d}  # no shadow, another depth: what set() gave the leg
         for piece in (o, *o.parts.values()):
