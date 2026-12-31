@@ -5,6 +5,7 @@ python -m mineimator.check film.mp4            loudness, black and frozen parts
 
 "Who" is a good guess: a mob behind a house counts as seen, moves are taken as straight and folders as not turned.
 Mobs standing in walls, steps and pillars are found in worlds (p.world) and plain blocks (p.block), not in ready-made scenery. Arms are only looked at for hands inside the own head.
+In the same worlds and blocks it finds who floats over a path or farmland, which are one unit lower than grass.
 """
 import json
 import math
@@ -66,6 +67,7 @@ def cuts(ks):
 SOFT = ("air", "grass", "fern", "flower", "poppy", "dandelion", "cornflower", "tulip", "torch", "carpet", "rail", "fence", "door", "pane", "bars", "button", "lever", "sign", "slab", "stairs",
         "vine", "sapling", "ladder", "water", "lantern", "chain", "banner", "rug", "candle", "pot", "plate", "string", "fire", "cobweb", "snow", "bush", "roots", "wheat", "carrots", "potatoes", "beetroots", "cane", "wall")
 BODY = {"enderman": (6, 42), "creeper": (3, 24), "slime": (3, 7), "spider": (6, 9), "chicken": (2, 9)}  # half as wide as this, this tall, in units; a little less than the real mob
+LOW = ("dirt_path", "farmland")  # drawn 15 of 16 units high; soul sand and mud are drawn full height, you only sink into them
 UPRIGHT = ("human", "zombie", "skeleton", "villager", "witch", "piglin", "husk", "stray", "drowned", "pillager", "vindicator", "evoker", "illusioner")
 
 
@@ -107,9 +109,9 @@ def walls(d, every, by):
     return out
 
 
-def stuck(d, shots, every, by, seen):
+def stuck(d, shots, every, solid, seen):
     """Mobs that stand in something solid: one line per mob and shot."""
-    solid, temps, out = walls(d, every, by), {x["id"]: x for x in d.get("templates", [])}, []
+    temps, out = {x["id"]: x for x in d.get("templates", [])}, []
     for m in d["timelines"]:
         if m["type"] != "char" or m["parent"] not in ("root", None):
             continue
@@ -132,6 +134,25 @@ def stuck(d, shots, every, by, seen):
                                 hits.setdefault(what, []).append(f)
             for what, fs in hits.items():
                 out.append(f"frames {min(fs)}-{max(fs)}: {m['name']} stands in {what}")
+    return out
+
+
+def floating(d, shots, every, solid, seen):
+    """Mobs that stand on a path as if it were as high as grass: one line per mob and shot, if they do so in more than half of the frames that show them. Less is a hop, or a few steps across."""
+    out = []
+    for m in d["timelines"]:
+        if m["type"] != "char" or m["parent"] not in ("root", None):
+            continue
+        ks = every[m["id"]]
+        for a, b in shots:
+            there, over = [f for f in sorted({*range(a, b, 3), b}) if seen(m, f)], {}  # closer than in stuck(): every sixth could always be the same moment of a hop
+            for f in there:
+                x, y, z = (value(ks, f, "POS_" + k) for k in "XYZ")
+                for t, block in solid:  # walls() calls every block 16 high, so on its top is one unit over a path, at whatever height that is
+                    if (what := block(x, y, z - .5)) in LOW and not block(x, y, z + .3) and seen(t, f):
+                        over[f] = what
+            if 2 < len(there) < 2 * len(over):  # seen in two or less: only switched on ahead of a cut
+                out.append(f"frames {min(over)}-{max(over)}: {m['name']} floats 1 unit over the {over[max(over)]}, which is lower than grass; put it 1 lower there")
     return out
 
 
@@ -263,7 +284,8 @@ def project(d):
             # Mine-imator leaves out what the camera of the frame before did not have in its picture, and only looks again at things that are switched on
             if f in begins and v.get("VISIBLE", True) and u.get("VISIBLE", True) is False and aim(m, f, f)[2] and not aim(m, f, f - 1)[2]:
                 problems.append(f"frame {f}: {m['name']} is switched on right at a cut and will be missing in that one frame; make it visible at {f - 2}, already in its new place")
-    problems += stuck(d, shots, every, by, seen) + own_head(d, shots, every, seen)
+    solid = walls(d, every, by)
+    problems += stuck(d, shots, every, solid, seen) + own_head(d, shots, every, seen)
     for t in lines:
         if t["type"] != "bodypart":
             continue
@@ -283,7 +305,7 @@ def project(d):
             problems.append(f"frame {f}: {len(s)} sounds together reach {sum(v for v, _ in s):.1f}, more than {LOUD}: {', '.join(n for _, n in s)}")
         if f > end:
             problems.append(f"frame {f}: {s[0][1]} starts after the last camera key ({end})")
-    return out, problems
+    return out, problems + floating(d, shots, every, solid, seen)  # last: a whole cast on a path makes many lines, and report() shows 40
 
 
 def seconds(path):

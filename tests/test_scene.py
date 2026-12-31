@@ -1557,6 +1557,25 @@ def test_version():
     assert f'\nversion = "{__version__}"\n' in project and f"mineimator-mcp@v{__version__} " in readme and f'mineimator-mcp@v{__version__}"' in readme, f"not everywhere {__version__}"
 
 
+def test_floating():
+    """A path is drawn one unit lower than grass: at grass height Steve floats over it. Right are one lower, a land raised by one, grass, and hopping across."""
+    with tempfile.TemporaryDirectory() as folder:
+        land = Land.flat(-8, -8, 8, 8)
+        for x, name in ((-8, "dirt_path"), (-4, "farmland"), (0, "soul_sand")):  # each four wide, then grass
+            land.b[63 - land.y0, :, x - land.x0:x + 4 - land.x0] = land.id({"Name": f"minecraft:{name}"})
+        land.save(Path(folder))
+        for x, z, up, found in ((-6, 0, 0, "dirt_path"), (-6, -1, 0, ""), (-6, 0, 1, ""), (-6, 1, 1, "dirt_path"), (-2, 0, 0, "farmland"), (2, 0, 0, ""), (6, 0, 0, ""), (-6, "hop", 0, ""), (20, 0, 0, "dirt_path"), (20, -1, 0, "")):
+            p = Project("floating")
+            p.world(Path(folder), (-8, 60, -8), (8, 70, 8), (0, 64 - up / 16, 0))
+            p.block("dirt_path", (19, -1, -1), (2, 2, 1))  # a plain block too
+            steve = p.char("human", "Steve").at(x * 16, 0, -1 if z == "hop" else z)
+            if z == "hop":
+                steve.key(12, pos_z=3).key(24, pos_z=-1)
+            p.camera().look(0, (0, 200, 30), (0, 0, 16)).key(24)
+            got = [line for line in check.project(p.data)[1] if "floats" in line]
+            assert len(got) == bool(found) and all(line.startswith(f"frames 0-24: Steve floats 1 unit over the {found},") for line in got), (x, z, up, got)
+
+
 if __name__ == "__main__":
     for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some
         f()
