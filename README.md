@@ -20,7 +20,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.32.0 mineimator-mcp
+claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.33.0 mineimator-mcp
 ```
 Other clients:
 ```json
@@ -28,7 +28,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.32.0", "mineimator-mcp"],
+      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.33.0", "mineimator-mcp"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
@@ -82,7 +82,7 @@ Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](docs/hands.jpg)
 
-**Riding** (`from mineimator.ride import Rider, ride, jump`): `Rider(steve, horse)` seats him where Minecraft does, on any of 14 mounts, from horse and camel to chicken and spider. `ride(horse, 12, (300, 0), "gallop")` walks, trots or gallops with hooves that stay where they land; give it a list of points, and both lean into the bend. Out of a trot or a gallop, `jump(horse, end, (500, 0))` takes them over a fence. `Rider(steve, horse, on=40, off=200)` gets on and off again, also a camel, pig, strider or wolf. A camel lies down for it and carries two. `wield(spear, 40, "charge")` levels a spear, for a rider or on foot.
+**Riding** (`from mineimator.ride import Rider, ride, jump`): `Rider(steve, horse)` seats him where Minecraft does, on any of 14 mounts, from horse and camel to chicken and spider. `ride(horse, 12, (300, 0), "gallop")` walks, trots or gallops with hooves that stay where they land; horse, camel, llama, cow and wolf bend their legs at hip, knee and ankle, or with `joints=2` only at hip and knee. Give it a list of points, and both lean into the bend. Out of a trot or a gallop, `jump(horse, end, (500, 0))` takes them over a fence. `Rider(steve, horse, on=40, off=200)` gets on and off again, also a camel, pig, strider or wolf. A camel lies down for it and carries two. `wield(spear, 40, "charge")` levels a spear, for a rider or on foot.
 
 ![A horse jumps over a fence, horse and rider lean into a bend, a leg goes over the horse's back, two riders with a spear and a bow on a camel husk, a camel gets up with its rider, a jump onto a strider](docs/riding.jpg)
 

@@ -1,6 +1,6 @@
 """Legs with one more joint, for horse, camel, llama, cow and wolf: elbow - knee - fetlock in front, stifle - hock - fetlock behind.
 
-Nothing to do: ride(), and Rider() for getting on and off, put them on by themselves, and p.save() moves them, in a jump too. The body, the speed and where every hoof stands stay what ride() made of them; new is how a leg gets from one to the next. A camel also lies down on them, with a cap on each folded knee. The mob's own legs keep their keys but are hidden; they are shown again wherever they go without knees (stiff=True, stiff="rock") or are posed by hand.
+Nothing to do: ride(), and Rider() for getting on and off, put them on by themselves, and p.save() moves them, in a jump too. The body, the speed and where every hoof stands stay what ride() made of them; new is how a leg gets from one to the next. A camel also lies down on them, with a cap on each folded knee. The mob's own legs keep their keys but are hidden; they are shown again wherever they go without knees (stiff=True, stiff="rock") or are posed by hand. p.char(..., joints=2) keeps them all through the film.
 Young ones keep their own legs, and so does a mob whose legs carry something, wear a picture of their own or follow a Stiff().
 
 A leg is a chain of two bending pieces, cut in the middle of the middle segment, so each joint gets Mine-imator's own sharp bend. Angles as in ride.py: 0 is straight down, + the lower end towards the head.
