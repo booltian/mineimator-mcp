@@ -403,7 +403,7 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     if game:  # it gets going and stops at once, and its legs swing out after that
         stride, frames, rest = units / big * 5, 5, (24 if legs.kind == "camel" else 12) * stop
     mob.comes = gait, stiff
-    if legs.kind == "ravager" or stiff and (legs.kind in ("camel", "llama", "cow", "goat", "wolf") or legs.kind == "horse" and legs.long < 10):  # a foal. Straight legs of one side swing through each other, and in one plane both would flicker there: the hind ones a hair further in, in the whole film, so that nothing jumps
+    if legs.kind in ("ravager", "camel", "llama", "cow", "goat", "wolf") or legs.kind == "horse" and legs.long < 10:  # a foal. Straight legs of one side swing through each other, others do in a jump, and in one plane both would flicker there: the hind ones a hair further in, in the whole film, so that nothing jumps
         legs.apart = True
         for n in legs.names[:2]:
             mob.p.inwards.setdefault(mob[n].id, -math.copysign(HAIR, legs.parts[n]["position"][0]))
