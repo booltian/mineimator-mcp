@@ -27,7 +27,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.joints import LONG
-from mineimator.limbs import SHAPES, _arms, body_of, last_frame
+from mineimator.limbs import SHAPES, _arms, body_of, dress, last_frame
 from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, jump, pace, ride, takes
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
@@ -1659,6 +1659,34 @@ def test_two_joints():
             assert "joints" in str(e), e
         else:
             raise AssertionError(f"{name}: {how} went through")
+
+
+def test_turned_legs():
+    """ride() turns a cow's and a wolf's hind legs back to front, and yet each side of a leg looks the same all the time: a turned one wears a turned picture. A leg that is hidden doesn't, nor one with a picture of its own."""
+    p = Project("Turned legs check")
+    cow, calf, wolf, new, own = mobs = [p.char(kind, **how).at(0, 60 * i, 0, rot_z=90) for i, (kind, how) in enumerate((("cow", dict(joints=2)), ("cow", dict(variant="cow_warm_baby")), ("wolf", dict(joints=2, collar="blue")), ("cow", {}), ("cow", dict(joints=2))))]
+    dress(own["left_back_leg"], "own", np.zeros((64, 64, 4), "u1"))
+    ends = [ride(mob, 0, (120, 60 * i), "trot", stop=mob is not new) for i, mob in enumerate(mobs)]
+    ride(new, ends[3], (200, 180), "walk", stiff=True)
+    with tempfile.TemporaryDirectory() as folder:
+        first, again = (Path(p.save(folder)).read_text(encoding="utf-8") for _ in range(2))
+    assert first == again, "saved twice it is the same film"
+    pictures = {i: np.array(Image.open(io.BytesIO(data))) for data, i in p.files.values() if isinstance(data, bytes) and data[1:4] == b"PNG"}
+    for mob in (cow, calf, wolf, new):
+        _, parts, skin = body_of(mob)
+        for name in ("left_back_leg", "right_back_leg"):
+            (box, *_), img, k = skin(parts[name])
+            at = {side: (slice(int(v * k), int((v + h) * k)), slice(int(u * k), int((u + w) * k))) for side, (u, v, w, h, _) in box.sides().items()}
+            seen = [(v, scene_turn(v.get("ROT_X", 0), 0, v.get("ROT_Z", 0))) for _, v in keys(mob[name].d) if v.get("VISIBLE", True)]
+            assert {turn[1, 1] < 0 for _, turn in seen} == {True, False}, f"{name} never turns"
+            for v, turn in seen:
+                worn = pictures[v["TEXTURE_OBJ"]] if "TEXTURE_OBJ" in v else np.array(img)
+                for (side, other), way in ((("front", "back"), turn[1, 1]), (("left", "right"), turn[0, 0])):
+                    assert (worn[at[side if way > 0 else other]] == np.array(img)[at[side]]).all(), f"{mob.d['name']}: the {side} of its {name} changes"
+    assert not any("TEXTURE_OBJ" in v for _, v in keys(new["left_back_leg"].d) if not v["VISIBLE"]), "a hidden leg needs no picture"
+    assert len({v["TEXTURE_OBJ"] for _, v in keys(own["left_back_leg"].d)}) == 1, "a leg with a picture of its own keeps that one"
+    collar = {part: next(t for t in p.data["templates"] if t["id"] == wolf[part].d["temp"])["model"]["state"]["collar"] for part in ("body", "left_back_leg")}
+    assert collar == {"body": "blue", "left_back_leg": "none"}, "the picture would be painted on its collar as well"
 
 
 def test_joints_in_a_bend():

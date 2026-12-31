@@ -18,7 +18,7 @@ import numpy as np
 
 from .check import _turn, keys, value
 from .config import assets_dir
-from .limbs import _aim, _angles, _rest, bend_to, body_of, last_frame
+from .limbs import Turned, _aim, _angles, _rest, bend_to, body_of, last_frame
 from .moves import place
 
 # For a horse, whose legs are 11 long; other mobs take longer or shorter steps, in their own time.
@@ -272,6 +272,7 @@ class Legs:
             self.top[n] = box["to"][1], joint[1] - under
             if back and not bend.get("invert"):
                 (self.turned if "direction_min" in bend else self.other).add(n)
+        self.pictures = set()  # what Turned gave the turned ones to wear
         self.hang = self.parts[names[0]]["owner"] is not None
         self.long = min(u + l for _, _, u, l, _, _ in self.legs)
 
@@ -782,9 +783,11 @@ def _joints(mob):
 
 
 def _tell(mob, **how):
-    """Legs with one more joint need to know every ride; without a phase it is one on the mob's own legs."""
+    """Legs with one more joint need to know every ride; without a phase it is one on the mob's own legs. And legs that are turned need another picture."""
     if joints := _joints(mob):
         joints.rides.append(how)
+    if mob.legs.turned and not any(isinstance(w, Turned) and w.mob is mob for w in mob.p.worn):
+        Turned(mob)
 
 
 def _spline(marks, t):

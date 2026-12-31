@@ -614,7 +614,7 @@ class Project:
         return Obj(self, "audio", Path(path).stem).key(frame, "linear", sound_obj=res, sound_volume=volume, sound_pitch=pitch)
 
     def save(self, folder=None):
-        for w in sorted(self.worn, key=lambda w: hasattr(w, "after")):  # hair and clothes move with what is keyed by now, and new legs with where getting on put the old ones
+        for w in sorted(self.worn, key=lambda w: getattr(w, "after", 0)):  # hair and clothes move with what is keyed by now, and new legs with where getting on put the old ones
             w.swing()
         places = {}
         for t in sorted(self.data["timelines"], key=lambda t: t["parent_tree_index"]):  # who got a new parent left a gap, and two with the same number end up in the wrong place

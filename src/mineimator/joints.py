@@ -69,7 +69,7 @@ def _two(x, y, upper, lower, side):
 
 
 class Joints:
-    after = True  # p.save() moves everything else before: getting on also moves the legs of a mount
+    after = 1  # p.save() moves everything else before: getting on also moves the legs of a mount
 
     def __init__(self, mob):
         self.mob, self.rides, self.downs, self.o, self.hid, self.poses = mob, [], [], {}, {}, {}  # downs: when somebody gets on (1) or off (-1)
@@ -125,7 +125,7 @@ class Joints:
         for o in self.o.values():
             o.d["keyframes"] = {"0": {**o.d["keyframes"]["0"], "VISIBLE": False}}
         self.hid, own = {}, {name: keys(mob[name].d) for name in names}
-        if any(t["parent"] in {mob[name].id for name in names} for t in lines) or any("TEXTURE_OBJ" in v for ks in own.values() for _, v in ks) or any(isinstance(w, Stiff) and w.mob is mob and w.name in names for w in mob.p.worn):
+        if any(t["parent"] in {mob[name].id for name in names} for t in lines) or any(v.get("TEXTURE_OBJ") not in (None, *mob.legs.pictures) for ks in own.values() for _, v in ks) or any(isinstance(w, Stiff) and w.mob is mob and w.name in names for w in mob.p.worn):
             return
         runs = self._runs()
         whens = sorted([(run["frame"], run["frame"] + run["n"], run) for run in runs] + [(begins, begins + takes(mob), way) for begins, way in self.downs], key=lambda when: when[:2])

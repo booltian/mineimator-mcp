@@ -11,6 +11,7 @@ import io
 import json
 import math
 import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -120,6 +121,51 @@ def dress(limb, name, picture):
         key["TEXTURE_OBJ"] = limb.last["TEXTURE_OBJ"]
     if not limb.d["keyframes"]:
         limb.key(0, "instant")  # it only carries the picture, so no slow move from here to the first pose
+
+
+def turned_round(boxes, img, k):
+    """The picture of a body part that looks the same when the part is turned back to front: front and back, and left and right, change places."""
+    old = np.array(img)
+    new = old.copy()
+    for box in boxes:
+        at = {side: (slice(round(v * k), round((v + h) * k)), slice(round(u * k), round((u + w) * k))) for side, (u, v, w, h, _) in box.sides().items()}
+        for here, there in (("front", "back"), ("back", "front"), ("left", "right"), ("right", "left")):
+            new[at[here]] = old[at[there]]
+        for end in ("top", "bottom"):
+            new[at[end]] = old[at[end]][::-1, ::-1]
+    return new
+
+
+class Turned:
+    """The hind legs of a cow or a wolf. Mine-imator bends them forwards only, so ride() turns them back to front while they move: for as long as one is turned it wears a picture that is turned as well, and nobody sees it.
+
+    shortcut: a leg that somebody gave a picture of its own keeps that and is seen turning, turn that one as well when a film needs it."""
+    after = 2  # p.save() does this last of all: Joints steps back from a leg that wears a picture
+
+    def __init__(self, mob):
+        self.mob = mob
+        mob.p.worn.append(self)
+
+    def swing(self):
+        mob, bare, (kind, parts, skin) = self.mob, None, body_of(self.mob)
+        temp = next(t for t in mob.p.data["templates"] if t["id"] == mob.d["temp"])
+        for name in (n for n in mob.legs.names if n in mob.legs.turned):
+            ks = [v for _, v in keys(mob[name].d)]
+            if any(v.get("TEXTURE_OBJ") not in (None, *mob.legs.pictures) for v in ks):
+                continue
+            for v in ks:
+                v.pop("TEXTURE_OBJ", None)  # saved before
+            if turned := [v for v in ks if v.get("VISIBLE", True) and _turn(*(v.get(f"ROT_{a}", 0) for a in "XYZ"))[0, 0] < 0]:  # its left side is on the right
+                boxes, *more = skin(parts[name])
+                if len(boxes) > 1 and mob[name].d["temp"] == mob.d["temp"]:  # a wolf's collar is a layer over its legs as well, without a pixel there. The picture would be painted on that one too, in the colour of the collar
+                    bare = bare or mob.p._temp("char", **{k: v for k, v in temp.items() if k not in ("id", "type")} | {"model": {**temp["model"], "state": {**temp["model"]["state"], "collar": "none"}}})
+                    mob[name].d["temp"] = bare
+                b = io.BytesIO()
+                Image.fromarray(turned_round(boxes, *more)).save(b, "PNG")
+                picture = mob.p._made(f"{kind}_turned_{zlib.crc32(b.getvalue()):08x}.png", b.getvalue(), "skin")
+                mob.legs.pictures.add(picture)
+                for v in turned:
+                    v["TEXTURE_OBJ"] = picture
 
 
 def body_of(mob):
