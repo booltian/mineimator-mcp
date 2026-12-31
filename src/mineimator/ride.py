@@ -745,7 +745,12 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     if rock:
         _tell(mob, frame=frame, end=frame + n)
     elif real:
-        old = {name: [(angles[0], angles[0] - side * abs(row["bend_angle_x"]), row.get("pos_z", 0), row.get("rot_z") == 180) for (of, *_, side, _), *_, angles, _, row in keyed if of == name] for name in legs.names}
+        def through(name, f):
+            """How much of its time in the air is over, with what the ride before had of it."""
+            j, u = step(name, f)
+            begins = steps[name][1][1] * (j == 0)
+            return 0 if u is None else begins + (1 - begins) * u
+        old = {name: [(angles[0], angles[0] - side * abs(row["bend_angle_x"]), row.get("pos_z", 0), row.get("rot_z") == 180, through(name, phase[i])) for (of, *_, side, _), i, _, angles, _, row in keyed if of == name] for name in legs.names}
         _tell(mob, frame=frame, phase=phase, strong=strong, x=x, tip=tip, high=high, old=old, steps=steps, gait=gait, soon=n_in, was=bool(was), start=v0 == 0, stop=stop)
     body, look, lean = high, None, None
     if course:

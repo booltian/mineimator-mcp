@@ -137,7 +137,7 @@ class Joints:
         """rows: for every frame how far up the hip goes besides, and the angles of the three segments. The leg goes from the turn of the mob's own to its own in the plane of that: in a bend, or where the body rolls, that one leans already."""
         o, own, side, before = self.o[name], self.mob[name].d["keyframes"], 1 if "front" in name else -1, np.zeros(3)
         for i, (up, a, b, c) in enumerate(rows):
-            f, tip, (hip, _, _, turned) = run["frame"] + i, run["tip"][i], run["old"][name][i]
+            f, tip, (hip, _, _, turned, _) = run["frame"] + i, run["tip"][i], run["old"][name][i]
             v = own[str(f)]
             *turn, x, y, z = (v.get(k, 0) for k in POSE)
             plane = _turn(*turn) @ _turn(0, 0, 180 * turned) @ _turn(hip + tip, 0, 0)
@@ -192,16 +192,18 @@ class Joints:
 
     def _walk(self, run, name):
         """Every hoof stands where the one of the mob's own leg stands, and for as long. New: it stands flat while the leg goes over it, its heel comes up before it leaves, and in the air it folds back and reaches out again before it lands."""
-        legs, (_, joint, _, _, side, sole) = self.mob.legs, next(leg for leg in self.mob.legs.legs if leg[0] == name)
+        legs, (_, joint, upper, lower, side, sole) = self.mob.legs, next(leg for leg in self.mob.legs.legs if leg[0] == name)
         front, half, t = int(side > 0), sole[1], run["t"]
         l1, l2, l3 = LONG[legs.kind]["front" if front else "back"]
         top, deep = legs.top[name]
         top = max(top, self._above(name, front))
         old = np.array(run["old"][name])
+        through = old[:, 4]
         c, s = np.cos(np.radians(run["tip"])), np.sin(np.radians(run["tip"]))
         table = np.array((run["x"] + legs.at[0] + joint[0] * c + (joint[1] + old[:, 2]) * s, legs.at[1] + run["high"] + (joint[1] + old[:, 2]) * c - joint[0] * s, *old[:, :3].T, run["tip"]))
         blend = lambda at, values: sum(np.interp(at, t, w) * v for w, v in zip(run["w"].T, values))  # over a change of gait
         whole = lambda at: np.interp(at, t, run["whole"])
+        clock = lambda at: np.interp(at, t, np.arange(len(t))) + np.minimum(0, at - t[0]) / (t[1] - t[0]) + np.maximum(0, at - t[-1]) / (t[-1] - t[-2])  # in frames: in the last strides before it stands each takes longer than the one before
         hoof = lambda k, at: blend(at, [HOOF[gait][k][front] for gait in GAITS])
         gaits = [_gait(self.mob, gait) for gait in GAITS]
 
@@ -222,6 +224,12 @@ class Joints:
         bent = lambda far: np.degrees(np.arccos(np.clip((far ** 2 - l1 ** 2 - l2 ** 2) / (2 * l1 * l2), -1, 1)))  # the bend of a knee or hock when the hip is so far from the fetlock, and the other way round
         apart = lambda bend: np.sqrt(l1 ** 2 + l2 ** 2 + 2 * l1 * l2 * np.cos(np.radians(bend)))
         rows, (begins, ends) = run["stands"][name], (t[0], t[-1])
+        if not run["after"]:  # it halts, and its last stride takes longer and longer: a hoof is down when that of the mob's own leg all but is
+            a, b = np.radians(table[2:4])
+            low = table[1] - upper * np.cos(a) - lower * np.cos(b) + np.minimum(sole[0] * np.sin(b), sole[1] * np.sin(b))
+            up = np.nonzero((low > .35) | (abs(table[0] + upper * np.sin(a) + lower * np.sin(b) - rows[-1][2]) > .5))[0]
+            rows[-1][0] = min(rows[-1][0], t[min(up[-1] + 1, len(t) - 1)]) if len(up) else rows[-1][0]
+        own = [row[:2] for row in rows]  # when the hoof of the mob's own leg comes down and leaves
 
         def ankle(to, c, v):
             """Where the fetlock is from the hip, forwards and up, when the hoof stands at `to` with that angle: on its heel or on its toe."""
@@ -237,7 +245,8 @@ class Joints:
                 row[:2] = row[0] if fits[0] == at[0] else fits[0], row[1] if fits[-1] == at[-1] else fits[-1]
         on, off, place = np.array([row[:3] for row in rows], float).T
         down = np.where(np.isfinite(on) & np.isfinite(off), off - on, 0)
-        usual = np.array([blend(np.clip(b if np.isfinite(b) else a, begins, ends), [np.min(g["down"]) for g, *_ in gaits]) for a, b in zip(on, off)])
+        downs = [np.broadcast_to(g["down"], len(legs.names))[legs.names.index(name)] for g, *_ in gaits]
+        usual = np.array([blend(np.clip(b if np.isfinite(b) else a, begins, ends), downs) for a, b in zip(on, off)])
         down = np.where(down == 0, usual, down)  # it stood before all began, or goes on standing
         lands = np.where(np.isfinite(on), on, off - down)
         lands = np.where(np.isfinite(lands), lands, begins)
@@ -274,7 +283,8 @@ class Joints:
                     c = np.where(short, high, c)
                 x, y = ankle(to, c, v0) - hip
                 lower = np.maximum(0, -y - np.sqrt(np.maximum(0, (l1 + l2 - 1e-6) ** 2 - x ** 2)))
-                y = y + lower
+                rest = np.clip(-y - np.sqrt(np.maximum(0, (l1 + l2 - 1e-6) ** 2 - x ** 2)), -.02 * sinks(at), 0)  # when it all but stands and the body is a hair too low, the leg goes up into it: a knee would bend 5 degrees for that
+                lower, y = lower + rest, y + lower + rest
                 d = np.clip(np.hypot(x, y), abs(l1 - l2) + .05, l1 + l2 - 1e-6)
                 line = np.degrees(np.arctan2(x, -y))
                 a = line + side * np.degrees(np.arccos(np.clip((l1 ** 2 + d ** 2 - l2 ** 2) / (2 * l1 * d), -1, 1)))
@@ -307,31 +317,36 @@ class Joints:
             if len(air) and air[-1] >= first and air[0] < first + len(t) and air[0] >= 2 and air[-1] + 2 < len(at):
                 close = stand(np.array((k, k, k, k + 1, k + 1, k + 1)), np.array((off[k], *at[air[0] - 2:air[0]], on[k + 1], *at[air[-1] + 1:air[-1] + 3])))
                 middle = (off[k] + on[k + 1]) / 2
-                calm = blend(middle, [CALM[gait] / frames ** 4 for gait, (_, _, frames) in zip(GAITS, gaits)])
+                calm = blend(middle, [CALM[gait] * max(1, (clock(on[k + 1]) - clock(off[k])) / max(1 - d, on[k + 1] - off[k]) / frames) ** 4 for gait, (_, _, frames), d in zip(GAITS, gaits, downs)])  # the same path with more frames in between
                 rise = np.array(RISE.get(legs.kind, (0, 0))) * front * blend(middle, (0, 0, 1))
-                out[air] = self._swing(at[air], off[k], on[k + 1], close, seen, need, side, (l1, l2, l3), half, hoof("hang", middle), hoof("top", middle), calm, rise, whole(at[air]))
+                left, landed = own[k][1], own[k + 1][0]
+                flies = (t > left) & (t < landed)
+                over = np.r_[through[0] * (left == t[0]), through[flies], np.r_[through, 0][np.searchsorted(t, landed)] or 1]
+                over = (over - over[0]) / (over[-1] - over[0])  # how much of the time in the air is over for the mob's own leg
+                u = (clock(at[air]) - clock(off[k])) / (clock(on[k + 1]) - clock(off[k]))
+                v = seen(at[air])
+                v[2:4] = seen(np.interp(u, over, np.r_[left, t[flies], landed]))[2:4]
+                out[air] = self._swing(u, v, seen(np.array((left, landed)))[2:4].T, close, need, side, (l1, l2, l3), half, hoof("hang", middle), hoof("top", middle), calm, rise, whole(at[air]))
         return out[first:first + len(t)][:, [3, 0, 1, 2]]
 
     @staticmethod
-    def _swing(at, gone, back, close, seen, need, side, long, half, hang, top, calm, rise, whole):
+    def _swing(u, v, own, close, need, side, long, half, hang, top, calm, rise, whole):
         """All frames of a leg in the air at once. It follows the swing of the mob's own leg at first and lets go of it later, and changes its turn as little as it can from one frame to the next, from the last two frames on the ground to the first two after it: so it arrives with the speed it has there."""
         (l1, l2, l3), (knee, elbow) = long, rise
         share = l3 / (l2 + l3)
-        before, after, ends, n = close[0], close[3], close[[1, 2, 4, 5]], len(at)
-        u, v, (v0, v1) = (at - gone) / (back - gone), seen(at), seen(np.array((gone, back))).T
+        before, after, ends, n = close[0], close[3], close[[1, 2, 4, 5]], len(u)
         first, late = 1 - _in(u, 0, .5), _in(u, .5, 1)
         line = lambda s: np.array((s[0], s[1] - share * (s[1] - s[2])))[:, None]  # the forearm, and from the knee to the hoof: what the mob's own leg has
-        a, b = v[2:4] + (line(before) - v0[2:4, None]) * first + (line(after) - v1[2:4, None]) * late  # the swing measured on real horses, out of the new push-off and into the new landing
+        a, b = v[2:4] + (line(before) - own[0][:, None]) * first + (line(after) - own[1][:, None]) * late  # the swing measured on real horses, out of the new push-off and into the new landing
         fold = hang * whole * np.where(u < top, _in(u, 0, top), 1 - _in(u, top, .85)) + (before[1] - before[2]) * (1 - _in(u, 0, top)) + (after[1] - after[2]) * _in(u, .8, 1)
         high = _in(u, 0, .2) * (1 - _in(u, .35, .7))
         a, up = a + np.minimum(knee, np.maximum(0, 80 - a)) * high, before[3] * first + after[3] * late + elbow * high
         b = a + side * _least(-side * (a - b - share * fold), -BEND)
         raw = np.array((a, b, _least(b - fold, MOST), np.maximum(up, need(a, v))))
 
-        free = np.maximum(1 - _in(u, *LETGO), 1 - _in(whole, 0, .65))  # and in the last slow frames of a halt it stays with it, or it would hang in the air till the end
+        free = 1 - _in(u, *LETGO)
         turn = np.diff(np.eye(n + 4), 2, axis=0)
         inner, outer = turn[:, 2:-2], turn[:, [0, 1, -2, -1]] @ ends
-        calm = calm * (n / (at[-1] - at[0]) * (1 - 1 / n) if n > 1 else 1 / (back - gone)) ** 4  # the same path with more frames in between
         ranges = np.hstack((raw, ends.T))[:3]
         lines = np.array([(-side, side, 0, 0), (side, -side, 0, 0), *np.eye(4)[:3], *-np.eye(4)[:3]])  # a knee or hock bends no further than BEND and never the wrong way, and no segment swings much further than in that swing: a paw stays out of the face
         most = np.array((BEND, 0, *(BEYOND - ranges.min(1)), *(ranges.max(1) + BEYOND)))[:, None]

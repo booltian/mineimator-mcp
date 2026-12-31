@@ -1594,6 +1594,17 @@ def test_joints():
         got = [mob.joints.poses[name][f] for name in names for f in frames]
         assert np.allclose(got, want, atol=2), f"{kind}, {gait}: {np.round(got, 1).tolist()}"
 
+    wolf, x, f = Project("Joints check").char("wolf").at(0, 0, 0, rot_z=90), 0, 0  # over a change of gait a leg is in the air for long: it folds, and reaches out only at the end
+    for gait, strides in (("gallop", 3), ("trot", 4)):
+        x += pace(wolf, gait) * _gait(wolf, gait)[2] * strides
+        f = ride(wolf, f, (x, 0), gait, stop=gait == "trot")
+    wolf.joints.swing()
+    for name in wolf.legs.names:
+        way = np.array([wolf.joints.poses[name][k] for k in range(f + 1)])
+        ahead = (way[:, 0] > 40) & (way[:, 1] > 15)
+        assert not any(ahead[k:k + 8].all() for k in range(f - 6)), f"{name} hangs stretched out ahead"
+        assert abs(np.diff(way[-4:], axis=0)).max() < 3, f"{name} still moves when the body all but stands"
+
     p = Project("Joints check")
     horse, foal, f, x = p.char("horse").at(0, 0, 0, rot_z=90).key(4), p.char("horse", variant="horse_white_baby").at(0, 60, 0, rot_z=90), 4, 0
     for gait, strides, how in (("walk", 2, dict(stop=False)), ("gallop", 3, dict(start=False)), ("walk", 2, dict(stiff=True))):
