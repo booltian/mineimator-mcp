@@ -1724,6 +1724,22 @@ def test_flush_legs():
             assert mob[f"{side}_back_leg"].id not in p.inwards or min(abs(hind[f] - front[f]) for f in hind.keys() & front.keys()) > .04, f"{mob.d['name']}: its {side} legs lie in one plane"
 
 
+def test_young_mounts():
+    """What a grown one has and a young one lacks: a young chicken jumps though its head is one piece with its body, and nobody gets on a foal or a young strider, which has no reins and no hair to hold on to."""
+    p = Project("Young mounts check")
+    for y, stiff in enumerate((False, True, "rock")):
+        chick = p.char("chicken", variant="chicken_temperate_baby").at(0, 40 * y, 0, rot_z=90)
+        f = ride(chick, 0, (60, 40 * y), "trot", stop=False, stiff=stiff)
+        assert jump(chick, f, (100, 40 * y), high=4) > f and max(v["POS_Z"] for _, v in keys(chick.d)) > 4, f"stiff={stiff}: it doesn't jump"
+    for kind, how in (("horse", {"variant": "horse_white_baby", "saddle": "true"}), ("strider", {"variant": "strider_baby"})):
+        try:
+            Rider(p.char("human"), p.char(kind, **how), on=5)
+        except ValueError as e:
+            assert "grown" in str(e)
+        else:
+            raise AssertionError(f"somebody gets on a young {kind}")
+
+
 def test_joints_in_a_bend():
     """The new legs lean into a bend with the mob's own, and their hooves stand on the ground beside the way all the same."""
     for kind, gait, radius, way in (("cow", "walk", 32, -1),):

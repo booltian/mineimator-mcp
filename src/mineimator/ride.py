@@ -260,6 +260,7 @@ class Legs:
         if not names or "right_arm" in self.parts:
             raise ValueError(f"a {self.kind} can't carry anybody: it takes legs that bend forwards and back, and no arms" + (". Use cycle() for a spider" if self.kind == "spider" else ""))
         self.trunk = self.parts[names[0]]["owner"] or next(n for n in ("body", "head") if n in self.parts)
+        self.lead = next((n for n in ("neck", "head") if n in self.parts), self.trunk)  # what it nods with; a young chicken has its head in one piece with its body
         self.at = _place(self.parts[self.trunk])[1:]  # forwards, up
         self.legs, self.other, self.turned, self.top = [], set(), set(), {}  # other: whose bend has to be keyed with a minus for that side; turned: whose bend can't go below 0, so the whole leg is turned back to front; top: how far the leg goes up over its joint, how deep the joint is in the body
         block = self.parts[self.trunk]["shapes"][0]
@@ -805,7 +806,7 @@ def _spline(marks, t):
 def _front(mob, frame):
     """Spots all over the head and neck of a mob, forwards and up from the joint they turn on, and spots all over its body, from its middle: as they are in that frame."""
     from .wear import _up, places
-    legs, lead = mob.legs, "neck" if "neck" in mob.legs.parts else "head"
+    legs, lead = mob.legs, mob.legs.lead
     (where, size), head, body = places(mob, frame + 1), [], []
     face = where[None][0][frame]
     for name, part in legs.parts.items():
@@ -895,7 +896,7 @@ def _leap(mob, flies, chin=0):
         return np.array((swing, swing - leg_[2] * bend)), up
     out = dict(t0=t0, t1=t1, n=n, body=np.array([body(t) for t in range(n + 1)]), legs={}, spots=[], steps=[], hooves={}, turns={}, stands={}, through={})
     tip, when, fades = out["body"][:, 0], np.interp(range(n + 1), (0, t0, t1, n), range(4)), 1 - _soft(np.minimum(1, np.arange(n + 1) / 5))
-    out["when"], lead = when, "neck" if "neck" in legs.parts else "head"
+    out["when"], lead = when, legs.lead
     for part, marks, much, against in ((lead, "neck", 1 if legs.kind == "horse" else .5, g["held"][1] if "held" in g else .3 if lead == "neck" else .8), ("tail", "tail", 1, 0)):
         if part in mob.parts and part != legs.trunk:
             turn = much * _curve(FOLLOW[marks], when) - against * tip - chin * _curve(FOLLOW["chin"], when) * (part == lead)
@@ -980,7 +981,7 @@ def jump(mob, frame, over, high=16, deep=4, on=None, volume=.3):
     g, stride, _ = _gait(mob, gait, stiff == "rock")
     game, v = stiff is True and legs.kind in GAME, was["speed"]
 
-    lead, joints, (head, body) = "neck" if "neck" in legs.parts else "head", [q[1] for q in legs.legs], _front(mob, frame)
+    lead, joints, (head, body) = legs.lead, [q[1] for q in legs.legs], _front(mob, frame)
     held, tipped = (math.radians(mob[part].last.get("ROT_X", 0)) for part in (lead, legs.trunk))
 
     def highest(flies, chin=0):
@@ -1138,9 +1139,9 @@ def _beside(mob, course, rows, x, spots, faces, lean, tip, roll, high, start, st
 def _follow(mob, legs, frame, g, phase, strong, tip, was, look=None, lean=None):
     """Neck, head and tail swing along."""
     out, nod, often, when = g["neck"]
-    lead = "neck" if "neck" in legs.parts else "head"
+    lead = legs.lead
     values = {}
-    if lead in mob.parts and lead != legs.trunk:
+    if lead != legs.trunk:
         much = 1 if legs.kind == "horse" else .35
         values[lead] = dict(rot_x=strong * (out + nod * _wave(phase * often, when * often)) * much - tip * (.3 if lead == "neck" else .8))
         if "held" in g:
@@ -1223,7 +1224,7 @@ def _as_in_game(mob, frame, spots, speed, v0, was, stop, faces, ground, on, volu
         place = legs.at[0] + joint[0] + upper * math.sin(math.radians(a)) + lower * math.sin(math.radians(b))
         air = legs.long * (1 - math.cos(math.radians(a))) if legs.kind in QUICK else .33 + .27 * a / most  # the next ride takes it for a leg in the air, with time enough to come down
         hooves[name], lifted[name] = (place, air * (air >= .05), (float(a), float(b)), float(up[-1]) if legs.kind in ACTION else 0), float(up[-1])
-    wave, lead = _wave(at, 0), "neck" if "neck" in legs.parts else "head"
+    wave, lead = _wave(at, 0), legs.lead
     wag = strong * _curve(PACING["tail"], at % 1) * camel
     tracks = {"tail": dict(rot_x=43 * much if legs.kind == "horse" else 15.94 * strong * camel, rot_z=-80.2 * much * wave if legs.kind == "wolf" else 8.42 * wag, bend_angle_x=0 * at)}
     if lead != legs.trunk:
@@ -1363,8 +1364,8 @@ class Rider:
         if on is None and off is None:
             who.d["parent"] = mount[SEATS[self.kind][0]].id
             return
-        if self.kind not in CLIMB or self.kind == "horse" and not self.saddled() or mount.last.get("SCA_Z", 1) != 1 or abs(sum(_halves(body_of(who)[1]["left_leg"])) * who.last.get("SCA_Z", 1) - 12) > 1:
-            raise ValueError(f"getting on and off is made for {', '.join(CLIMB)} (a horse only with a saddle), all in their own size, and for somebody with legs as long as a player's")
+        if self.kind not in CLIMB or self.kind == "horse" and not self.saddled() or self.kind == "strider" and "left_top_hair" not in mount.parts or mount.last.get("SCA_Z", 1) != 1 or abs(sum(_halves(body_of(who)[1]["left_leg"])) * who.last.get("SCA_Z", 1) - 12) > 1:
+            raise ValueError(f"getting on and off is made for {', '.join(CLIMB)} (a horse only with a saddle), all grown and in their own size, and for somebody with legs as long as a player's")
         if None not in (on, off) and off < on + self.takes:
             raise ValueError(f"at {off} {who.d['name']} is still getting on: that takes {self.takes} frames")
         for other in who.p.worn[:-1]:
@@ -1574,7 +1575,7 @@ class Rider:
         hips = _place(parts["right_leg"])[2]
         middle = middle + (0, 0, (self.parts[on].get("bend") or {}).get("offset", 0))  # what hangs on a part that bends counts from the bend
         arms = -80 if body_of(who)[0] == "zombie" else -36
-        reins = {s: self.mount[f"{s}_rein"] for s in ("right", "left")} if "right_rein" in self.mount.parts and self.saddled() else {}
+        reins = {s: self.mount[f"{s}_rein"] for s in ("right", "left")} if self.saddled() else {}
         (where, size), (lean, rise, nod), looks = places(self.mount, n), self.sway(n), getattr(self.mount, "looks", {})
         flat, apart = self.kind == "strider", 21.0 if self.kind == "spider" else 18.0  # 18 in the game, but there the corner of a spider's head shows through a thin leg
         top += .4 if reins else parts["right_leg"]["shapes"][0]["to"][2] * big - .05 if flat else HIPS.get(body_of(who)[0], .8)  # with his feet in the stirrups he sits deeper; flat legs lie on the head, thick or thin, a touch deeper or both faces flicker
@@ -1621,7 +1622,7 @@ class Rider:
         self.who[name].key(f, "linear", **dict(zip(("rot_x", "rot_y", "rot_z"), map(float, _angles(turn)))), bend_angle_x=float(bend))
 
     def saddled(self):
-        return next(t for t in self.mount.p.data["templates"] if t["id"] == self.mount.d["temp"])["model"]["state"].get("saddle") == "true"
+        return "right_rein" in self.mount.parts and next(t for t in self.mount.p.data["templates"] if t["id"] == self.mount.d["temp"])["model"]["state"].get("saddle") == "true"  # a foal has nothing to hold on to
 
 
 def takes(mount):
