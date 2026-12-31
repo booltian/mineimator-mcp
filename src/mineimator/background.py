@@ -160,6 +160,12 @@ class App:
             user.SendMessageTimeoutW(h, 0, 0, 0, 0, 15000, None)
             time.sleep(.2)
 
+    def ctrl_o(self):
+        for msg, key, at in ((0x100, 0x11, 0x1D0001), (0x100, 0x4F, 0x180001), (0x101, 0x4F, 0xC0180001), (0x101, 0x11, 0xC01D0001)):  # Ctrl and O down, O and Ctrl up
+            user.PostMessageW(self.h, msg, key, at)
+            user.SendMessageTimeoutW(self.h, 0, 0, 0, 0, 15000, None)
+            time.sleep(.2)
+
     def main(self):
         return next((h for h in self.windows() if kind(h).startswith("Qt") and self.shot(h).shape[1] > 900), None)  # the loading window is smaller
 
@@ -190,12 +196,10 @@ class App:
         if self.green is None:
             raise RuntimeError("the start screen of Mine-imator looks different from what was measured; is it the 2.0.2 Continuation Build?")
 
-    def press_until_dialog(self, *places):
-        """Clicks these places in turn; again if no file window comes, since a program that is still busy starting misses clicks."""
+    def press_until_dialog(self, press):
+        """Presses again if no file window comes, since a program that is still busy starting misses clicks."""
         for _ in range(4):
-            for x, y in places:
-                self.click(self.h, x, y)
-                time.sleep(.8)
+            press()
             try:
                 return self.wait(self.file_window, 8, "the file window")
             except TimeoutError:
@@ -250,9 +254,9 @@ class App:
             time.sleep(2)
             self.fit()
             self.welcome()
-            self.press_until_dialog((1278, 207))  # Browse
+            self.press_until_dialog(lambda: self.click(self.h, 1278, 207))  # Browse
         else:
-            self.press_until_dialog((26, 14), (76, 67))  # File, Open project
+            self.press_until_dialog(self.ctrl_o)  # not File > Open project: that draws a picture before all textures are looked up, and what is hidden in it comes one frame late in the film
         self.dialog(copy)
         self.wait(lambda: text(self.h).startswith(title), 180, "the project")
         time.sleep(3)

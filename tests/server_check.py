@@ -11,6 +11,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import numpy as np
+
 from mineimator.config import app
 
 WORK = Path(tempfile.mkdtemp(prefix="mineimator-check-"))
@@ -43,6 +45,7 @@ p = Project('Server check', 1920, 1080, 24, 'balanced')
 p.block('grass_block', (-4, -4, -1), (8, 8, 1))
 z = p.char('zombie').at(-2 * B, 0, 0, rot_z=90)
 z.key(48, pos_x=2 * B)
+p.char('creeper').at(0, 3 * B, 0, visible=False, ease='instant').key(14, 'instant', visible=True)
 p.camera().look(0, (0, 6 * B, 2.5 * B), (0, 0, B))
 print(p.save())"""
 try:
@@ -50,7 +53,7 @@ try:
     assert len(ask("tools/list")["tools"]) == 10
     tool("build", code=CODE)
     assert "Server check: 1920x1080" in tool("projects")[0]["text"]
-    assert "0-48 (2.0 s): zombie" in tool("check", project="Server check")[0]["text"]
+    assert "0-48 (2.0 s): creeper, zombie" in tool("check", project="Server check")[0]["text"]
     pic = tool("preview", project="Server check", frames=[0, 12, 24, 40])
     (WORK / "server-check.jpg").write_bytes(base64.b64decode(pic[0]["data"]))
     t = time.time()
@@ -59,6 +62,10 @@ try:
     film = f"server-check-{int(time.time())}.mp4"
     tool("render", project="Server check", out=film, first=10, last=19)
     assert "1920,1080,24/1,10" in tool("status", wait=60)[0]["text"]
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(WORK / "scenes" / film), "-vf", "scale=96:54", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    pics = np.frombuffer(raw, np.uint8).reshape(-1, 54, 96, 3).astype(int)
+    jump = 10 + 1 + int(abs(np.diff(pics, axis=0)).mean((1, 2, 3)).argmax())
+    assert jump == 14, f"the creeper shows up in frame {jump}, not 14: in every project after the first, things came one frame late once"
     whole = film.replace("check-", "check-whole-")
     tool("render", project="Server check", out=whole, draft=True)  # must not keep the selection of the one before
     got = tool("status", wait=60)[0]["text"].split(whole)[1]
