@@ -163,6 +163,9 @@ class Joints:
             if (new := seen and not old) != before:
                 o.key(f if i else 0, "instant", visible=new)
                 before = new
+                if new and i and str(f) not in o["upper"].d["keyframes"]:  # it comes back where the mob stands: straight, not as it was when it was hidden
+                    for part in (o["upper"].d, o["lower"].d):
+                        part["keyframes"] = dict(sorted({**part["keyframes"], str(f): {"TRANSITION": "instant"}}.items(), key=lambda k: int(k[0])))
 
     def _key(self, name, run, rows):
         """rows: for every frame how far up the hip goes besides, and the angles of the three segments. The leg goes from the turn of the mob's own to its own in the plane of that: in a bend, or where the body rolls, that one leans already."""

@@ -1597,6 +1597,14 @@ def joints_places(mob, name, n):
 def test_joints():
     """ride() gives a horse legs with one more joint: the steady ones as they were when they were measured, no snap from standing to standing, hooves that stay put, and the mob's own legs back where it goes without knees."""
     names = "left_back_leg", "right_front_leg"
+    p = Project("Joints check")
+    llama = p.char("llama").at(0, 0, 0, rot_z=90)
+    end = ride(llama, ride(llama, 0, (100, 0), "trot", stop=False), (160, 0), "walk", stiff=True)
+    with tempfile.TemporaryDirectory() as folder:
+        p.save(folder)
+    for o in llama.joints.o.values():
+        assert keys(o.d)[-1][1]["VISIBLE"] and max(abs(value(keys(o[part].d), end, k)) for part in ("upper", "lower") for k in ("ROT_X", "BEND_ANGLE_X")) < .1, "it stands, and its legs are as they were in the middle of the trot"
+
     for kind, gait, frames, want in STEADY:
         mob = Project("Joints check").char(kind).at(0, 0, 0, rot_z=90)
         ride(mob, 0, (pace(mob, gait) * _gait(mob, gait)[2] * 2, 0), gait, start=False, stop=False)
