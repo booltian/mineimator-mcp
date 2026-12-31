@@ -20,7 +20,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.33.0 mineimator-mcp
+claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.33.1 mineimator-mcp
 ```
 Other clients:
 ```json
@@ -28,7 +28,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.33.0", "mineimator-mcp"],
+      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.33.1", "mineimator-mcp"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
