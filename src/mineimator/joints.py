@@ -1,6 +1,6 @@
 """Legs with one more joint, for horse, camel, llama, cow and wolf: elbow - knee - fetlock in front, stifle - hock - fetlock behind.
 
-Nothing to do: ride() puts them on by itself, and p.save() moves them. The body, the speed and where every hoof stands stay what ride() made of them; new is how a leg gets from one to the next. The mob's own legs keep their keys but are hidden; they are shown again wherever they go without knees (stiff=True, stiff="rock") or are posed by hand.
+Nothing to do: ride(), and Rider() for getting on and off, put them on by themselves, and p.save() moves them, in a jump too. The body, the speed and where every hoof stands stay what ride() made of them; new is how a leg gets from one to the next. A camel also lies down on them, with a cap on each folded knee. The mob's own legs keep their keys but are hidden; they are shown again wherever they go without knees (stiff=True, stiff="rock") or are posed by hand.
 Young ones keep their own legs, and so does a mob whose legs carry something, wear a picture of their own or follow a Stiff().
 
 A leg is a chain of two bending pieces, cut in the middle of the middle segment, so each joint gets Mine-imator's own sharp bend. Angles as in ride.py: 0 is straight down, + the lower end towards the head.
@@ -11,7 +11,8 @@ import numpy as np
 
 from .check import _turn, keys
 from .limbs import Stiff, _angles, body_of, build, colour
-from .ride import GAITS, _gait, _place, _soft
+from .ride import GAITS, LIE, _gait, _place, _soft, _way, takes
+from .wear import places, track
 
 # How long the three segments are, from the hip down. The box of a leg begins at the belly, where a real elbow and stifle are
 LONG = {
@@ -37,6 +38,9 @@ ABOVE = {"front": 1, "back": 2}  # so far a leg whose hip is right at the belly 
 RISE = {"llama": (15, 2.5), "cow": (15, 2.5)}  # a front leg in the first part of its swing in the gallop: so many degrees further forwards the forearm comes, and so far up the elbow goes into the body. Without it these two hardly lift their hooves
 HEEL = 48  # so far a hoof tips up at most to reach where it stands; then the hip comes down out of the body
 THIN = .02  # the upper piece is so much thinner on every side: folded flat it disappears in the lower one, and two faces in the same place would flicker
+FOOT = (1, 90), (4, 84), (8, 66), (12, 42), (16, 15), (19, 0)  # a camel that lies down: how its hind hoof tips up on its heel when the hip is so high
+SHIN = (1, 90), (5, 86), (9, 74), (13, 56), (17, 36), (21, 0)  # and the shin above it
+LEAN = 12  # degrees that its forearm leans forwards when it kneels
 POSE = "ROT_X", "ROT_Y", "ROT_Z", "POS_X", "POS_Y", "POS_Z"
 
 
@@ -55,11 +59,20 @@ def _dir(a):
     return np.array((np.sin(np.radians(a)), -np.cos(np.radians(a))))
 
 
+def _two(x, y, upper, lower, side):
+    """The angles of two segments that reach so far forwards and up from the hip, the joint out to its side: 1 forwards (a knee), -1 back (a hock)."""
+    d = np.clip(np.hypot(x, y), abs(upper - lower) + .05, upper + lower - 1e-6)
+    line = np.degrees(np.arctan2(x, -y))
+    a = line + side * np.degrees(np.arccos(np.clip((upper ** 2 + d ** 2 - lower ** 2) / (2 * upper * d), -1, 1)))
+    x, y = d * _dir(line) - upper * _dir(a)
+    return a, a - side * ((side * (a - np.degrees(np.arctan2(x, -y)))) % 360)
+
+
 class Joints:
     after = True  # p.save() moves everything else before: getting on also moves the legs of a mount
 
     def __init__(self, mob):
-        self.mob, self.rides, self.o, self.hid, self.poses = mob, [], {}, {}, {}
+        self.mob, self.rides, self.downs, self.o, self.hid, self.poses = mob, [], [], {}, {}, {}  # downs: when somebody gets on (1) or off (-1)
         mob.p.worn.append(self)
 
     def _make(self, name, long, side):
@@ -82,9 +95,13 @@ class Joints:
             if key not in seen:  # 64 points to work out for each pixel otherwise
                 seen[key] = tuple(int(v * (.55 if inside else 1)) for v in colour(boxes, source, k, side_, at))
             return seen[key]
+
+        def cap(side_, at):  # its upper side is the front of the knee
+            return pixel(side_, np.array((at[0], knee + z1 + at[2] - .01, 0)) if side_ == "top" else at)
         joint = lambda at, **more: {"offset": at, "end_offset": 1, "part": "lower", "axis": "x", **more}
         t = np.array((THIN, 0, THIN))  # the lower piece reaches a little over the upper one: folded flat, that has fine gaps where it bends and ends
         o = build(mob, f"{name} joints", [{"name": "upper", "position": (0, 0, 0), "bend": joint(knee, **({} if front else {"invert": True})), "boxes": [((x0, cut, z0) + t, (x1, y1 + self._above(name, front), z1) - t, pixel)], "parts": [
+            *[{"name": "cap", "position": (0, knee, 0), "boxes": [((x0, knee - z1 - .1, z0) - t, (x1, knee + z1, z1) + t, cap)]}] * (mob.legs.kind == "camel"),
             {"name": "lower", "position": (0, cut, 0), "bend": joint(ankle - cut), "boxes": [((x0, y0, z0), (x1, cut + .3, z1), pixel)]}]}], mob[part["owner"]])
         o.d["inherit"] = {**o.d["inherit"], "alpha": True, "color": True}  # it fades and turns red with the mob, as a leg does
         more = {k: v for k, v in mob[name].d.items() if k not in o["upper"].d}  # no shadow, another depth: what set() gave the leg
@@ -106,25 +123,32 @@ class Joints:
         if any(t["parent"] in {mob[name].id for name in names} for t in lines) or any("TEXTURE_OBJ" in v for ks in own.values() for _, v in ks) or any(isinstance(w, Stiff) and w.mob is mob and w.name in names for w in mob.p.worn):
             return
         runs = self._runs()
-        if not runs:
+        whens = sorted([(run["frame"], run["frame"] + run["n"], run) for run in runs] + [(begins, begins + takes(mob), way) for begins, way in self.downs], key=lambda when: when[:2])
+        if not whens:
             return
+        where = places(mob, whens[-1][1] + 1)[0] if self.downs else None
         self.body = body_of(mob)
         for name, _, _, _, side, sole in mob.legs.legs:
             if name not in self.o:
                 self.o[name] = self._make(name, LONG[mob.legs.kind]["front" if side > 0 else "back"], side)
             for part in self.o[name].parts.values():
                 part.d["keyframes"] = {}
+            if "cap" in self.o[name].parts:
+                self.o[name]["cap"].key(0, "instant", visible=False)
             self.poses[name] = {}
-            for run in runs:
-                self._key(name, run, self._walk(run, name))
-            self._show(name, own[name], runs)
+            for begins, ends, what in whens:
+                if isinstance(what, dict):
+                    self._key(name, what, self._walk(what, name))
+                else:
+                    self._down(name, range(begins, ends + 1), what, where)
+            self._show(name, own[name], whens)
 
-    def _show(self, name, ks, runs):
+    def _show(self, name, ks, whens):
         """Which of the two legs is seen, from each key of the mob's own leg to the next: that one only where it goes without knees, or where somebody posed it."""
         o, before = self.o[name], None
-        posed = [any(abs(v.get(k, 0)) > .01 for k in (*POSE, "BEND_ANGLE_X", "BEND_ANGLE_Y", "BEND_ANGLE_Z")) or any(abs(v.get(f"SCA_{a}", 1) - 1) > .001 for a in "XYZ") for _, v in ks]
+        posed = [any(abs(v.get(k, 0)) > (.01 if "POS" in k else .5) for k in (*POSE, "BEND_ANGLE_X", "BEND_ANGLE_Y", "BEND_ANGLE_Z")) or any(abs(v.get(f"SCA_{a}", 1) - 1) > .001 for a in "XYZ") for _, v in ks]
         for i, (f, v) in enumerate(ks):
-            if any(run["frame"] <= f < run["frame"] + run["n"] for run in runs) or f == ks[-1][0] and any(f == run["frame"] + run["n"] for run in runs):
+            if any(begins <= f < ends + (f == ks[-1][0]) for begins, ends, _ in whens):
                 old = False
             else:
                 old = any("phase" not in r and r["frame"] <= f < r["end"] for r in self.rides) or posed[i] or i + 1 < len(ks) and posed[i + 1]
@@ -137,7 +161,7 @@ class Joints:
 
     def _key(self, name, run, rows):
         """rows: for every frame how far up the hip goes besides, and the angles of the three segments. The leg goes from the turn of the mob's own to its own in the plane of that: in a bend, or where the body rolls, that one leans already."""
-        o, side, before = self.o[name], 1 if "front" in name else -1, np.zeros(3)
+        before = np.zeros(3)
         own, whole, trunk = (t.d["keyframes"] for t in (self.mob[name], self.mob, self.mob[self.mob.legs.trunk]))
         for i, (row, old) in enumerate(zip(rows, run["old"][name])):
             f, tip = run["frame"] + i, run["tip"][i]
@@ -149,12 +173,83 @@ class Joints:
                 plane = plane @ _turn(0, math.degrees(math.copysign(most, roll) - roll), 0)
             up, a, b, c = self._aslant(name, row, old, (body @ plane)[2])
             x, y, z = (x, y, z) + plane @ (0, 0, up)
-            turn = np.array(_angles(plane @ _turn(-a, 0, 0)))
-            turn = before = min((t + 360 * np.round((before - t) / 360) for t in (turn, np.array((180 - turn[0], turn[1] + 180, turn[2] + 180)))), key=lambda t: np.linalg.norm(t - before))
-            ease = "linear" if i < run["n"] else "instant"
-            o["upper"].key(f, ease, **dict(zip(map(str.lower, POSE), map(float, (*turn, x, y, z)))), bend_angle_x=float(side * (a - b)))
-            o["lower"].key(f, ease, bend_angle_x=float(b - c))
-            self.poses[name][f] = a, b, c
+            before = self._put(name, f, "linear" if i < run["n"] else "instant", plane, (x, y, z), a, b, c, before)
+
+    def _put(self, name, f, ease, plane, spot, a, b, c, before):
+        """The keys for a frame. plane: how a leg that points straight down is turned; before: the angles of the upper piece in the last frame, so that these are the nearest of the same turn."""
+        o, side, turn = self.o[name], 1 if "front" in name else -1, np.array(_angles(plane @ _turn(-a, 0, 0)))
+        turn = min((t + 360 * np.round((before - t) / 360) for t in (turn, np.array((180 - turn[0], turn[1] + 180, turn[2] + 180)))), key=lambda t: np.linalg.norm(t - before))
+        o["upper"].key(f, ease, **dict(zip(map(str.lower, POSE), map(float, (*turn, *spot)))), bend_angle_x=float(side * (a - b)))
+        o["lower"].key(f, ease, bend_angle_x=float(b - c))
+        self.poses[name][f] = a, b, c
+        return turn
+
+    def _down(self, name, frames, way, where):
+        """Somebody gets on, or off with way -1: the hooves stay where they stand while the mob gives in its knees. A camel lies down and gets up again: it folds its front legs and kneels on them with upright forearms, then these lie down too, and its hind feet slide forwards while the hocks go down behind them."""
+        kind, part, before = self.mob.legs.kind, self.body[1][name], np.zeros(3)
+        _, (stood, _), _, _, side, (_, half) = next(leg for leg in self.mob.legs.legs if leg[0] == name)
+        long, m, last = LONG[kind]["front" if side > 0 else "back"], math.copysign(1, part["position"][0]), len(frames) - 1
+        (face, middle), (body, at) = where[None], where[part["owner"]]
+        hang = np.einsum("fij,fi->fj", face, at + body @ _place(part) - middle)  # where its hip is without what the mob's own leg does: aside, forwards, up
+        kneels, bends = _way(LIE["kneel"], last)[:, 0], abs(track(keys(self.mob[name].d), "BEND_ANGLE_X", frames[-1] + 1))
+        for f in frames:
+            i = f - frames[0] if way > 0 else frames[-1] - f
+            late = max(0, i - 2 * ("left" in name))  # one after the other
+            (aside, along, high), out = hang[f], 0
+            if kind != "camel":
+                far = math.sqrt(long[0] ** 2 + long[1] ** 2 + 2 * long[0] * long[1] * math.cos(math.radians(bends[f])))
+                up, c = long[2] + far - high, 0  # it bends as far as the mob's own; the rest of the way the body comes down over it
+                a, b = _two(stood - along, -far, *long[:2], side)
+            else:
+                if side > 0:
+                    more, along, up, out, (a, b, c) = self._kneel(kneels[late], high, along, stood, *long, half)
+                else:
+                    more, along, up, out, (a, b, c) = self._crouch(high, hang[frames[late if way > 0 else last - late]][2], along, stood, *long, half)
+                aside, out = aside + m * more, m * out
+                square = min(1, max(0, (side * (a - b) - 75) / 15))  # past a right angle Mine-imator's bend ends in a point; the cap grows over it to a square corner
+                self.o[name]["cap"].key(f, "linear" if f < frames[-1] else "instant", visible=bool(square > 0), sca_z=float(max(square, .01)))
+            before = self._put(name, f, "linear" if f < frames[-1] else "instant", body[f].T @ face[f] @ _turn(0, 0, out), body[f].T @ (middle[f] + face[f] @ (aside, along, high + up) - at[f]) - _place(part), a, b, c, before)
+
+    @staticmethod
+    def _kneel(k, high, along, stood, l1, l2, l3, half):
+        """A front leg of a camel that lies down, k: 1 when it kneels: how far out its hip is, how far forwards, how far up in the body, how far it is turned out, and its angles. First the foot still stands and the knee gives way, then the foot folds back and up, and the knee comes down under the shoulder."""
+        flat, lift = 1 - _in(high, 1, 10.5), 1.5 * math.sin(math.pi * k)  # flat: 1 when the body lies
+        kneels = half + l1 * math.cos(math.radians(LEAN))  # so high the hip is when it kneels
+        up = kneels - high if high > 10.5 else kneels - 10.5 + (half - 1 - kneels + 10.5) * flat
+        up = max(-.8, min(3, up)) * _soft(k)
+        folds, tip, rest = _in(k, .06, .5), _in(k, .02, .6), (high + up - half) / l1  # rest: the cosine of a forearm whose knee is on the ground
+        a, _ = _two(stood - along, l3 - high - up, l1, l2, 1)
+        a += (LEAN + 10 * math.sin(math.pi * k) - a) * folds
+        if rest < math.cos(math.radians(a)):
+            a = math.degrees(math.acos(max(-1, min(1, rest))))
+        foot = lambda b: min(b, _least(b - 40 * math.sin(math.pi * k), -96)) * tip
+
+        def low(b):
+            """How low the lowest point of the leg with that shin is."""
+            c, ankle = foot(b), high + up - l1 * math.cos(math.radians(a)) - l2 * math.cos(math.radians(b))
+            return min(ankle - half * abs(math.sin(math.radians(b))) * folds, ankle - l3 * math.cos(math.radians(c)) - half * abs(math.sin(math.radians(c))))
+        b0, b1 = min(a, 0), -90
+        for _ in range(30):
+            b = (b0 + b1) / 2
+            b0, b1 = (b, b1) if low(b) < lift * folds - 1e-6 else (b0, b)
+        knee = stood - 1.75 + l1 * math.sin(math.radians(LEAN))  # it stays where it comes down
+        return 1.6 * flat, along + (knee - l1 * math.sin(math.radians(a)) - along) * _in(k, .8, 1), up, 15 * flat, (a, b1, foot(b1))
+
+    @staticmethod
+    def _crouch(high, was, along, stood, l1, l2, l3, half):
+        """The same for a hind leg, from how high its hip is, and was two frames ago for the second one: the hock goes back and down behind the foot, which slides forwards and tips up on its heel, until shin and foot lie on the ground, toes forwards, with the thigh folded into them."""
+        flat, lies = 1 - _in(was, 1, 17), 1 - _in(high, 5, 19)
+        c = float(np.interp(was, *np.transpose(FOOT)))
+        heel = stood - half + (2.2 + l3 + half) * min(1, max(0, (19 - was) / 18))  # it slides forwards all the while, or it would have to jump at the end
+        ankle, up = np.array((heel, 0)) + half * np.array((math.cos(math.radians(c)), math.sin(math.radians(c)))) - l3 * _dir(c), 1.5 * flat
+        a, b = _two(*(ankle - (along, high + up)), l1, l2, -1)
+        b += (float(np.interp(high, *np.transpose(SHIN))) - b) * lies
+        hock = ankle - l2 * _dir(b)
+        up = max(up, hock[1] - l1 - high)
+        a += (-math.degrees(math.acos(max(-1, min(1, (high + up - hock[1]) / l1)))) - a) * lies
+        hip = hock - l1 * _dir(a)
+        out = 1 - _in(was, 1, 6)
+        return 2.4 * out, hip[0], hip[1] - high, 8 * out, (a, b, c)
 
     def _aslant(self, name, row, old, level):
         """The same row where that plane also goes up or down along the way, as in a bend. level: how much each of its axes points up. The hoof stands on the ground all the same, on the spot of the mob's own, and the hip goes up or down for it."""
@@ -312,11 +407,7 @@ class Joints:
                 lower, y = lower + rest, y + lower + rest
                 rest = np.maximum(0, y + np.sqrt(np.maximum(0, apart(give[k]) ** 2 - x ** 2)))  # where the body crouches before a jump, it goes up instead of bending further
                 lower, y = lower - rest, y - rest
-                d = np.clip(np.hypot(x, y), abs(l1 - l2) + .05, l1 + l2 - 1e-6)
-                line = np.degrees(np.arctan2(x, -y))
-                a = line + side * np.degrees(np.arccos(np.clip((l1 ** 2 + d ** 2 - l2 ** 2) / (2 * l1 * d), -1, 1)))
-                x, y = d * _dir(line) - l1 * _dir(a)
-                return a, a - side * ((side * (a - np.degrees(np.arctan2(x, -y)))) % 360), c, lower + sunk
+                return *_two(x, y, l1, l2, side), c, lower + sunk
             up, less = np.zeros(len(at)), sinks(at) * spare(0, v0)
             for i in range(8):  # the higher the hip, the less the leg is turned
                 a, b, c, lower = reaches(up, less)

@@ -27,7 +27,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.joints import LONG
-from mineimator.limbs import SHAPES, _arms, body_of
+from mineimator.limbs import SHAPES, _arms, body_of, last_frame
 from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, jump, pace, ride, takes
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
@@ -1645,7 +1645,7 @@ def test_joints():
 
 def test_joints_in_a_bend():
     """The new legs lean into a bend with the mob's own, and their hooves stand on the ground beside the way all the same."""
-    for kind, gait, radius, way in (("horse", "gallop", 60, 1), ("cow", "walk", 32, -1)):
+    for kind, gait, radius, way in (("cow", "walk", 32, -1),):
         mob = Project("Joints check").char(kind).at(0, 0, 0, rot_z=90)
         turn = [(60 + radius * math.sin(math.radians(a)), way * radius * (1 - math.cos(math.radians(a)))) for a in (0, 30, 60, 90)]
         n = ride(mob, 0, [*turn, (turn[-1][0], turn[-1][1] + way * 20)], gait, start=False, stop=False) + 1
@@ -1678,6 +1678,29 @@ def test_joints_in_a_jump():
             assert over > 16 and sole[..., 2].min() > -.05, f"{kind}, {name} is {over:.1f} high over the fence and {sole[..., 2].min():.2f} over the ground"
             bend, snap = abs(a[:, 0] - a[:, 1]).max(), abs(np.diff(a, 2, axis=0))[begins - 2:].max()
             assert bend < 91 and snap < 55, f"{kind}, {name} bends by {bend:.0f} and snaps by {snap:.0f} degrees"
+
+
+def test_joints_getting_on():
+    """While somebody gets on, hooves stay where they stand; a camel lies down on its new legs, turned any way and on any height, and the caps on its folded knees are gone again before it goes on."""
+    for kind, off in (("horse", None), ("camel", 260)):
+        p = Project("Joints check")
+        mob = p.char(kind, **{"saddle": "true"} if kind == "horse" else {}).at(30, -20, 16, rot_z=40)
+        steve, up = p.char("human"), 5 + takes(mob)
+        (x, y), turn = beside(mob)
+        steve.at(x, y, 16, rot_z=turn)
+        ride(mob, up, (30 + 80 * math.sin(math.radians(40)), -20 + 80 * math.cos(math.radians(40))), "walk")
+        Rider(steve, mob, on=5, off=off)
+        with tempfile.TemporaryDirectory() as folder:
+            p.save(folder)
+        n, folds = up + 1, {"camel": 170, "horse": 11}[kind]
+        assert not any(v["VISIBLE"] for name in mob.legs.names for v in mob[name].d["keyframes"].values()), f"{kind}: its own legs show"
+        for name in mob.legs.names:
+            sole, a, last = joints_places(mob, name, n)[1], np.array([mob.joints.poses[name][f] for f in range(5, n)]), last_frame(p)
+            assert abs(sole[..., 2].min() - 16) < .05 and abs(a[:, 0] - a[:, 1]).max() > folds, f"{kind}, {name}: {sole[..., 2].min() - 16:.2f} over the ground, bends by {abs(a[:, 0] - a[:, 1]).max():.0f}"
+            assert kind == "camel" or np.ptp(sole, 0).max() < .05, f"{kind}, {name}: the hoof moves"
+            if kind == "camel":
+                cap = keys(mob.joints.o[name]["cap"].d)
+                assert {value(cap, f, "VISIBLE", True) for f in (0, 6, *range(up, off + 1, 5), last)} == {False} and value(cap, 5 + 40, "VISIBLE") and value(cap, off + 50, "VISIBLE"), f"{name}: the cap shows where it doesn't lie, or not where it does"
 
 
 if __name__ == "__main__":

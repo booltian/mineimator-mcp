@@ -772,12 +772,19 @@ def ride(mob, frame, to, gait="gallop", start=True, stop=True, on=None, volume=.
     return frame + n
 
 
-def _tell(mob, **how):
-    """Legs with one more joint, for those that have them, need to know every ride; without a phase it is one on the mob's own legs."""
+def _joints(mob):
+    """Its legs with one more joint, or None for one that has none."""
     from .joints import LONG, Joints  # here, because joints needs this file
+    mob.legs = getattr(mob, "legs", None) or Legs(mob)
     if mob.legs.kind in LONG and mob.legs.long == sum(LONG[mob.legs.kind]["front"]):
         mob.joints = getattr(mob, "joints", None) or Joints(mob)
-        mob.joints.rides.append(how)
+        return mob.joints
+
+
+def _tell(mob, **how):
+    """Legs with one more joint need to know every ride; without a phase it is one on the mob's own legs."""
+    if joints := _joints(mob):
+        joints.rides.append(how)
 
 
 def _spline(marks, t):
@@ -1357,6 +1364,7 @@ class Rider:
         for other in who.p.worn[:-1]:
             if isinstance(other, Rider) and other.mount is mount and any(a != b and abs(a[0] - b[0]) < self.takes for a in self.begin for b in other.begin):
                 raise ValueError(f"the {self.kind} lies down for {other.who.d['name']} just then: {who.d['name']} gets on or off in the same frame as he, or {self.takes} frames before or after")
+        _joints(mount)  # it gives in its knees, or lies down
         if off is not None:
             spot, turn = beside(mount, off, taken > 0)
             place(who, off + self.takes, spot, turn + 360 * round((who.last.get("ROT_Z", turn) - turn) / 360))
@@ -1479,6 +1487,8 @@ class Rider:
                     height, swing = _stand(0, bend, *leg)
                     moves.append((begins, name, {"ROT_X": -swing, "BEND_ANGLE_X": bend, **({"POS_Z": height - legs.long + deep * legs.hang} if deep else {})}, [mark[:2] for mark in when]))
                 moves.append((begins, legs.trunk, {"POS_Z": -deep or height - legs.long}, when))  # on the tips of its hooves
+                if joints := _joints(self.mount):
+                    joints.downs.append((begins, way))
                 if self.kind == "strider":
                     moves += [(begins, f"{side}_{row}_hair", {"ROT_Y": m}, then(FLAP[side])) for side, m in (("left", 1), ("right", -1)) for row in ("top", "middle", "bottom")]
         for begins, part, way, marks in moves:
@@ -1498,6 +1508,8 @@ class Rider:
         if (begins, way) in mob.lies:  # for the other one already
             return
         mob.lies.add((begins, way))
+        if joints := _joints(mob):
+            joints.downs.append((begins, way))
         rows, was = {name: _way(marks, self.takes) for name, marks in LIE.items()}, {}
         for part in (legs.trunk, "neck", "tail", *legs.names):
             ks = keys(mob[part].d)
