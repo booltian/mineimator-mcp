@@ -4,6 +4,9 @@ An MCP server that lets Claude (or any other MCP client) make Minecraft animatio
 write a scene in Python, check it, look at frames, render an MP4 with sound. **Mine-imator does not have to be open and never takes your screen, mouse
 or keyboard**: a hidden copy runs on a second Windows desktop and closes itself after ten minutes without work.
 
+> **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+> Made by [booltian](https://github.com/booltian), who is responsible for it. Questions and problems: the [issues page](https://github.com/booltian/mineimator-mcp/issues).
+
 ![Four frames of a film made with it](docs/frames.jpg)
 
 Want whole films, with stories and acting? Add the skill: [mineimator-films](https://github.com/booltian/mineimator-films).
@@ -17,7 +20,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp mineimator-mcp
+claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.31.1 mineimator-mcp
 ```
 Other clients:
 ```json
@@ -25,7 +28,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp", "mineimator-mcp"],
+      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.31.1", "mineimator-mcp"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
@@ -33,6 +36,8 @@ Other clients:
 ```
 Both settings can be left out. `MINEIMATOR_WORK` is the folder that holds `scenes/` (default: where the client was started). `MINEIMATOR_DIR` is the folder with
 `Mine-imator.exe` (default: it looks in the work folder, Desktop, Documents, Downloads, C:\ and Program Files). Then say: "call doctor".
+
+To update, put a newer tag from the [tags page](https://github.com/booltian/mineimator-mcp/tags) in place of the one above (in Claude Code run `claude mcp remove mineimator` first). If you use the skill, update its plugin instead.
 
 ## Tools
 | Tool | What it does |
@@ -77,6 +82,10 @@ Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](docs/hands.jpg)
 
+**Riding** (`from mineimator.ride import Rider, ride, jump`): `Rider(steve, horse)` seats him where Minecraft does, on any of 14 mounts, from horse and camel to chicken and spider. `ride(horse, 12, (300, 0), "gallop")` walks, trots or gallops with hooves that stay where they land; give it a list of points, and both lean into the bend. Out of a trot or a gallop, `jump(horse, end, (500, 0))` takes them over a fence. `Rider(steve, horse, on=40, off=200)` gets on and off again, also a camel, pig, strider or wolf. A camel lies down for it and carries two. `wield(spear, 40, "charge")` levels a spear, for a rider or on foot.
+
+![A horse jumps over a fence, horse and rider lean into a bend, a leg goes over the horse's back, two riders with a spear and a bow on a camel husk, a camel gets up with its rider, a jump onto a strider](docs/riding.jpg)
+
 **Hair and clothes:** `Wear(alex, "long hair")`, `Wear(alex, "cape", "#3B6E8F")`: hair out of the skin's own pixels, a ponytail, cape, scarf and tunic. They swing by themselves with everything the mob does.
 
 ![Four players with long hair, a cape, a ponytail with a scarf and a long coat, a runner whose hair and cape stream behind, and a punch](docs/wear.jpg)
@@ -97,4 +106,4 @@ uv run python tests/server_check.py    about two minutes; really renders
 
 ## Licence
 MIT, see [LICENSE](LICENSE). Nothing from Mojang or Mine-imator is included: art, models and structures come from your own installation.
-Minecraft is a trademark of Mojang/Microsoft. This project is not connected to them or to the makers of Mine-imator.
+Minecraft is a trademark of Mojang/Microsoft. This project is not connected to the makers of Mine-imator either.

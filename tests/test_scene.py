@@ -21,7 +21,7 @@ import buildings
 from mineimator.background import find_button
 from mineimator import glow, mesh, mods, scene
 from mineimator.config import assets_dir
-from mineimator import FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, held, hop, look, place, run, walk, wield
+from mineimator import __version__, FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, held, hop, look, place, run, walk, wield
 from mineimator import check, server
 from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
@@ -1549,6 +1549,12 @@ def test_wield():
         except ValueError:
             continue
         raise AssertionError("wield() a sword, or in a way there is not")
+
+
+def test_version():
+    """A release changes the version in three files: pyproject.toml, __init__.py and both install examples of the README."""
+    project, readme = ((Path(__file__).parent.parent / f).read_text(encoding="utf-8") for f in ("pyproject.toml", "README.md"))
+    assert f'\nversion = "{__version__}"\n' in project and f"mineimator-mcp@v{__version__} " in readme and f'mineimator-mcp@v{__version__}"' in readme, f"not everywhere {__version__}"
 
 
 if __name__ == "__main__":
