@@ -27,7 +27,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.limbs import SHAPES, _arms, body_of
-from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, pace, ride
+from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, jump, pace, ride
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places, stand, track
@@ -922,9 +922,9 @@ def tops(mob, n, name):
     return np.stack([np.einsum("fji,fj->fi", body, at + turn @ (x, z, s["to"][1]) - middle)[:, 2] for x in (s["from"][0], s["to"][0]) for z in (s["from"][2], s["to"][2])], 1)
 
 
-def outlines(mob, n, name):
-    """The four corners of every box of a part in the first n frames, seen from the side. A leg has to be straight."""
-    turn, at = places(mob, n)[0][name]
+def outlines(mob, n, name, where=None):
+    """The four corners of every box of a part in the first n frames, seen from the side. A leg has to be straight. where: what places() gave already."""
+    turn, at = (where or places(mob, n)[0])[name]
     for s in body_of(mob)[1][name]["shapes"]:
         if s["type"] == "block" and s["from"][0] < s["to"][0]:
             c, d = (f(math.radians((s.get("rotation") or [0])[0])) for f in (math.cos, math.sin))
@@ -1314,6 +1314,59 @@ def test_curve():
         except ValueError:
             continue
         raise AssertionError("too sharp a bend, or no way at all")
+
+
+def test_jump():
+    """A jump between two rides: hooves stand still before and after it, nothing touches the fence, the body flies on a parabola, nothing jerks where the rides meet it, and who rides goes with it."""
+    p, runs = Project("Jump check", 1280, 720, 24, "balanced"), []
+    for kind, stiff, gait, high, deep in (("horse", False, "gallop", 16, 4), ("horse", "rock", "gallop", 16, 16), ("horse", True, "gallop", 16, 4), *((kind, False, "gallop", 16, 4) for kind in SEATS.keys() - {"horse", "spider", "zombie"}),
+                                          ("camel", "rock", "trot", 24, 4), ("cow", False, "trot", 16, 16)):
+        m = p.char(kind, **({"saddle": "true"} if kind == "horse" else {})).at(0, 0, 0, rot_z=90)
+        rider, far = Rider(p.char("human"), m), 16 * pace(m, gait, stiff)
+        first = ride(m, 0, (far, 0), gait, start=False, stop=False, stiff=stiff)
+        end = jump(m, first, (far + 170, 0), high, deep, on="mob/horse/gallop" if kind == "horse" else None)
+        n = ride(m, end, (m.last["POS_X"] + far, 0), gait, stop=False, stiff=stiff) + 1
+        runs.append((f"{kind}, stiff={stiff}, {gait}", m, rider, stiff, np.array([(x, z) for x in np.linspace(-deep / 2, deep / 2, 9) + far + 170 for z in np.linspace(0, high, 9)]), first, end, n))
+    p.save(Path(tempfile.mkdtemp()))
+    assert {"jump", "land"} <= {t["name"] for t in p.data["timelines"]}, "a horse has the game's own sounds for it"
+    turned = lambda turn: np.degrees(np.arccos(np.clip((np.einsum("fij,fij->f", turn[1:], turn[:-1]) - 1) / 2, -1, 1)))
+    for what, m, rider, stiff, fence, first, end, n in runs:
+        where, who, parts, joins, lows = places(m, n)[0], places(rider.who, n)[0], body_of(m)[1], [first - 1, first, end - 1, end], []
+        x, z = where[m.legs.trunk][1][:, ::2].T
+        assert .95 * np.diff(x)[:first].min() < np.diff(x).min() and np.diff(x).max() < 1.05 * np.diff(x)[:first].max(), f"{what}: it stays as fast as it is"
+        assert stiff is True or abs(np.diff(z, 2))[np.array(joins) - 1].max() < 1.5, f"{what}: its body doesn't jerk where a ride meets the jump"
+        for low, which in soles(m, n, where):
+            step, down = np.linalg.norm(np.diff(low[:, :2], axis=0), axis=1), (low[1:, 2] < .02) & (low[:-1, 2] < .02) & (which[1:] == which[:-1])
+            assert low[:, 2].min() > -.03, f"{what}: a hoof goes into the ground"
+            assert stiff is True or m.legs.kind in (*QUICK, *STIFF) or step[down].max() < .5, f"{what}: a hoof that stands slides"  # those do in every ride
+            lows.append(low[:, 2])
+        air = np.flatnonzero(np.min(lows, 0)[first:end] > .1) + first
+        air = max(np.split(air, np.flatnonzero(np.diff(air) > 1) + 1), key=len)
+        assert len(air) > 11 and np.allclose(np.diff(z[air[2]:air[-1]], 2), -.77 if stiff is True else -.27, atol=.01), f"{what}: it doesn't fly on a parabola"
+        turns = np.array([turned(where[half][0]) for name in m.legs.names for half in (name, name + "'")])
+        assert turns[:, joins].max() < 1.7 * turns[:, :first].max(), f"{what}: a leg jerks where a ride meets the jump"
+        boxes = [four for name in parts if parts[name].get("shapes") and name not in m.legs.names for four in outlines(m, n, name, where)]
+        for name in m.legs.names:
+            (_, low, back), (_, top, front) = (parts[name]["shapes"][0][k] for k in ("from", "to"))
+            joint = parts[name].get("bend", {}).get("offset", 0)
+            boxes += [np.stack([(at + turn @ (0, z, y))[:, ::2] for y, z in ((a, back), (b, back), (b, front), (a, front))], 1) for (turn, at), a, b in ((where[name], joint, top), (where[name + "'"], low, joint))]
+        assert not any(within(np.tile(fence, (n, 1, 1)), four).any() for four in boxes), f"{what}: it touches what it jumps over"
+        assert min(apart(a, b).min() for name in ("head", "neck") if parts.get(name, {}).get("shapes") for a in outlines(m, n, name, where) for b in outlines(rider.who, n, "head", who)) > 0, f"{what}: its rider's head is in its own"
+        if m.legs.kind == "horse":
+            body, middle = where["body"]
+            assert rider.miss < .1, "both hands stay on the reins"
+            for side, k in (("right", -1), ("left", 1)):
+                foot = np.einsum("fji,fj->fi", body, np.add(*(who[f"{side}_leg'"][1], who[f"{side}_leg'"][0] @ (0, 0, -12))) - middle)
+                assert np.ptp(foot, 0).max() < 1 and foot[0, 0] * k > 7, "his feet stay in the stirrups"
+    m = p.char("horse").at(0, 0, 0, rot_z=90)
+    end = ride(m, 0, (99, 0), start=False, stop=False)
+    for wrong, why in (((end, (400, 0), 60), "at the most"), ((end, (150, 0)), "at least"), ((end, (400, 30)), "beside"), ((end, (50, 0)), "behind"), ((end - 1, (400, 0)), "first ride")):
+        try:
+            jump(m, *wrong)
+        except ValueError as e:
+            assert why in str(e), e
+            continue
+        raise AssertionError(f"too high, too short a way, not on its way, or not out of a ride: {wrong}")
 
 
 def test_mount():

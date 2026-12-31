@@ -86,6 +86,14 @@ end = ride(horse, 12, (90, 0), "walk", stop=False)    # sets off by itself; give
 end = ride(horse, end, (300, 0), "trot", stop=False)  # from one gait into the next
 end = ride(horse, end, [(600, 0), (720, 160), (600, 320)], "gallop")  # in a bend through these points, and comes to a halt
 ```
+Over a fence (scene Ride jumps):
+```python
+from mineimator.ride import jump
+end = ride(horse, 12, (100, 0), "gallop", stop=False) # a trot or a gallop, already in the direction of the fence
+end = jump(horse, end, (300, 0))                      # over the fence at x=300: it rides up to it, jumps and lands; gives the frame when it goes on
+end = ride(horse, end, (600, 0), "walk")              # in any gait, or right into the next jump()
+p.block("fence", size=(1, 3, 1), north=True, south=True).at(300, 0, 0)  # three wide, across the way
+```
 Getting on and off a saddled horse (scene Get on):
 ```python
 from mineimator.ride import MOUNT, Rider, beside, ride
@@ -105,14 +113,16 @@ walk(steve, end + 8 + MOUNT, (320, 60))               # MOUNT frames later he st
 - When a cow sets off and when she halts, the patches on her hind legs jump to another place from one frame to the next: to bend like real hind legs they have to be turned back to front. Cut there if it shows.
 - **Stiff legs as in the game: `ride(horse, 12, (300, 0), "gallop", stiff=True)`**, for every mob that `ride` takes. The legs stay straight and only swing from the hip, right hind with left front (a camel's by side), the body stays level, and the feet slide, all as in Minecraft. The speeds are the game's own too: `pace(horse, "gallop", True)` (polar bear 7.3 units, horse 6.5, wolf 5.9, cow and goat 4.7, llama 4, camel 3.8, chicken 3.6, pig 2.9). The mob sets off and stops within a few frames, and its legs swing out after that; the frame `ride` gives is when they are straight again. Riders, step sounds and going over from one gait or way into the other work as usual.
 - **Straight legs under a lively body: `stiff="rock"`**, for the same mobs as `stiff=True` without ravager, strider and hoglin. No knee bends for the whole ride; a leg that must get shorter slides up into the body. The body does the work: it leans from side to side in a walk, bounces in a trot, and in a gallop first the rump goes up and then the shoulders. The feet stand still on the ground, and the speeds are the usual ones: `pace(cow, "gallop", "rock")`. The camel bounces less for its size, and the chicken waddles in every gait. All three ways can follow each other in one ride; out of the usual way the knees get straight within the first stride or two. When a pig's hind leg slides up, it shows a little behind its rump.
-- `on="mob/horse/soft"` or `"mob/pig/step"` puts the mob's own steps on every landing, `on="grass"` the ground's.
+- **Jumps**: every mob that `ride` takes, with whoever rides it, in all three ways. The point is the middle of what it jumps over. As it is, it clears a fence, 16 units high and 4 deep; a block is `jump(horse, end, (300, 0), deep=16)`, something higher `high=24`. It jumps no higher than it has to, at the speed it has, and nothing touches the fence. With an error it says how high it can, how much way it needs, or that the point is not straight ahead. The usual way: a horse gathers itself, lifts its front, pushes off with both hind legs, folds the front ones, puts its nose down and lands on one front leg after the other; the rider rises, folds forwards, gives the reins and sits down again. `stiff="rock"`: the same with straight legs that slide into the body. `stiff=True`: as in the game, level, up and down fast while the legs go on.
+- **How high and how long a jump is**, in a gallop: the most it gets over, the way it needs before a fence, and how far behind it the next ride begins: horse 34, 128, 64; camel 35, 149, 85; llama 33, 140, 69; cow 35, 138, 67; wolf 32, 102, 55; polar bear 33, 94, 49; ravager 29, 98, 45; strider 28, 93, 45; goat 32, 82, 45; hoglin 26, 82, 38; pig 31, 71, 43; chicken 27, 63, 35. In a trot all get over a fence, but in a steep hop of more than a second, and only horse, camel, llama, cow, strider and ravager over a whole block; a goat then throws its horns against its rider's chest. From standing or out of a walk: a few strides of `trot` first.
+- `on="mob/horse/soft"` or `"mob/pig/step"` puts the mob's own steps on every landing, `on="grass"` the ground's. After a jump the first one is louder, and a horse has the game's own sounds for jumping and landing.
 - A spider has eight legs: `cycle(spider, 0, (200, 0), 2.6)`, 2.6 units a frame, which is a run in the game. Its feet stand where they land and no leg crosses the next one. With `stiff=True` they are straight and row like oars, as in the game, and the feet slide. A list of points works here too, with bends of at least 10 times the speed; it doesn't lean. For other mobs `cycle` plays Mine-imator's own walk, where the feet slide. A zombie that carries somebody walks with `walk` or `run`.
 - A sword, a bow or a wave: `Rider(who, mount, free=("right_arm", "left_arm"))`, then key those arms. A bow drawn: right `rot_x=-90, rot_z=6`, left `rot_x=-90, rot_z=-28`. `lean=10` bends him further forwards.
 - Getting on: hands on the saddle, left foot into the stirrup, up, the right leg over the horse's back, down into the seat; getting off is the same backwards. Without `on` he sits there from the start, without `off` to the end. The horse looks round at him by itself. It shows best from the horse's left side: with `rot_z=-90` that is the side of a camera at +Y. Only on a saddled horse, and for legs as long as a player's: no babies.
 - Side by side they need a lane each, 20 units apart (ravager 26, spider 38), or the faster one rides through the other.
 - Ravager, strider and hoglin have no knees, as in the game: stiff legs that swing only from the hip, right hind with left front. Lifted like a horse's, their feet went into their own bodies and faces. Their steps are short, so they are slower than a horse.
 - A camel moves both legs of one side together, as in the game, so front and hind legs never meet under its belly.
-- Not made: getting on and off other mounts, jumps, happy ghast, nautilus.
+- Not made: getting on and off other mounts, a spider that jumps, happy ghast, nautilus.
 
 ### Calm poses (poses reel)
 ```python
