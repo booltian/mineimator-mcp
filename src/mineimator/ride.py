@@ -115,6 +115,7 @@ FOLLOW = {
     "chin": ((0, 0), (.6, .8), (.9, 1), (1.2, 1), (1.6, 0), (3, 0)),
     "lean": ((0, 18), (.65, 4), (1, 26), (1.5, 44), (1.88, 24), (2.25, -4), (3, 18)), "rise": ((0, 1), (.6, 0), (1, 2.2), (1.5, 2.7), (2, 2.2), (2.4, 0), (3, 1)),
 }
+HAIR = .05  # so far inside stands a leg whose side is in one plane with that of the body, or both flicker where it goes up in there; a hind leg twice as far, or it flickers with the front one where they cross
 BODY = ("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")
 ANGLES = ("ROT_X", "ROT_Y", "ROT_Z", "BEND_ANGLE_X")
 # where one sits, read from Minecraft 26.3 and brought to the size of Mine-imator's models: the part he goes with, how far forward, how high over the ground
@@ -270,6 +271,8 @@ class Legs:
             back = bend.get("invert") or "back" in n and ("direction_min" not in bend or self.kind in ACTION and self.kind != "polar_bear") and self.kind not in QUICK  # a hock; a bear's heel is on the ground, and what bends is its knee
             self.legs.append((n, tuple(joint), *_halves(q), -1 if back else 1, (box["from"][2], box["to"][2])))
             self.top[n] = box["to"][1], joint[1] - under
+            if q["owner"] and self.kind != "goat" and abs(abs(aside := q["position"][0]) + box["to"][0] - block["to"][0] - block.get("inflate", 0)) < .001:  # a goat's coat hangs over it, and the side of a chicken's leg is blank
+                mob.p.inwards[mob[n].id] = -math.copysign(HAIR * (1 + ("back" in n)), aside)
             if back and not bend.get("invert"):
                 (self.turned if "direction_min" in bend else self.other).add(n)
         self.pictures = set()  # what Turned gave the turned ones to wear

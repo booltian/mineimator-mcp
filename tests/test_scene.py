@@ -1697,6 +1697,33 @@ def test_turned_legs():
     assert collar == {"body": "blue", "left_back_leg": "none"}, "the picture would be painted on its collar as well"
 
 
+def test_flush_legs():
+    """In the project file no leg lies in one plane with the side of the body it goes up into, nor with the other leg of that side, or both flicker; whatever it does, and also while it stands."""
+    p, mobs = Project("Flush legs check"), []
+    for i, (kind, how) in enumerate((("pig", {}), ("cow", {"joints": 2}), ("cow", {}), *((k, {"variant": f"{k}{of}_baby"}) for k, of in (("camel", ""), ("polar_bear", ""), ("hoglin", ""))))):
+        mob = p.char(kind, **how).at(0, 90 * i, 0, rot_z=90)
+        f = ride(mob, 5, (90, 90 * i), "trot", stop=False)
+        if not i:
+            f = ride(mob, jump(mob, f, (190, 0), high=5), (290, 0), "walk", stop=False, stiff="rock")
+        if kind != "hoglin":  # that one is always stiff
+            ride(mob, f, (390, 90 * i), "gallop", stiff=True)
+        mobs.append(mob)
+    with tempfile.TemporaryDirectory() as folder:
+        first, again = (Path(p.save(folder)).read_text(encoding="utf-8") for _ in range(2))
+    assert first == again, "saved twice it is the same film"
+    rows = {t["id"]: t["keyframes"] for t in json.loads(first)["timelines"]}
+    for mob in mobs:
+        parts, inside = body_of(mob)[1], {}
+        body = parts[mob.legs.trunk]["shapes"][0]
+        for name in mob.legs.names:
+            at, wide = parts[name]["position"][0], parts[name]["shapes"][0]["to"][0]
+            inside[name] = {f: body["to"][0] + body.get("inflate", 0) - abs(at) - wide - v.get("POS_X", 0) * math.copysign(1, at) for f, v in rows[mob[name].id].items() if v.get("VISIBLE", True) and abs(v.get("ROT_Y", 0)) < .1}  # one that is turned aside only crosses that plane
+            assert inside[name] and min(map(abs, inside[name].values())) > .04, f"{mob.d['name']}: {name} lies in the side of the body"
+        for side in ("right", "left"):
+            hind, front = (inside[f"{side}_{end}_leg"] for end in ("back", "front"))
+            assert mob[f"{side}_back_leg"].id not in p.inwards or min(abs(hind[f] - front[f]) for f in hind.keys() & front.keys()) > .04, f"{mob.d['name']}: its {side} legs lie in one plane"
+
+
 def test_joints_in_a_bend():
     """The new legs lean into a bend with the mob's own, and their hooves stand on the ground beside the way all the same."""
     for kind, gait, radius, way in (("cow", "walk", 32, -1),):

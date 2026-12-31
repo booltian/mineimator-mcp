@@ -213,7 +213,7 @@ class Face:
 class Project:
     def __init__(self, name, width=1920, height=1080, tempo=30, quality="performance"):
         self.rng = random.Random(name)  # same name, same ids: rebuilding gives the same file
-        self.name, self.ids, self.files, self.jars, self.worn = name, set(), {}, {}, []
+        self.name, self.ids, self.files, self.jars, self.worn, self.inwards = name, set(), {}, {}, [], {}  # inwards: how far save() moves legs that would flicker in the side of the body
         self.data = {"format": 34, "created_in": "2.0.2",
                      "project": {"name": name, "author": "", "description": "", "video_width": width,
                                  "video_height": height, "video_keep_aspect_ratio": True, "tempo": tempo,
@@ -624,7 +624,9 @@ class Project:
         for name, (src, _) in self.files.items():
             (out / name).write_bytes(src) if isinstance(src, bytes) else shutil.copy2(src, out / name)
         f = out / f"{self.name}.miproject"
-        f.write_text(json.dumps(self.data, indent="\t"), encoding="utf-8")
+        # only in the file, not in the scene: legs with one more joint are worked out from these keys, and saved twice it is the same film
+        rows = [{**t, "keyframes": {k: {**v, "POS_X": round(v.get("POS_X", 0) + aside, 4)} if v.get("VISIBLE", True) else v for k, v in t["keyframes"].items()}} if (aside := self.inwards.get(t["id"])) else t for t in self.data["timelines"]]
+        f.write_text(json.dumps({**self.data, "timelines": rows}, indent="\t"), encoding="utf-8")
         return f
 
 
