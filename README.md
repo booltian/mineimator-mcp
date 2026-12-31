@@ -5,7 +5,7 @@ write a scene in Python, check it, look at frames, render an MP4 with sound. **M
 or keyboard**: a hidden copy runs on a second Windows desktop and closes itself after ten minutes without work.
 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
-> Made by [booltian](https://github.com/booltian), who is responsible for it. Questions and problems: the [issues page](https://github.com/booltian/mineimator-mcp/issues).
+> Made by [booltian](https://github.com/booltian), who is responsible for it. Contact: [booltian.projects@proton.me](mailto:booltian.projects@proton.me). Bugs: the [issues page](https://github.com/booltian/mineimator-mcp/issues).
 
 ![Four frames of a film made with it](docs/frames.jpg)
 
