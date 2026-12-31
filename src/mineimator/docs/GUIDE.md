@@ -94,7 +94,7 @@ end = jump(horse, end, (300, 0))                      # over the fence at x=300:
 end = ride(horse, end, (600, 0), "walk")              # in any gait, or right into the next jump()
 p.block("fence", size=(1, 3, 1), north=True, south=True).at(300, 0, 0)  # three wide, across the way
 ```
-Getting on and off a saddled horse (scene Get on):
+Getting on and off a saddled horse (scene Get on), a camel, a pig, a strider or a wolf (scene Get on more):
 ```python
 from mineimator.ride import MOUNT, Rider, beside, ride
 spot, turn = beside(horse)                            # where he has to stand for it, at its left side, and his rot_z
@@ -102,6 +102,9 @@ on = walk(steve, 0, spot)                             # from further left, so th
 end = ride(horse, on + MOUNT, (300, 0), "trot")       # MOUNT frames later he sits; the horse stands still until then
 Rider(steve, horse, on=on, off=end + 8)               # after ride(), before what he does next
 walk(steve, end + 8 + MOUNT, (320, 60))               # MOUNT frames later he stands beside it and is free again
+from mineimator.ride import takes                     # any other mount: the same, with takes(camel) in place of MOUNT
+end = ride(camel, on + takes(camel), (300, 0))        # camel 92 frames, strider 36, pig and wolf 30
+spot, turn = beside(camel, behind=True)               # the second one on a camel; on= for both in the same frame
 ```
 - Mounts: horse (also as skeleton or zombie horse), camel, llama, pig, strider, ravager, polar bear, wolf, goat, cow, hoglin, chicken, spider, zombie. Riders: everybody with a body, head, two arms and two legs, babies too (`variant="zombie_baby"`).
 - **Everybody sits where Minecraft puts them**, with the game's legs (forwards, a little apart) and arms. On a saddled horse he has his feet in the stirrups and holds the reins. Only on the strider he sits higher than in the game, where his legs come out of its forehead. A camel carries two: the first `Rider` sits before the hump, the second one behind it. The camel husk (`variant="camel_husk"`) of the game has a husk with an iron spear in front and a parched (`p.char("skeleton", variant="parched")`) with a bow behind. A spear at rest: right arm `rot_x=-44, rot_z=6`, left `rot_x=-36`, for a zombie too; level or in a stab: `wield`, see Items.
@@ -118,11 +121,15 @@ walk(steve, end + 8 + MOUNT, (320, 60))               # MOUNT frames later he st
 - `on="mob/horse/soft"` or `"mob/pig/step"` puts the mob's own steps on every landing, `on="grass"` the ground's. After a jump the first one is louder, and a horse has the game's own sounds for jumping and landing.
 - A spider has eight legs: `cycle(spider, 0, (200, 0), 2.6)`, 2.6 units a frame, which is a run in the game. Its feet stand where they land and no leg crosses the next one. With `stiff=True` they are straight and row like oars, as in the game, and the feet slide. A list of points works here too, with bends of at least 10 times the speed; it doesn't lean. For other mobs `cycle` plays Mine-imator's own walk, where the feet slide. A zombie that carries somebody walks with `walk` or `run`.
 - A sword, a bow or a wave: `Rider(who, mount, free=("right_arm", "left_arm"))`, then key those arms. A bow drawn: right `rot_x=-90, rot_z=6`, left `rot_x=-90, rot_z=-28`. `lean=10` bends him further forwards.
-- Getting on: hands on the saddle, left foot into the stirrup, up, the right leg over the horse's back, down into the seat; getting off is the same backwards. Without `on` he sits there from the start, without `off` to the end. The horse looks round at him by itself. It shows best from the horse's left side: with `rot_z=-90` that is the side of a camera at +Y. Only on a saddled horse, and for legs as long as a player's: no babies.
+- Getting on: hands on the saddle, left foot into the stirrup, up, the right leg over the horse's back, down into the seat; getting off is the same backwards. Without `on` he sits there from the start, without `off` to the end. The horse looks round at him by itself. It shows best from the horse's left side: with `rot_z=-90` that is the side of a camera at +Y. A horse only with a saddle, every mount in its own size, and riders with legs as long as a player's: no babies.
+- **Getting on the others, each in its own way**; off is the same backwards, and each stands still until `takes(mount)` frames are over.
+  - Camel: it lies down for him, front knees first, he swings his leg over between neck and hump, and it gets up rump first, so that he is thrown forwards and then back. When he gets off it lies down again and stands up without him. Two get on together, in the same frame; or the second one after the camel is up, then it lies down once more. It has to have stood up before the next `ride`.
+  - Pig: hands on its back, a leg over its rump, down with a bump. It looks round at him and sinks in the knees. A wolf does the same.
+  - Strider: a jump, he pushes himself up with both arms, a knee up, a turn, down on flat legs. It staggers under him, and its hair flies up.
 - Side by side they need a lane each, 20 units apart (ravager 26, spider 38), or the faster one rides through the other.
 - Ravager, strider and hoglin have no knees, as in the game: stiff legs that swing only from the hip, right hind with left front. Lifted like a horse's, their feet went into their own bodies and faces. Their steps are short, so they are slower than a horse.
 - A camel moves both legs of one side together, as in the game, so front and hind legs never meet under its belly.
-- Not made: getting on and off other mounts, a spider that jumps, happy ghast, nautilus.
+- Not made: getting on and off a cow, llama, goat, polar bear, hoglin, ravager, chicken, spider, zombie or a horse without a saddle; a spider that jumps, happy ghast, nautilus.
 
 ### Calm poses (poses reel)
 ```python

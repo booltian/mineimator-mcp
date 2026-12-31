@@ -27,7 +27,7 @@ from mineimator.check import _turn as scene_turn
 from mineimator.check import keys, value
 from mineimator.faces import EYES, head_of
 from mineimator.limbs import SHAPES, _arms, body_of
-from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, jump, pace, ride
+from mineimator.ride import ACTION, GAITS, GAME, MOUNT, QUICK, SEATS, STIFF, Rider, _gait, beside, cycle, jump, pace, ride, takes
 from mineimator.scene import assets
 from mineimator.structures import check as check_structures
 from mineimator.wear import places, stand, track
@@ -1426,12 +1426,71 @@ def test_mount():
         Rider(steve, horse, on=on)
         p.save(Path(tempfile.mkdtemp()))
     wrong(saddle="true")
-    for bad in (dict(mount="camel"), dict(), dict(saddle="true", start=on + 9), dict(saddle="true", aside=9)):
+    for bad in (dict(mount="cow"), dict(), dict(saddle="true", start=on + 9), dict(saddle="true", aside=9)):
         try:
             wrong(**bad)
         except ValueError:
             continue
-        raise AssertionError(f"no stirrups, a horse that goes, or he stands too far away: {bad}")
+        raise AssertionError(f"no way up, no stirrups, a horse that goes, or he stands too far away: {bad}")
+
+
+def test_mounts():
+    def film(kind, riders=1, on=20, second=20, sets_off=0):
+        p = Project("Mounts check", 1280, 720, 24, "balanced")
+        mob, who = p.char(kind).at(30, 10, 0, rot_z=-90), []
+        off = ride(mob, 20 + (sets_off or takes(mob)), (-20, 10), "walk") + 4
+        for i in range(riders):
+            steve = p.char("human")
+            (x, y), turn = beside(mob, 0, i > 0)
+            steve.at(x, y, 0, rot_z=turn)
+            Rider(steve, mob, **(dict(on=second if i else on, off=off) if on else {}))
+            who.append(steve)
+            if on:
+                walk(steve, off + takes(mob), (40 * i - 30, 90))
+        p.folder("the film goes on").at(frame=off + takes(mob) + 30)
+        p.save(Path(tempfile.mkdtemp()))
+        return mob, who, on, off, off + takes(mob) + 31
+
+    # in which frames a hand stays where it is on the mount, and a foot on the ground
+    low = dict(left_hand=(8, 16), right_hand=(8, 11), left_foot=(0, 10), right_foot=(0, 9))
+    for kind, riders, holds in (("pig", 1, low), ("wolf", 1, low), ("strider", 1, dict(left_hand=(15, 23), right_hand=(15, 20), left_foot=(0, 6), right_foot=(0, 6))),
+                                ("camel", 2, dict(left_hand=(35, 38), right_hand=(34, 37), left_foot=(0, 27), right_foot=(0, 34)))):
+        mob, who, on, off, n = film(kind, riders)
+        long, (body, at), begins = takes(mob), places(mob, n)[0][SEATS[kind][0]], [(on, 1), (off + takes(mob), -1)]
+        for i, (steve, sits) in enumerate(zip(who, film(kind, riders, on=0)[1])):
+            where, sitting = places(steve, n)[0], places(sits, n)[0]
+            assert all(np.allclose(a[on + long:off + 1], b[on + long:off + 1], atol=.02) for name in where for a, b in zip(where[name], sitting[name])), f"he sits as without on and off: {kind} {i}"
+            for name, limb, deep in (("left_hand", "left_arm", 10), ("right_hand", "right_arm", 10), ("left_foot", "left_leg", 12), ("right_foot", "right_leg", 12), ("head", "head", 0)):
+                turn, spot = where[limb + "'"]
+                spot = spot - turn[:, :, 2] * deep
+                step = np.linalg.norm(np.diff(spot, axis=0), axis=1)
+                assert max(step[on:on + long].max(), step[off:off + long].max()) < 7, f"no jump: {kind} {i} {name}"
+                assert max(step[f] for f in (on - 1, on, on + long - 1, on + long, off, off + long - 1)) < 1, f"one goes over into the other: {kind} {i} {name}"
+                spot = np.einsum("fji,fj->fi", body, spot - at) if "hand" in name else spot
+                for begin, way in begins if name in holds else ():
+                    held = [begin + way * f for f in range(holds[name][0], holds[name][1] + 1)]
+                    assert np.ptp(spot[held, :2], 0).max() < .06, f"it stays where it holds or stands: {kind} {i} {name}"
+            meanwhile = [*range(on, on + long + 1), *range(off, off + long + 1)]
+            assert min(box(steve, n, f"{side}_leg", where)[meanwhile, :, 2].min() for side in ("left", "right")) > -.75, f"no foot in the ground: {kind} {i}"
+            for name in (None, *steve.parts):
+                turn = where[name][0]
+                assert np.trace(turn[1:] @ turn[:-1].transpose(0, 2, 1), axis1=1, axis2=2)[on:off + long].min() > 2, f"nothing turns more than 60 degrees from one frame to the next: {kind} {i} {name}"
+        for name in mob.legs.names if kind == "camel" else ():
+            leg = box(mob, n, name)[..., 2]
+            low = np.minimum(leg[:, [0, 1, 4, 5]], (leg[:, [0, 1, 4, 5]] + leg[:, [2, 3, 6, 7]]) / 2).min(1)  # its hoof and its knee
+            assert low[meanwhile].min() > -.3 and abs(low[[on, on + 17, on + 35, on + 60, on + long]]).max() < .1, "its feet stay on the ground, or its shins"
+        for (x, y, z) in itertools.product(*zip(*(body_of(mob)[1]["body"]["shapes"][0][k] for k in ("from", "to")))) if kind == "camel" else ():
+            assert (at + body @ (x, z, y))[meanwhile, 2].min() > -.3, "it lies on the ground, not in it"
+        if kind == "camel":
+            assert at[on + 40, 2] < 8 < 20 < at[on, 2] == at[on + long, 2], "it lies down, and stands again"
+            back = body[on:on + long, 2, 1]
+            assert back[12] < -.2 and back[70] < -.2 < .1 < back[81], "in front first, both times; and then he is thrown back"
+    for bad in (dict(second=60, riders=2), dict(sets_off=60)):
+        try:
+            film("camel", **bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"it lies down for one of them while the other one climbs, or goes on its way: {bad}")
 
 
 def test_server():
