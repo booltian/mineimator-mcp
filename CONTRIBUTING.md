@@ -14,13 +14,14 @@ Open an issue and say what you want to film, not only which function you would l
 What is known to be untested stands at the end of the [guide](src/mineimator/docs/GUIDE.md).
 
 ## Code
-1. Fork the repository, clone your fork, and work on a branch. You need Windows, [uv](https://docs.astral.sh/uv/), ffmpeg and Mine-imator, as in the [README](README.md).
+1. Fork the repository, clone your fork, and work on a branch. You need Windows, [uv](https://docs.astral.sh/uv/), ffmpeg and Mine-imator, as in the [README](README.md), and Minecraft Java Edition for the tests. If Mine-imator is in none of the places the README names, set its folder first: `$env:MINEIMATOR_DIR = "D:\Mine-imator"`.
 2. Keep a change small and about one thing. For something big, open an issue first, so that nobody works for nothing.
-3. Look at it in a real export. A value that looks right in the code is often wrong in the picture. Put a picture or a few seconds of film in the pull request.
-4. Add a test to `tests/test_scene.py` where it can be checked without the program, and a line to the guide if others should use it. The guide lists only what was seen in a real export.
-5. Run both:
+3. To use your copy in Claude Code: `claude mcp remove mineimator`, then `claude mcp add mineimator -- uv run --project C:\path\to\your\clone mineimator-mcp`. Start a new session after every change.
+4. Look at it in a real export. A value that looks right in the code is often wrong in the picture. Put a picture or a few seconds of film in the pull request.
+5. Add a test to `tests/test_scene.py` where it can be checked without the program, and a line to the guide if others should use it. The guide lists only what was seen in a real export.
+6. Run both:
    ```
-   uv run python tests/test_scene.py      every test; Mine-imator must be installed
+   uv run python tests/test_scene.py      every test, about five minutes
    uv run python tests/server_check.py    about two minutes; really renders
    ```
 

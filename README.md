@@ -16,14 +16,14 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 
 ## What you need
 - Windows 10 or 11. Any screen size and Windows scaling should do: tried on 1920x1080 at 100%, the rest (125 to 200%, a small laptop screen) only imitated on that PC. If yours doesn't work, please tell on the [issues page](https://github.com/booltian/mineimator-mcp/issues)
-- Mine-imator **2.0.2 Continuation Build** ([mbandersmc on GitHub](https://github.com/mbandersmc)), started once by hand. Tested with build 1.0.14; the free version is enough
-- [uv](https://docs.astral.sh/uv/) and ffmpeg: `winget install astral-sh.uv` and `winget install Gyan.FFmpeg`
+- Mine-imator **2.0.2 Continuation Build** ([mbandersmc on GitHub](https://github.com/mbandersmc/Mine-imator-2.0.2-Continuation-Build/releases/tag/1.0.14)), started once by hand. Tested with build 1.0.14; the free version is enough
+- [uv](https://docs.astral.sh/uv/) and ffmpeg: `winget install astral-sh.uv` and `winget install Gyan.FFmpeg`, then open a new terminal
 - Only for Minecraft's own houses, villages and sounds: Minecraft Java Edition, started once
 
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.34.0 mineimator-mcp
+claude mcp add mineimator -- uvx --from https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.0.zip mineimator-mcp
 ```
 Other clients:
 ```json
@@ -31,14 +31,16 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.34.0", "mineimator-mcp"],
+      "args": ["--from", "https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.0.zip", "mineimator-mcp"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
 }
 ```
-Both settings can be left out. `MINEIMATOR_WORK` is the folder that holds `scenes/` (default: where the client was started). `MINEIMATOR_DIR` is the folder with
-`Mine-imator.exe` (default: it looks in the work folder, Desktop, Documents, Downloads, C:\ and Program Files). Then say: "call doctor".
+Both settings can be left out. `MINEIMATOR_WORK` is your work folder (default: where the client was started). Make a folder `scenes` in it: scenes and films go there. `MINEIMATOR_DIR` is the folder with
+`Mine-imator.exe` (default: it looks in the work folder, Desktop, Documents, Downloads, C:\ and Program Files).
+
+Then say: "call doctor". If everything is there, say what you want to see, for example: "make a film of 5 seconds: Steve walks up to a chicken and waves, and the chicken hops away".
 
 To update, put a newer tag from the [tags page](https://github.com/booltian/mineimator-mcp/tags) in place of the one above (in Claude Code run `claude mcp remove mineimator` first). If you use the skill, update its plugin instead.
 
@@ -66,7 +68,7 @@ z["head"].key(end).key(end + 8, rot_z=-70).key(end + 18)  # then it turns its he
 p.camera().look(0, (1.2 * B, 4 * B, 1.8 * B), (0, 0, B))  # stands here, looks there
 p.save()
 ```
-The result is a normal project: open it in Mine-imator and go on by hand if you like. The whole guide: [GUIDE.md](src/mineimator/docs/GUIDE.md).
+Save it as `scenes/hello.py` and say "build hello.py and show me a preview". The result is a normal project, `Projects\Hello\Hello.miproject` in Mine-imator's folder: open it there and go on by hand if you like. The whole guide: [GUIDE.md](src/mineimator/docs/GUIDE.md).
 Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures`.
 
 **Mods, texture packs, skins, your own world, downloaded buildings, models from Blockbench, shapes from Blender:** [MODS.md](src/mineimator/docs/MODS.md) says how, with what works and what doesn't.
@@ -103,7 +105,7 @@ Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ## Tests
 ```
-uv run python tests/test_scene.py      seconds; Mine-imator must be installed
+uv run python tests/test_scene.py      about five minutes; Mine-imator and Minecraft Java must be installed
 uv run python tests/server_check.py    about two minutes; really renders
 ```
 

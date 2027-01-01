@@ -3,6 +3,8 @@
 Everything here was seen in a picture on 2026-12-26: `tests/feature_reel_3.py` makes its own small mod, pack, skin and world, so nothing has to be downloaded to try it. `tests/real_files.py` does the same with two mods, a skin and a city by other people; it says where they are.
 **First ask who made it.** A mod, pack, skin or map keeps its author's licence, also inside a film. Never put someone's files in a repository.
 
+Installed with uvx? Put `uvx --from <the .zip address in your settings>` in front of the `python -m` lines here.
+
 ### Which one do I need
 | You have | Use |
 |---|---|

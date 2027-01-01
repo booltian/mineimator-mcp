@@ -1,4 +1,4 @@
-"""Everything that can be checked without starting Mine-imator (it does have to be installed). python tests/test_scene.py"""
+"""Everything that can be checked without starting Mine-imator (it does have to be installed, and Minecraft Java too). python tests/test_scene.py"""
 import gzip
 import io
 import itertools
@@ -1547,7 +1547,7 @@ def test_wield():
 def test_version():
     """A release changes the version in three files: pyproject.toml, __init__.py and both install examples of the README."""
     project, readme = ((Path(__file__).parent.parent / f).read_text(encoding="utf-8") for f in ("pyproject.toml", "README.md"))
-    assert f'\nversion = "{__version__}"\n' in project and f"mineimator-mcp@v{__version__} " in readme and f'mineimator-mcp@v{__version__}"' in readme, f"not everywhere {__version__}"
+    assert f'\nversion = "{__version__}"\n' in project and all(f"tags/v{__version__}.zip{after}" in readme for after in (" ", '"')), f"not everywhere {__version__}"
 
 
 def test_floating():
