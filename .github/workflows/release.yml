@@ -5,6 +5,7 @@ name: Release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:  # by hand, if GitHub misses the tag: gh workflow run release.yml --ref v1.34.3
 
 permissions: {}
 
