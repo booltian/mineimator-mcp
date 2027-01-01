@@ -11,28 +11,30 @@ from mineimator.config import work
 from mineimator.scene import look
 from mineimator.world_map import Land, state
 
-# strength and speed: how far and how fast every plant trembles; directional: the blows that run over the land
-BREEZE = dict(bg_wind_strength=.4, bg_wind_speed=.3, bg_wind_directional_strength=5, bg_wind_directional_speed=.5)
-WIND = dict(bg_wind_strength=.8, bg_wind_speed=.5, bg_wind_directional_strength=6, bg_wind_directional_speed=.8)
-STORM = dict(bg_wind_strength=1.5, bg_wind_speed=.9, bg_wind_directional_strength=6, bg_wind_directional_speed=1.5)
+# strength and speed: how far and how fast every plant trembles; directional: the blows that run over the land. The directional speed decides whether it looks calm.
+# It differs a little from shot to shot, so that one blow crosses the plants in front in the middle of each: to the right it is at block x in frame (n + (x - EDGE) / 40 + .13) * 53.3 / directional speed
+BREEZE = dict(bg_wind_strength=.2, bg_wind_speed=.25, bg_wind_directional_strength=10, bg_wind_directional_speed=.145)
+WIND = dict(bg_wind_strength=.3, bg_wind_speed=.3, bg_wind_directional_strength=14, bg_wind_directional_speed=.265)
+STORM = dict(bg_wind_strength=.6, bg_wind_speed=.5, bg_wind_directional_strength=11, bg_wind_directional_speed=.45)
+EDGE = -131  # the left edge of the land, in blocks
 FIELD = 40, 72, -24, 4  # the wheat: x and z, in blocks
 
 
 def meadow():
-    """One piece of land: a tree, a pond and a fence in the middle, the wheat field on the right, a clearing for the two in capes on the left."""
-    land, rng = Land.flat(-112, -80, 112, 48), random.Random(4)
+    """Two lands that fit into each other. The meadow: a pond, a fence and wheat in the middle, a wheat field on the right, a clearing for the two in capes on the left. And its trees, where the wind shall be weaker."""
+    land, trees, rng = Land.flat(-144, -80, 112, 48), Land.blank(-144, -80, 112, 48), random.Random(4)
 
-    def put(x, y, z, name):
-        land.b[y - land.y0, z - land.z0, x - land.x0] = land.id(state(name))
+    def put(x, y, z, name, into=land):
+        into.b[y - into.y0, z - into.z0, x - into.x0] = into.id(state(name))
 
     def tree(x, z, kind, tall):
         for y in range(64, 64 + tall):
-            put(x, y, z, f"{kind}_log[axis=y]")
+            put(x, y, z, f"{kind}_log[axis=y]", trees), put(x, y, z, "air")  # no plant in a trunk
         for y, r in ((tall - 2, 2), (tall - 1, 2), (tall, 1), (tall + 1, 1)):
             for dx in range(-r, r + 1):
                 for dz in range(-r, r + 1):
                     if (dx or dz or y >= tall) and (abs(dx) < r or abs(dz) < r or y < tall and rng.random() < .5):
-                        put(x + dx, 64 + y, z + dz, f"{kind}_leaves[persistent=true]")
+                        put(x + dx, 64 + y, z + dz, f"{kind}_leaves[persistent=true]", trees)
     bare = {(x, z) for box in ((2, 14, -10, 0), (-13, -6, -2, 4), (-63, -55, 1, 4), FIELD) for x in range(*box[:2]) for z in range(*box[2:])}
     for x in range(-112, 112):
         for z in range(-80, 12):
@@ -44,6 +46,7 @@ def meadow():
                 put(x, 64, z, f"{plant}[half=lower]"), put(x, 65, z, f"{plant}[half=upper]")
             else:
                 put(x, 64, z, "short_grass" if r < .30 else rng.choice(("poppy", "dandelion", "cornflower", "oxeye_daisy")))
+    put(-59, 64, 4, "short_grass"), put(-62, 64, 4, "oxeye_daisy")  # it swung before somebody's boots
     for x0, x1, z0, z1, ditch in ((3, 13, -9, -2, -6), (*FIELD, None)):
         for x in range(x0, x1):
             for z in range(z0, z1):
@@ -61,15 +64,17 @@ def meadow():
         tree(x, z, kind, high)
     for _ in range(70):
         tree(rng.randrange(-106, 106), rng.randrange(-70, -36), rng.choice(("oak", "birch")), rng.choice((5, 6)))
-    land.save(work() / "worlds/_wind_reel/region")
-    return work() / "worlds/_wind_reel/region"
+    places = [work() / f"worlds/_wind_reel_{name}/region" for name in ("meadow", "trees")]
+    land.save(places[0]), trees.save(places[1])
+    return places
 
 
 def main():
     w, h = map(int, sys.argv[1:3]) if len(sys.argv) > 2 else (1280, 720)
     p = Project("Wind reel", w, h, 24)
     cam, sky, here, f = p.camera(), p.sky(), [], 0
-    p.world(meadow(), (-112, 58, -80), (112, 80, 48), origin=(0, 64, 0))
+    for label, place, influence in zip(("Meadow", "Trees"), meadow(), (1, .22)):  # the same box for both, or the blows come at different times
+        p.world(place, (EDGE, 58, -80), (112, 80, 48), origin=(0, 64, 0), label=label).key(0, wind_influence=influence)
     sky.key(0, "instant", bg_ground_show=False, bg_sky_time=-40, bg_sky_rotation=-25, bg_fog_distance=1500, bg_fog_size=900, bg_wind=True, bg_wind_direction=90)
 
     def show(o, first):
@@ -89,22 +94,22 @@ def main():
         x, y, z = (float(s + 60 * a + 23 * u) for s, a, u in zip(src, ahead, up))
         show(p.text(name).set(shadows=False, fog=False).at(x, y, z, ease="instant", visible=False, rot_x=-v["rot_x"], rot_z=v["rot_z"] + 180, sca_x=.45, sca_y=.45, sca_z=.45, rgb_mul="#202838"), first)
         return first
-    shot("No wind", 48, (0, 250, 62), (0, 0, 42), bg_wind_strength=0)
-    shot("Breeze", 96, (-70, 230, 50), (-20, 0, 42), **BREEZE)
-    shot("Wind", 96, (80, 230, 50), (20, 0, 42), **WIND)
-    a = shot("Storm", 96, (0, 250, 62), (0, 0, 42), **STORM, bg_sky_color="#6E7F92", bg_sunlight_strength=.55)
+    shot("No wind", 52, (0, 250, 62), (0, 0, 42), bg_wind_strength=0)
+    shot("Breeze", 168, (-70, 230, 50), (-20, 0, 42), **BREEZE)
+    shot("Wind", 132, (80, 230, 50), (20, 0, 42), **WIND)
+    a = shot("Storm", 108, (0, 250, 62), (0, 0, 42), **STORM, bg_sky_color="#6E7F92", bg_sunlight_strength=.55)
     rain = p.particles("Rain", size=1.5, spawn_amount=40000, destroy_at_amount_val=20000, spawn_region_box_size=[560, 0, 220])
-    show(rain.at(-60, 20, 200, a - 90, ease="instant", rot_y=30, spawn=True, visible=False), a)  # it falls unseen until the cut
+    show(rain.at(-50, 20, 200, a - 90, ease="instant", rot_y=25, spawn=True, visible=False), a)  # it falls unseen until the cut
     x = (FIELD[0] + FIELD[1]) / 2 * B
-    a = shot("A gust", 96, (x, 190, 95), (x, -150, 0), **{**BREEZE, "bg_wind_directional_speed": .59}, bg_sky_color="#78A7FF", bg_sunlight_strength=1)
-    sky.key(a + 8, "easeinoutsine").key(a + 34, "easeinoutsine", bg_wind_strength=2.2).key(a + 58, "easeinoutsine").key(a + 90, "instant", bg_wind_strength=.4)  # inside a shot only the strength changes
-    for name, side, src, x in (("Wind to the right", 1, (-930, 150, 30), -944), ("Wind to the left", -1, (-980, 142, 36), -956)):
-        a = shot(name, 72, src, (x, 32, 24), **WIND, bg_wind_direction=90 * side)
+    a = shot("A gust", 144, (x, 190, 95), (x, -150, 0), **{**WIND, "bg_wind_strength": .25, "bg_wind_directional_speed": .285}, bg_sky_color="#78A7FF", bg_sunlight_strength=1)
+    sky.key(a + 6, "easeinoutsine").key(a + 42, "easeinoutsine", bg_wind_strength=.5).key(a + 96, "easeinoutsine").key(a + 138, "instant", bg_wind_strength=.25)  # inside a shot only the strength changes
+    for name, n, side, src, x, speed in (("Wind to the right", 100, 1, (-930, 150, 30), -944, .24), ("Wind to the left", 112, -1, (-980, 142, 36), -963, .235)):
+        a = shot(name, n, src, (x, 32, 24), **{**WIND, "bg_wind_directional_speed": speed}, bg_wind_direction=90 * side)
         for who, kind, x, worn in (("steve", "wide", -964, "cape"), ("alex", "slim", -924, "long hair")):
             m = p.char("human", who, variant=who, type=kind).at(x, 32, 0, rot_z=-60 * side, visible=False, ease="instant")
             show(m, a)
-            Wear(m, worn, wind=(75 * side, 0))
-    show(p.particles("Snow", spawn_amount=6000, destroy_at_amount_val=6000, spawn_region_box_size=[500, 0, 200]).at(-880, 0, 130, a - 90, ease="instant", rot_y=-35, spawn=True, visible=False), a)
+            Wear(m, worn, wind=(45 * side, 0))
+    show(p.particles("Snow", spawn_amount=6000, destroy_at_amount_val=6000, spawn_region_box_size=[500, 0, 200]).at(-900, 0, 130, a - 90, ease="instant", rot_y=-25, spawn=True, visible=False), a)
     print(p.save(), f, "frames")
 
 

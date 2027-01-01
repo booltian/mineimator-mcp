@@ -429,27 +429,29 @@ room["wall"].key(72, "instant", light_color="#38D0B0")   # another colour at a c
 
 ### Wind (wind reel)
 ```python
-p.sky().key(0, "instant", bg_wind_direction=90, bg_wind_strength=.8, bg_wind_speed=.5, bg_wind_directional_strength=6, bg_wind_directional_speed=.8)
+p.sky().key(0, "instant", bg_wind_direction=90, bg_wind_strength=.3, bg_wind_speed=.3, bg_wind_directional_strength=14, bg_wind_directional_speed=.25)
 ```
 - **Every film has wind**, a faint one, also when you say nothing: strength .5, speed .1, directional strength 1.5, directional speed .2, direction 45. To hold all plants still: `bg_wind_strength=0`. Not `bg_wind=False`: that stops them bent over, as in the strongest blow.
-- It is two movements at once. They **tremble**: every corner of a plant goes up to `bg_wind_strength` units to each side, about 1.3 times `bg_wind_speed` in a second. And **blows** run over the land: each one pushes everything by `bg_wind_strength` times `bg_wind_directional_strength` units and lets go again. At a directional speed of 1 there is one every 2.2 seconds and it runs 18 blocks a second; at .5 they come half as often and run half as fast. They are always 40 blocks apart. Between two blows the plants stand nearly upright, in a storm too.
+- It is two movements at once. They **tremble**: every corner of a plant goes up to `bg_wind_strength` units to each side, about 1.3 times `bg_wind_speed` in a second. And **blows** run over the land: each one pushes everything by `bg_wind_strength` times `bg_wind_directional_strength` units and lets go again. After it they sway on a little, up to a third as far.
+- **The directional speed decides whether it looks calm or nervous**, not the strength. A blow goes out and back in .28 seconds divided by it, the next one comes after 2.2 seconds divided by it, and it runs 18 blocks a second times it. At .25 that is 1.1 seconds, every 9 seconds. At .8 the grass snapped over in a third of a second and turned back five times a second: far too wiggly, and with less strength it only snaps less far. So: slow and wide, with little trembling on top.
+- **Blows are rare when they are slow**, so lay the shot where one comes. They count from frame 0 and are 40 blocks apart. With `speed` for the directional speed, at 24 frames a second: in a `p.world` whose box begins at block `x0` and height `y0`, a blow to the right (90) is at block `x`, height `y`, in the frames `(n + (x - x0) / 40 + .019 * (y - y0)) * 53.3 / speed`, for every whole number n; for one to the left (-90) turn it round to `(x0 - x) / 40`. In `p.block` it is `n * 53.3 / speed`. If none fits, change the speed by a few hundredths or move the edge of the box, and don't cut in the middle of a blow.
 - `bg_wind_direction` counts like `rot_z`: 0 blows to +Y, 90 to +X (screen right), -90 to the left. It belongs to the scene: what you turn is still pushed the same way. Only in a land with `turn=` the blows run turned with it: at `turn=-90` the plants bend to the right, and the wave goes towards the camera.
 
-| | `bg_wind_strength` | `bg_wind_speed` | `bg_wind_directional_strength` | `bg_wind_directional_speed` |
-|---|---|---|---|---|
-| Breeze | .4 | .3 | 5 | .5 |
-| Wind | .8 | .5 | 6 | .8 |
-| Storm | 1.5 | .9 | 6 | 1.5 |
+| | `bg_wind_strength` | `bg_wind_speed` | `bg_wind_directional_strength` | `bg_wind_directional_speed` | a blow |
+|---|---|---|---|---|---|
+| Breeze | .2 | .25 | 10 | .15 | 2 units, 1.9 s, every 15 s |
+| Wind | .3 | .3 | 14 | .25 | 4 units, 1.1 s, every 9 s |
+| Storm | .6 | .5 | 11 | .45 | 7 units, .6 s, every 5 s |
 
 - **Inside a shot key only the two strengths.** Speeds and direction are multiplied by the time since frame 0, so a small change makes every plant race: speed .5 to .6 within a second was a new picture in every frame. Change those at a cut with `"instant"`, or while the strength is 0. `check` warns.
-- A gust: `sky.key(a, "easeinoutsine").key(a + 26, "easeinoutsine", bg_wind_strength=2.2).key(a + 50, "easeinoutsine").key(a + 82, "instant", bg_wind_strength=.4)`. Look in the draft when a blow passes that place, and put the top there.
+- A gust: make one blow stronger while it crosses. `sky.key(a, "easeinoutsine").key(a + 36, "easeinoutsine", bg_wind_strength=.5).key(a + 90, "easeinoutsine").key(a + 132, "instant", bg_wind_strength=.25)`, with the frame of the blow between `a + 36` and `a + 90`. Without a blow there only the trembling grows.
 - What moves: grass, ferns, flowers, two-high plants, saplings, wheat, leaves, vines, a campfire's flame, a banner's cloth; the surface of water and lava goes up and down. Sugar cane, fire, torches, lanterns, cobwebs and fences stay still.
-- Feet stay on the ground, two-high plants hold together and leaves show no gaps. A crown slides on its trunk by as much as the blow pushes: 9 units (the storm) looks right, more than that like jelly.
+- Feet stay on the ground, two-high plants hold together and leaves show no gaps. But a crown slides on its trunk by as much as the grass bends, and that is too much for a tree. **Give the trees a land of their own**: logs and leaves in a second `Land.blank` with the same corners, no plant where a trunk stands, loaded with the same box and `origin` (or the blows come at another time) and `.key(0, wind_influence=.22)`: crowns then move a bit less than 1 unit in the wind of the table, a bit more in the storm.
 - In `p.world` the blow runs over the land like a wave. In `p.block` all plants bend at the same moment, those of one big box too. So take a land for a meadow or a field (`Land.flat`).
 - One thing less or not at all: `wind_influence=.3` in its keys, or in those of its folder (0 is still, 2 is double). `.set(wind_terrain=False)` on a world or block holds all its plants still.
 - `.set(wind=True)` makes a shape, a text, a `p.mesh` or a plain block sway like rubber, feet too; on a `p.world` even walls and ground. It does nothing for mobs and items.
-- **Hair and clothes** feel only their own wind, one for the whole film: direction 90 is `Wear(steve, "cape", wind=(75, 0))`, -90 is `(-75, 0)`. 75 goes with the wind of the table, by eye about 40 with the breeze and 140 with the storm. Let him look into the wind, or the cape lies on his back. For another direction take a second mob at the cut.
-- **Particles don't feel it**: turn them. For a wind to the right `rot_y=30` on `Rain` and `Snow`, which fall, and `rot_y=-30` on `Smoke`, which rises. Put rain and snow as far to the left as they drift. Thicker rain: `p.particles("Rain", size=1.5, spawn_amount=40000, destroy_at_amount_val=20000)`; without the last value there are never more than 2000 drops.
+- **Hair and clothes** feel only their own wind, one for the whole film: direction 90 is `Wear(steve, "cape", wind=(45, 0))`, -90 is `(-45, 0)`. At 45 a cape leans about as far as a blow bends the grass in the wind of the table; for the breeze take about 25, for the storm about 70 (these two are calculated). Let him look into the wind, or the cape lies on his back. For another direction take a second mob at the cut.
+- **Particles don't feel it**: turn them. For a wind to the right `rot_y=25` on `Rain` and `Snow`, which fall, and `rot_y=-25` on `Smoke`, which rises. Put rain and snow as far to the left as they drift. Thicker rain: `p.particles("Rain", size=1.5, spawn_amount=40000, destroy_at_amount_val=20000)`; without the last value there are never more than 2000 drops.
 - Rain that already falls at the cut: `.at(x, y, z, a - 90, ease="instant", spawn=True, visible=False).key(a, "instant", visible=True)`.
 - It shows in a draft, in high quality the shadows move along, and a frame rendered alone is the same as in the whole film.
 

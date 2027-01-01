@@ -108,6 +108,9 @@ def _slim(skin):
     return img.size[0] == img.size[1] and img.getpixel((54 * img.width // 64, 24 * img.width // 64))[3] == 0
 
 
+OFF = .001  # on top of every wind strength: Mine-imator gives an object the full blow when its wind_influence is the same number as the strength
+
+
 def _missing(what):
     raise ValueError(f"there is no {what}")
 
@@ -149,6 +152,8 @@ class Obj:
         for k, v in values.items():
             if k.lower() == "bg_fog_object_color" and isinstance(v, str):
                 v = int.from_bytes(bytes.fromhex(v[1:]), "little")  # the one colour it does not read as #RRGGBB: black otherwise
+            if k.lower() == "bg_wind_strength" and v:
+                v += OFF
             # Mine-imator resets every value a keyframe does not mention, so each key carries the full pose
             self.last[k.upper()] = v.id if isinstance(v, Obj) else round(v, 4) if isinstance(v, float) else v
         frames[str(frame)] = {**self.last, "TRANSITION": ease}
@@ -233,7 +238,7 @@ class Project:
                                  "video_height": height, "video_keep_aspect_ratio": True, "tempo": tempo,
                                  "render_settings": quality},
                      "render": json.loads((app() / f"Data/Render/{quality}.mirender").read_text(encoding="utf-8-sig"))["render"],
-                     "background": {}, "templates": [], "timelines": [], "resources": []}
+                     "background": {"wind_strength": .5 + OFF}, "templates": [], "timelines": [], "resources": []}
 
     def new_id(self):
         while (i := "".join(self.rng.choices("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", k=16))) in self.ids:
@@ -535,7 +540,9 @@ class Project:
 
     def sky(self, label="sky"):
         """Keyframes for sky, sun, fog and weather (BG_... values)."""
-        return Obj(self, "background", label)
+        sky = Obj(self, "background", label)
+        sky.last["BG_WIND_STRENGTH"] = .5 + OFF  # .5 is what it takes without a key
+        return sky
 
     def particles(self, preset, label="", parent=None, size=1, **changes):
         """A preset from Mine-imator's Particles folder. Key spawn=True to start, spawn=False to stop, clear=True to remove.

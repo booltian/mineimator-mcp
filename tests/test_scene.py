@@ -1949,6 +1949,9 @@ def test_wind():
     assert not said(bg_wind_speed=.9, bg_wind_direction=-90), "at a cut nobody sees it"
     first, f1, ease = dict(bg_wind_strength=0), 36, "linear"
     assert not said(bg_wind_speed=.9), "nor in a calm"
+    p = Project("wind")
+    sky = p.sky().key(0).key(5, bg_wind_strength=.3).key(9, bg_sky_time=5).key(19, bg_wind_strength=0)
+    assert [k["BG_WIND_STRENGTH"] for k in sky.d["keyframes"].values()] == [p.data["background"]["wind_strength"], .301, .301, 0] and p.data["background"]["wind_strength"] == .501, "never the number of a wind_influence"
 
 
 if __name__ == "__main__":
