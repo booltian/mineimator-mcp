@@ -15,7 +15,7 @@ or keyboard**: a hidden copy runs on a second Windows desktop and closes itself 
 Want whole films, with stories and acting? Add the skill: [mineimator-films](https://github.com/booltian/mineimator-films).
 
 ## What you need
-- Windows 10 or 11. Any screen size and Windows scaling should do: tried on 1920x1080 at 100%, the rest (125 to 200%, a small laptop screen) only imitated on that PC. If yours doesn't work, please tell on the [issues page](https://github.com/booltian/mineimator-mcp/issues)
+- Windows 10 or 11. Any screen size and Windows scaling should do: tried on 1920x1080 at 100%, the rest (125 to 200%, a small laptop screen) only imitated on that PC. If yours doesn't work, please say so on the [issues page](https://github.com/booltian/mineimator-mcp/issues)
 - Mine-imator **2.0.2 Continuation Build** ([mbandersmc on GitHub](https://github.com/mbandersmc/Mine-imator-2.0.2-Continuation-Build/releases/tag/1.0.14)), started once by hand. Tested with build 1.0.14; the free version is enough
 - [uv](https://docs.astral.sh/uv/) and ffmpeg: `winget install astral-sh.uv` and `winget install Gyan.FFmpeg`, then open a new terminal
 - Only for Minecraft's own houses, villages and sounds: Minecraft Java Edition, started once
@@ -23,7 +23,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx --from https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.0.zip mineimator-mcp
+claude mcp add mineimator -- uvx --from https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.1.zip mineimator-mcp
 ```
 Other clients:
 ```json
@@ -31,7 +31,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["--from", "https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.0.zip", "mineimator-mcp"],
+      "args": ["--from", "https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.1.zip", "mineimator-mcp"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
