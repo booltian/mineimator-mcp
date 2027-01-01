@@ -26,7 +26,7 @@ W, A, S, D to move, E / Q up and down, Z / C roll, X undo the roll, R reset, V l
 - **Workbench** (crafting table, top left): adds things: characters, blocks, items, scenery, text, shapes, lights, cameras, particles, sound.
 - **Timeline** (bottom): one row per object, diamonds are keyframes. Open the arrow by a mob to reach its body parts.
 - **Properties** (right): project size and frame rate, render settings, library, sky and ground, files.
-- **View box** (top left of the view): "Work camera" is your free view; pick a camera to see the film.
+- **View box** (top left of the view): "Work camera" is your free view; pick a camera to see the film, or "Active camera" if there are several.
 
 ## Making a move by hand
 1. Pick the object or body part in the timeline.

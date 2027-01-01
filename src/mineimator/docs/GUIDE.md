@@ -2,7 +2,7 @@
 
 Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
 2026-12-26 and 27. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
-(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py`, `tests/stiff_reel.py`, `tests/wind_reel.py`, `tests/item_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py`, `tests/stiff_reel.py`, `tests/wind_reel.py`, `tests/item_reel.py`, `tests/mobcam_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
 which are the `.py` files named below.
 
 ## Start
@@ -387,6 +387,26 @@ act(zombie, back, "fall")                             # he flies only when the c
 
 - Circle round a point (R17): `cam.orbit(f0, point, 90, 180).orbit(f1, point, 90, 450)`: distance, then angle (180 is in front). It must turn the camera as well as move it, which `orbit` does.
 
+#### A camera that rides along (`tests/mobcam_reel.py`)
+```python
+plain = p.camera()                                    # first: it films whenever the others are off
+ride = p.camera("ride", horse).key(0, "instant", visible=False)
+ride.key(100, "instant", visible=True).look(100, (-9, -58, 62), (-3, 40, 26))   # from here the picture is its own
+ride.key(180, "instant", visible=False)               # and here the plain camera is back
+```
+- It hangs on a mob, a body part (`zombie["head"]`), a boat or a folder, also a folder in a folder. `look` then counts from there: +Y is ahead of the mob, -X its right. One key is enough. It moves in the same frame as the mob, not one later.
+- **On the mob as a whole the picture is steady**, also at a gallop and over a jump. This is right for nearly every shot: over the shoulder `look(f, (-13, -36, 38), (-2, 60, 20))`, behind a rider as above.
+- On its body or head the picture sways as it does. A walker's head nods about 3 degrees and turns 5, to and fro: good for two or three seconds through someone's eyes. Running it is twice as much. Not on the body of a galloping horse.
+- **Through its eyes**: `p.camera("eyes", zombie["head"]).look(f, (0, 0, 4), (0, 40, -4))` with `cam_fov=70`, as in the game. Arms show when they point forwards (`rot_x=-88`), so does a sword in the hand (arm at `rot_x=-62`). The heads of Steve, zombie and creeper do not show from inside. Those of a skeleton or enderman, a villager's nose, hair and faces with depth do: start at (0, 6, 4) for them. Without the sway: the same height on the whole mob, `look(f, (0, 0, 28), (0, 40, 20))`.
+- **Circle round someone who walks**: `p.camera("round", steve).set(inherit={"rotation": False}).orbit(f0, (0, 0, 19), 74, 60).orbit(f1, (0, 0, 19), 74, 190)`. The circle does not turn with the mob, so `orbit` refuses a camera that does.
+- **It goes along but keeps its side when the mob turns or leans**: hang it in a folder that does not turn, `p.camera("side", p.folder("still", steve).set(inherit={"rotation": False}))`. Setting this on the camera alone is not enough: its view stays, but its place still swings round with the mob.
+- **Which camera films**: of all that are visible, the one made last. One on a mob goes off when the mob is hidden. If none is visible the film shows the free view; `check` says so.
+- A horse leans in a bend and tilts the picture with it, 12 degrees in a tight one. Make the bend wide, or use the folder above.
+- Let a walk start about 12 frames before the cut: the first step is a small jolt.
+- Words that stay in the picture: `p.text("...", parent=cam)` a few units before the lens, with `rot_z=180`. They do not shake along with `cam_shake`.
+- Lens, shake and blurred background work as on any camera. `impact` does not: cut to the plain camera before the blow. Do not hang a camera on something stretched in one direction only, the picture gets skewed.
+- `check` works out where such a camera really is. On something that goes along a path, or on a part of a boat or another model, it cannot and says so; look at a preview there.
+
 ### Camera effects (R6 to R10)
 | Look | Values |
 |---|---|
@@ -509,6 +529,5 @@ The fifth value of a project: `Project("My film", 1920, 1080, 24, "balanced")`. 
 - The program's log fills with "invalid type String" warnings during export. Cause not found; no visible harm.
 
 ## Not tested yet
-Bedrock worlds, GeckoLib animations, lens dirt, attaching the
-camera to a mob or to nested folders, freezing or attracting particles, the `extreme` preset, the other special blocks and particle presets.
+Bedrock worlds, GeckoLib animations, lens dirt, freezing or attracting particles, the `extreme` preset, the other special blocks and particle presets.
 Add a shot to a feature reel before using one in a film.
