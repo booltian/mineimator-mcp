@@ -1497,6 +1497,7 @@ def test_server():
     got = [json.loads(line) for line in r.stdout.splitlines()]
     assert [g.get("id") for g in got] == [1, 2, 3, None] and "error" in got[2] and got[3]["error"]["code"] == -32700, r.stdout + r.stderr
     assert {t["name"] for t in got[1]["result"]["tools"]} == {"doctor", "guide", "catalog", "projects", "build", "check", "preview", "render", "status", "stop"}
+    assert {t["name"] for t in got[1]["result"]["tools"] if not t["annotations"]["readOnlyHint"]} == {"build", "preview", "render", "stop"}, "programs may run what only reads without asking"
 
 
 def test_strider_seat():

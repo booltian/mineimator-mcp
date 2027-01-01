@@ -286,22 +286,23 @@ def stop():
 S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 NAME = {**S, "description": "Name of the project, as `build` and `projects` give it"}
 TOOLS = {  # function: what it does, its inputs, which are required
-    doctor: ("Is everything here that is needed (Mine-imator, its interface scale, ffmpeg, work folder)? Call it first on a new computer or when something fails.", {}, []),
-    guide: ("How to write scenes: the tested values for posing, walking, camera, light, faces, worlds, particles and sound. Without `topic`: a first scene and the list of topics.",
-            {"topic": {**S, "description": "A word such as 'posing', 'camera' or 'villager', or 'all'"}}, []),
+    doctor: ("Look whether everything needed is here: Windows, Mine-imator, its interface scale and unpacked files, ffmpeg, the work folder, and Minecraft Java as an extra. Returns a line for each, OK, MISSING (with what is wrong) or optional, and then how many things to fix. Installs and changes nothing. Call it first on a new computer or when something fails; mistakes in a scene are found by `check`.", {}, []),
+    guide: ("Read how to write scenes: the tested values for posing, walking, camera, light, faces, worlds, particles and sound. Returns Markdown: without `topic` a first scene and the list of topics, with one every chapter about it, or an error with the list if there is none. Changes nothing. Call it before writing a scene; the names of mobs, blocks and items are in `catalog`.",
+            {"topic": {**S, "description": "A word such as 'posing', 'camera' or 'villager', or 'all' for the whole guide, which is long"}}, []),
     catalog: ("Look up the names a scene can use: mobs, blocks, special blocks, items, particle effects, scenery or Minecraft's own sounds. Returns the names that contain `search`, at most 400, or an error if there are none. An exact name, or the only one found, also gives the settings of a mob or block, and the body parts of a mob or special block. Changes nothing. How to use the names in a scene is in `guide`.",
               {"kind": {**S, "enum": ["mob", "block", "special", "item", "particles", "scenery", "sound"], "description": "special: things with a shape of their own, such as a chest, a boat or a sign. scenery: buildings and landscapes that come with Mine-imator"}, "search": {**S, "description": "Part of the name, such as 'camel' or 'villager'; without it, all names"}}, ["kind"]),
-    projects: ("List the Mine-imator projects with size, length and date.", {}, []),
-    build: ("Run a scene script, which writes its Mine-imator project. Give `script` (a file in scenes/, or a full path) with optional `args`, or `code` for a quick test. Overwrites that project.",
+    projects: ("List the projects in Mine-imator's `Projects` folder, also those made by hand in the program. Returns a line for each, the last saved first: its name, the size of the picture, the last keyframe with its time in seconds, and when it was saved; or 'no projects yet'. Changes nothing. Call it for the exact name that `check`, `preview` and `render` need, or before `build`, which overwrites a project of the same name. `check` says what is in a project.", {}, []),
+    build: ("Run a scene script, which writes its Mine-imator project. Give either `script` (a file in scenes/, or a full path) with optional `args`, or `code` for a quick test, not both. Returns what the script printed and where the project was saved, or its error. Overwrites a project of the same name without asking, with all changes made by hand in the program. The script runs like any program on this computer, for 5 minutes at most. Then call `check`.",
             {"script": S, "args": {**S, "description": "Space-separated, for example '1920 1080'"}, "code": {**S, "description": "Python, starting with: from mineimator import B, Project"}}, []),
     check: ("Find mistakes in a built project without rendering it, usually in a few seconds. Returns every shot with its frames, length and who is in it, then up to 40 problems with their frames: mobs inside blocks or floating over a path, hands inside the own head, limbs that drift, sounds that clip or go on too long, missing textures, a camera inside a mob or under the ground. Changes nothing. Call it after `build` and before `preview`, which shows the real picture; for trouble with the installation there is `doctor`.", {"project": NAME}, ["project"]),
-    preview: ("See frames of a project as one picture; without `frames`, the middle of every shot. Everything from the first to the last of them is rendered: more frames inside that stretch are instant until the project is rebuilt, and with `high` keep them within about 40 frames.",
+    preview: ("See frames of a project as one JPEG with the frame numbers on it; without `frames`, the middle of every shot (from one cut of the camera to the next), 20 at most. Changes nothing in the project. Waits until the picture is there: about 45 s longer when the hidden Mine-imator has to start first. For a film there is `render`. Everything from the first to the last of them is rendered: more frames inside that stretch are instant until the project is rebuilt, and with `high` keep them within about 40 frames.",
               {"project": NAME, "frames": {"type": "array", "items": I, "minItems": 1, "maxItems": 20}, "high": {**B, "description": "With real shadows and light; slower"}}, ["project"]),
-    render: ("Render a project to an MP4 with sound, in the background. Never overwrites a file. First with `draft` for the user's notes; in full quality only when they are happy with it.",
+    render: ("Render a project to an MP4 with sound, in the background. The picture has the size the scene gave the project, such as 1920x1080 or 1080x1920; `projects` shows it. It always has 24 frames a second. Never overwrites a file. First with `draft` for the user's notes; in full quality only when they are happy with it.",
              {"project": NAME, "out": {**S, "description": "New file name; lands in scenes/"}, "first": {**I, "description": "Only from this frame"}, "last": {**I, "description": "up to and including this one"}, "draft": {**B, "description": "Small (960 on the long side) and with plain light, but with all sound: a film of 30 s takes about a minute. Show the user this one first"}}, ["project", "out"]),
     status: ("Report how far the films started with `render` are. Returns a line for each of the last 10: the file, and whether it is waiting, rendering (in percent), done (with its loudest sound and any black or frozen parts), stopped or failed (with the reason); then whether the hidden Mine-imator is open. Answers at once, or with `wait` when all are finished or the time is up. Changes nothing; `stop` ends them. Previews are not in it.", {"wait": {**I, "description": "Wait up to this many seconds (100 at most) for them to finish"}}, []),
-    stop: ("Stop all renders and close the hidden Mine-imator.", {}, []),
+    stop: ("Stop all renders and previews and close the hidden Mine-imator. What is not finished is lost and has to be started again; finished films stay, and a Mine-imator that the user opened is not touched. Returns how many were stopped. The next `preview` or `render` starts the hidden one again.", {}, []),
 }
+READS = doctor, guide, catalog, projects, check, status
 BY_NAME = {f.__name__: f for f in TOOLS}
 lock = threading.Lock()
 
@@ -342,7 +343,8 @@ def main():
         elif method == "ping":
             send({"id": i, "result": {}})
         elif method == "tools/list":
-            send({"id": i, "result": {"tools": [{"name": f.__name__, "description": d, "inputSchema": {"type": "object", "properties": p, "required": r}} for f, (d, p, r) in TOOLS.items()]}})
+            send({"id": i, "result": {"tools": [{"name": f.__name__, "description": d, "inputSchema": {"type": "object", "properties": p, "required": r},
+                                                    "annotations": {"readOnlyHint": f in READS, "destructiveHint": f in (build, stop), "openWorldHint": f is build}} for f, (d, p, r) in TOOLS.items()]}})
         elif method == "tools/call" and params.get("name") in BY_NAME:
             threading.Thread(target=call, args=(i, params["name"], params.get("arguments") or {}), daemon=True).start()
         else:

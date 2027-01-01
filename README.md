@@ -57,13 +57,13 @@ To update, put the newest number from [PyPI](https://pypi.org/project/mineimator
 | `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall or floats over a path, hands inside the own head, missing textures, limbs that drift, sounds that clip or go on for long, a camera inside a mob |
 | `preview` | Chosen frames, or the middle of every shot, as one picture. It renders everything between the first and the last one, so with `high` keep them close together |
 | `render`, `status`, `stop` | MP4 with sound in the background, with `draft` a small quick one for notes first; a finished film is checked for loudness, black and frozen parts |
-| `projects` | Lists the Mine-imator projects |
+| `projects` | Lists the Mine-imator projects: name, picture size, length, when they were saved |
 
 ## A scene
 ```python
 from mineimator import B, Project, walk                   # B = 16 units = one block
 
-p = Project("Hello", 1920, 1080, 24)
+p = Project("Hello", 1920, 1080, 24)                      # width, height, frames per second
 p.block("grass_block", (-8, -8, -1), (16, 16, 1))
 z = p.char("zombie").at(-2 * B, 0, 0, rot_z=90)           # two blocks left of the middle, facing right
 end = walk(z, 0, (0, 0))                                  # walks to the middle; end is the frame when it stands there
