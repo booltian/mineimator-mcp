@@ -51,7 +51,7 @@ def track(ks, name, n, default=0.0):
         out[:ks[0][0]] = ks[0][1].get(name, default)
         for (a, u), (b, v) in zip(ks, [*ks[1:], (max(n, ks[-1][0] + 1), ks[-1][1])]):
             from_ = u.get(name, default)
-            out[a:b] = (from_ + (v.get(name, default) - from_) * _ease(u["TRANSITION"], (np.arange(a, b) - a) / (b - a)))[:max(0, n - a)]
+            out[a:b] = (from_ + (v.get(name, default) - from_) * _ease(u.get("TRANSITION", "linear"), (np.arange(a, b) - a) / (b - a)))[:max(0, n - a)]
     return out
 
 
@@ -80,7 +80,7 @@ def stand(p, d, n):
         return turn, at + turn @ (0, 0, body_of(mob)[1][d["model_part_name"]].get("bend", {}).get("offset", 0)) * size[:, None], size
     turn, at, size = stand(p, lines.get(d["parent"]), n)
     ks = keys(d)  # shortcut: what goes along a path (path_obj) does not feel that movement
-    return turn @ _turns(ks, n), at + np.einsum("fij,fj->fi", turn, _spots(ks, n)) * size[:, None], size * track(ks, "SCA_Z", n, 1)
+    return turn @ _turns(ks, n) if d.get("inherit", {}).get("rotation", True) else _turns(ks, n), at + np.einsum("fij,fj->fi", turn, _spots(ks, n)) * size[:, None], size * track(ks, "SCA_Z", n, 1)
 
 
 def places(mob, n, parts=None):

@@ -206,12 +206,13 @@ def forward(ks, f):
     return math.sin(z) * math.cos(x), math.cos(z) * math.cos(x), -math.sin(x)
 
 
-def eye(ks, f):
-    at, look = [value(ks, f, k) for k in ("POS_X", "POS_Y", "POS_Z")], forward(ks, f)
+def eye(ks, f, ride=None):
+    """Where a camera is and where it looks. ride: for one that hangs on something, its turn and place in every frame, from stand()."""
+    at, look = [value(ks, f, k) for k in ("POS_X", "POS_Y", "POS_Z")] if ride is None else ride[1][f], forward(ks, f)
     if value(ks, f, "CAM_ROTATE", False):
         far = value(ks, f, "CAM_ROTATE_DISTANCE", 0)
-        at = [p - far * d for p, d in zip(at, look)]
-    return at, look
+        at = [p - far * d for p, d in zip(at, look)]  # the circle is the scene's, whatever it hangs on
+    return at, look if ride is None else ride[0][f][:, 1]
 
 
 def project(d):
@@ -219,20 +220,15 @@ def project(d):
     lines, fps = d["timelines"], d["project"]["tempo"]
     by, problems = {t["id"]: t for t in lines}, []
     every = {t["id"]: keys(t) for t in lines}
-    cams = [t for t in lines if t["type"] == "camera" and every[t["id"]]]
-    cam = next((t for t in cams if t["id"] == d["project"].get("view_main_camera")), cams[0] if cams else None)
-    if not cam:
+    cams = [t for t in lines if t["type"] == "camera"]
+    if not any(every[t["id"]] for t in cams):
         return [], ["there is no camera with keys: the film would show the free view"]
-    ck = every[cam["id"]]
-    shots, end = cuts(ck), ck[-1][0]
-    if len(ck) == 1:  # a camera that never moves films until the last thing has happened
-        end = max(ks[-1][0] for t in lines if t["type"] != "audio" and (ks := every[t["id"]]))
-        shots = [(ck[0][0], end)]
-    late = max(((ks[-1][0], t["name"]) for t in lines if t["type"] != "audio" and (ks := every[t["id"]])), default=(0, ""))
-    if len(ck) > 1 and late[0] > end + fps:
-        problems.append(f"the film runs on to frame {late[0]}, {(late[0] - end) / fps:.1f} s after the camera's last key, because of {late[1]}")
-    if ck[0][0] > 0:
-        problems.append(f"the camera's first key is at frame {ck[0][0]}, not 0")
+
+    def chain(t):
+        """A row and all that it hangs on."""
+        while t:
+            yield t
+            t = by.get(t["parent"])
 
     def place(t, f):
         at = [0, 0, 0]
@@ -242,17 +238,42 @@ def project(d):
         return at
 
     def seen(t, f):
-        while t:
+        for t in chain(t):
             if value(every[t["id"]], f, "VISIBLE", True) is False or t.get("hide"):
                 return False
-            t = by.get(t["parent"])
+            if not t.get("inherit", {}).get("visibility", True):
+                break
         return True
+
+    late = max(((ks[-1][0], t["name"]) for t in lines if t["type"] != "audio" and (ks := every[t["id"]])), default=(0, ""))
+    end = max(ks[-1][0] for t in cams if (ks := every[t["id"]]))
+    films = lambda f: next((t for t in reversed(cams) if seen(t, f)), None)  # of all that are visible the one made last
+    last = films(end)
+    if not last or len(every[last["id"]]) < 2 or last["parent"] in by:  # a camera that never moves, or rides on something, films until the last thing has happened, and so does none at all
+        end = late[0]
+    if late[0] > end + fps:
+        problems.append(f"the film runs on to frame {late[0]}, {(late[0] - end) / fps:.1f} s after the camera's last key, because of {late[1]}")
+    film = [films(f) for f in range(end + 1)]
+    new = {t["id"]: {a for a, _ in cuts(every[t["id"]])[1:]} for t in cams}
+    starts = [f for f, t in enumerate(film) if f == 0 or t is not film[f - 1] or t and f in new[t["id"]]]
+    shots = [(a, b - 1) for a, b in zip(starts, [*starts[1:], end + 1])]
+    if film[0] and (first := every[film[0]["id"]]) and first[0][0] > 0:
+        problems.append(f"the camera's first key is at frame {first[0][0]}, not 0")
+    rides, lost = {}, set()
+    for t in cams:
+        if t["parent"] in by and t in film:
+            if any(x["type"] == "bodypart" and by[x["part_of"]]["type"] != "char" or any(v.get(k) for _, v in every[x["id"]] for k in ("PATH_OBJ", "IK_TARGET")) for x in chain(t)):
+                lost.add(t["id"])  # shortcut: stand() knows neither paths, limbs that reach nor the parts of other models; teach it when films often hang cameras there
+            else:
+                from .wear import stand  # here, because wear needs this file
+                rides[t["id"]] = stand(SimpleNamespace(data=d, files={}), t, end + 1)
     mobs = [t for t in lines if t["type"] == "char"]
     wide = d["project"]["video_width"] / d["project"]["video_height"]
 
     def aim(m, f):
         """Where the mob is for the camera: (the way to it, how deep in the picture, is it in the picture)."""
-        at, (fx, fy, fz) = eye(ck, f)
+        ck = every[film[f]["id"]]
+        at, (fx, fy, fz) = eye(ck, f, rides.get(film[f]["id"]))
         flat = math.hypot(fx, fy) or 1e-9
         right, up = (fy / flat, -fx / flat, 0), (-fx * fz / flat, -fy * fz / flat, flat)
         tan = math.tan(math.radians(value(ck, f, "CAM_FOV", 45)) / 2)
@@ -263,13 +284,20 @@ def project(d):
     out = []
     for a, b in shots:
         mid, names = (a + b) // 2, []
-        at = eye(ck, mid)[0]
+        cam = film[mid]
+        if not cam or cam["id"] in lost:
+            out.append((a, b, ["not worked out, the camera rides on a path or a model"] if cam else []))
+            if not cam:
+                problems.append(f"frames {a}-{b}: no camera is visible: the film shows the free view")
+            continue
+        at = eye(every[cam["id"]], mid, rides.get(cam["id"]))[0]
         for m in mobs:
             if not seen(m, mid):
                 continue
             v, deep, inside = aim(m, mid)
             if deep < 4 and math.hypot(v[0], v[1]) < 8 and abs(v[2]) < 20:
-                problems.append(f"frame {mid}: the camera is inside {m['name']}")
+                if m not in chain(cam):  # it looks through his eyes
+                    problems.append(f"frame {mid}: the camera is inside {m['name']}")
             elif inside:
                 names.append((deep, m["name"]))
         names = [n for _, n in sorted(names)]
@@ -292,7 +320,7 @@ def project(d):
             if b - a > DRIFT * fps and turn > MIXED and u.get("TRANSITION") != "instant" and seen(by[t["part_of"]], (a + b) // 2):
                 problems.append(f"frames {a}-{b}: {owner}'s {t['model_part_name']} drifts {turn:.0f} degrees over {(b - a) / fps:.1f} s; repeat the pose with key({b} - a few frames)")
 
-    starts = {a for a, _ in shots} | {b for (_, u), (b, _) in zip(ck, ck[1:]) if u.get("TRANSITION") == "instant"}  # a cut may also be keyed only where a shot begins
+    starts = {a for a, _ in shots} | {b for t in cams for (_, u), (b, _) in zip(every[t["id"]], every[t["id"]][1:]) if u.get("TRANSITION") == "instant" and b <= end and film[b] is t}  # a cut may also be keyed only where a shot begins
     for t in lines:
         for (a, u), (b, v) in zip(every[t["id"]], every[t["id"]][1:]) if t["type"] == "background" else ():
             instant, blows = u.get("TRANSITION") == "instant", [w.get("BG_WIND", True) and w.get("BG_WIND_STRENGTH", .5) for w in (u, v)]

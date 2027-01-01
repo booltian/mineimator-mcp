@@ -205,6 +205,8 @@ class Obj:
 
     def orbit(self, frame, point, distance, angle, height=15, ease="linear", **values):
         """Camera move on a circle round a point: angle 0 stands behind it (-Y), 180 in front; height is in degrees."""
+        if self.d["parent"] != "root" and self.d.get("inherit", {}).get("rotation", True):
+            raise ValueError("the circle does not turn with what the camera hangs on, so it would look past the point: p.camera(parent=...).set(inherit={\"rotation\": False}) first")
         x, y, z = point
         return self.key(frame, ease, pos_x=x, pos_y=y, pos_z=z, rot_x=height, rot_y=0, rot_z=angle, cam_rotate=True,
                         cam_rotate_distance=distance, cam_rotate_angle_xy=angle, cam_rotate_angle_z=height, **values)
@@ -523,10 +525,13 @@ class Project:
         o.last["TEXT"] = words
         return o
 
-    def camera(self, label="camera"):
-        """The film camera. Cut with ease="instant" on the last key of a shot."""
-        o = Obj(self, "camera", label)
-        self.data["project"]["view_main_camera"] = o.id
+    def camera(self, label="camera", parent=None):
+        """The film camera. Cut with ease="instant" on the last key of a shot.
+
+        parent: a mob, body part or folder it rides on; look() then counts from there, in its directions. Of several cameras the one made last films, for as long as it is visible: make the plain one first.
+        """
+        o = Obj(self, "camera", label, parent)
+        self.data["project"].setdefault("view_main_camera", o.id)
         return o
 
     def light(self, label="light", spot=False, parent=None):
@@ -541,6 +546,8 @@ class Project:
         fighters: the folder both of them are in, and nothing else. For these frames it is lifted into the empty sky, with the camera, so the set is gone. The camera needs a key before `frame`, and stands still from there. push=.2: over the lines it glides a fifth of the way to the blow.
         """
         from .check import _turn, eye  # here, because check needs the config only
+        if cam.d["parent"] != "root":
+            raise ValueError("the flash needs a camera that hangs on nothing: cut to p.camera() before the blow")
         old, over = {k: cam.last.get(k, v) for k, v in dict(POS_X=0, POS_Y=0, POS_Z=0, CAM_COLOR_CORRECTION=False, CAM_CONTRAST=0, CAM_BRIGHTNESS=0, CAM_SATURATION=1).items()}, frame + white + lines
         for o in (cam, fighters):
             o.key(frame - 1, "instant")

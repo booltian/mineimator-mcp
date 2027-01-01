@@ -1993,6 +1993,48 @@ def test_item_pictures():
         assert len(hands.pixels) == 16 * 16 - 13 * 13, "two hands measure the first picture of a sheet, not the whole strip"
 
 
+def test_camera_rides():
+    p = Project("ride along")
+    plain = p.camera().look(0, (0, -400, 100), (0, 0, 20), "instant")
+    horse = p.char("horse").at(-100, 0, 0, rot_z=90, sca_x=2, sca_y=2, sca_z=2, ease="linear").key(60, pos_x=-40)  # twice its size, and it faces +X
+    steve = p.char("human").at(0, 300, 0, rot_z=180)
+    cam = p.camera("ride", horse).key(0, "instant", visible=False).key(20, "instant", visible=True).look(20, (0, -30, 20), (0, 30, 20)).key(40, "instant", visible=False)
+
+    def sight(c, f):
+        turn, at, size = stand(p, c.d, 61)
+        return [np.round(v, 3).tolist() for v in check.eye(keys(c.d), f, (turn, at, size))]
+    assert sight(cam, 30) == [[-130, 0, 40], [1, 0, 0]], "it is behind the horse, in its size, and looks the way the horse does"
+    shots, problems = check.project(p.data)
+    assert ([s[:2] for s in shots], problems) == ([(0, 19), (20, 39), (40, 60)], []), "the last one made films as long as it is visible"
+    assert shots[1][2] == ["horse"], "from behind only the horse is in the picture"
+
+    cam.set(inherit={"rotation": False})
+    assert sight(cam, 30) == [[-130, 0, 40], [0, 1, 0]], "its place still swings round with the horse, its view does not"
+    side = p.camera("side", p.folder("still", horse).set(inherit={"rotation": False})).key(0, "instant", visible=False).look(20, (0, -30, 20), (0, 30, 20))
+    assert sight(side, 30) == [[-70, -60, 40], [0, 1, 0]], "in a folder that does not turn it keeps its side"
+    circle = p.camera("circle", horse).set(inherit={"rotation": False}).key(0, "instant", visible=False).orbit(20, (0, 0, 10), 50, 0, 0)
+    assert sight(circle, 20) == [[-80, -50, 20], [0, 1, 0]], "the circle keeps its size"
+    eyes = p.camera("eyes", steve["head"]).look(0, (0, 0, 4), (0, 40, 4))
+    shots, problems = check.project(p.data)
+    assert [s[:2] for s in shots] == [(0, 60)] and not problems, "the one who looks is no obstacle"
+
+    def refused(words, do):
+        try:
+            do()
+        except ValueError as e:
+            assert words in str(e), e
+        else:
+            raise AssertionError(words)
+    refused("inherit", lambda: eyes.orbit(10, (0, 0, 0), 50, 0))
+    refused("hangs on nothing", lambda: p.impact(eyes, p.folder("fighters"), 10, (0, 0, 0)))
+
+    steve.key(50, "instant", visible=False)
+    plain.key(50, "instant", visible=False)
+    assert any("50-60: no camera is visible" in t for t in check.project(p.data)[1]), "a hidden mob takes its camera along"
+    way = p.camera("way", p.folder("cart").key(0, path_obj=plain.id))
+    assert check.project(p.data)[0][0][2] == ["not worked out, the camera rides on a path or a model"], way.d["name"]
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tempfile.tempdir:  # all folders the tests make go in here, and go with it
         for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some
