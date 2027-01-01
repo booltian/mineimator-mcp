@@ -153,12 +153,14 @@ def main():
     for m, side in ((-1, "right"), (1, "left")):
         rower[f"{side}_leg"].key(0, rot_x=-81, rot_z=m * 18)
         oar, forwards = boat[f"{side}_paddle"], [float(v) for v in _turn(0, m * -45, m * -30).T @ (0, 5, 0)]
-        swing = lambda t, much, late=0: much * math.sin(84 * t * math.tau / 21 + late)
-        oar.curve(first, first + 84, lambda t, m=m, at=forwards: dict(zip(("pos_x", "pos_y", "pos_z"), at), rot_y=swing(t, 12), rot_z=m * swing(t, 24, 1)))
+        swing = lambda t, much, late=0: much * math.sin(84 * t * math.tau / 21 - late)  # late=1 is the game's: both dip, pull back through the water and lift. Ahead instead of late, he rows backwards
+        oar.curve(first, first + 84, lambda t, m=m, at=forwards: dict(zip(("pos_x", "pos_y", "pos_z"), at), rot_y=-m * swing(t, 12), rot_z=m * swing(t, 24, 1)))
+        blade = np.array([_turn(0, m * -45, m * -30) @ _turn(0, -m * swing(s / 84, 12), m * swing(s / 84, 24, 1)) @ (m * 12, 0, 0) for s in range(22)])
+        assert np.diff(blade[:, 1]) @ (blade[:-1, 2] < blade[:, 2].mean()) < -5, "the blade has to go back while it is in the water"
         rower[f"{side}_arm"].key(0, ik_target=p.folder("handle", oar).at(-m * 4, 0, 0))
     for i in range(4):
-        p.sound(f"minecraft:entity/boat/paddle_water{i + 1}", first + 5 + 21 * i, .5)
-    rower["body"].curve(first, first + 84, lambda t: dict(rot_x=swing(t, 4)))
+        p.sound(f"minecraft:entity/boat/paddle_water{i + 1}", first + 3 + 21 * i, .5)
+    rower["body"].curve(first, first + 84, lambda t: dict(rot_x=swing(t, 4, 1)))
     cam, a, b = shot("On the boat", 84, boat)
     cam.look(a, (17, 36, 27), (0, -2, 13))
     off(cam)
