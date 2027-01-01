@@ -1,4 +1,5 @@
 # mineimator-mcp
+<!-- mcp-name: io.github.booltian/mineimator-mcp -->
 
 An MCP server that lets Claude (or any other MCP client) make Minecraft animations in [Mine-imator](https://www.mineimator.com/):
 write a scene in Python, check it, look at frames, render an MP4 with sound. **Mine-imator does not have to be open and never takes your screen, mouse
@@ -7,10 +8,10 @@ or keyboard**: a hidden copy runs on a second Windows desktop and closes itself 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 > Made by [booltian](https://github.com/booltian), who is responsible for it. Contact: [booltian.projects@proton.me](mailto:booltian.projects@proton.me). Bugs: the [issues page](https://github.com/booltian/mineimator-mcp/issues).
 
-![A rider gallops through a village and past the camera, a purple creature stops a charging one with one straight arm and looks bored, a piglin slams both fists on the path and gets an uppercut from Steve](docs/moves.webp)
+![A rider gallops through a village and past the camera, a purple creature stops a charging one with one straight arm and looks bored, a piglin slams both fists on the path and gets an uppercut from Steve](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/moves.webp)
 *Eight seconds out of three films made with it, here without their sound: a gallop through a village of Minecraft's own houses, two home-made characters that try out costumes and a different style, and a fight*
 
-![Four frames of a film made with it](docs/frames.jpg)
+![Four frames of a film made with it](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/frames.jpg)
 
 Want whole films, with stories and acting? Add the skill: [mineimator-films](https://github.com/booltian/mineimator-films).
 
@@ -23,7 +24,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx --from https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.1.zip mineimator-mcp
+claude mcp add mineimator -- uvx mineimator-mcp@1.34.2
 ```
 Other clients:
 ```json
@@ -31,7 +32,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["--from", "https://github.com/booltian/mineimator-mcp/archive/refs/tags/v1.34.1.zip", "mineimator-mcp"],
+      "args": ["mineimator-mcp@1.34.2"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
@@ -42,7 +43,7 @@ Both settings can be left out. `MINEIMATOR_WORK` is your work folder (default: w
 
 Then say: "call doctor". If everything is there, say what you want to see, for example: "make a film of 5 seconds: Steve walks up to a chicken and waves, and the chicken hops away".
 
-To update, put a newer tag from the [tags page](https://github.com/booltian/mineimator-mcp/tags) in place of the one above (in Claude Code run `claude mcp remove mineimator` first). If you use the skill, update its plugin instead.
+To update, put the newest number from the [releases page](https://github.com/booltian/mineimator-mcp/releases) in place of the one above (in Claude Code run `claude mcp remove mineimator` first). If you use the skill, update its plugin instead.
 
 ## Tools
 | Tool | What it does |
@@ -68,32 +69,32 @@ z["head"].key(end).key(end + 8, rot_z=-70).key(end + 18)  # then it turns its he
 p.camera().look(0, (1.2 * B, 4 * B, 1.8 * B), (0, 0, B))  # stands here, looks there
 p.save()
 ```
-Save it as `scenes/hello.py` and say "build hello.py and show me a preview". The result is a normal project, `Projects\Hello\Hello.miproject` in Mine-imator's folder: open it there and go on by hand if you like. The whole guide: [GUIDE.md](src/mineimator/docs/GUIDE.md).
+Save it as `scenes/hello.py` and say "build hello.py and show me a preview". The result is a normal project, `Projects\Hello\Hello.miproject` in Mine-imator's folder: open it there and go on by hand if you like. The whole guide: [GUIDE.md](https://github.com/booltian/mineimator-mcp/blob/main/src/mineimator/docs/GUIDE.md).
 Real Java worlds and villages: `mineimator.world_map` and `mineimator.structures`.
 
-**Mods, texture packs, skins, your own world, downloaded buildings, models from Blockbench, shapes from Blender:** [MODS.md](src/mineimator/docs/MODS.md) says how, with what works and what doesn't.
+**Mods, texture packs, skins, your own world, downloaded buildings, models from Blockbench, shapes from Blender:** [MODS.md](https://github.com/booltian/mineimator-mcp/blob/main/src/mineimator/docs/MODS.md) says how, with what works and what doesn't.
 
-![Six test shots: mod blocks, a mob model that acts, a poster and a font, a skin, a world with mod blocks, building files](docs/mods.jpg)
+![Six test shots: mod blocks, a mob model that acts, a poster and a font, a skin, a world with mod blocks, building files](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/mods.jpg)
 
 **Faces:** `PaintedFace(mob).pose(24, "scared")` gives almost every mob a face that feels and blinks, each with eyes of its own design. `depth=True` sinks eyes and mouth into the head and gives it lids. `.voice(40, "minecraft:mob/cow/say1")` opens the mouth as far as the sound is loud, `.say(40, "Who is there?")` makes mouth shapes for words. Animals keep their snout and get a jaw.
 
-![Twenty-five mobs, each with a face of its own](docs/mob-faces.jpg)
+![Twenty-five mobs, each with a face of its own](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/mob-faces.jpg)
 
 Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 feelings:
 
-![Seven of the eight styles of painted faces with ten feelings each](docs/faces.jpg)
+![Seven of the eight styles of painted faces with ten feelings each](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/faces.jpg)
 
 **Hands and moves:** `Hands(steve)` cuts the end of the arms into four fingers and a thumb that point, make a fist and hold a sword. `walk(steve, 0, (0, 160))` and `run` bend the knees and keep the feet on the ground, and `act(steve, 90, "punch", at=zombie)` lands on its frame: thirteen moves, from a hook to getting up again. Calm acting too: `act(steve, 24, "wave")`, also think, shrug, cheer, dance, carry, sit, sleep, open a chest and more, and `climb(steve, 24, 40)` goes up a ladder.
 
-![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](docs/hands.jpg)
+![Hands of a player, a zombie, a skeleton and a piglin: open, pointing, a fist, a thumb up, holding a sword](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/hands.jpg)
 
 **Riding** (`from mineimator.ride import Rider, ride, jump`): `Rider(steve, horse)` seats him where Minecraft does, on any of 14 mounts, from horse and camel to chicken and spider. `ride(horse, 12, (300, 0), "gallop")` walks, trots or gallops with hooves that stay where they land; horse, camel, llama, cow and wolf bend their legs at hip, knee and ankle, or with `joints=2` only at hip and knee. Give it a list of points, and both lean into the bend. Out of a trot or a gallop, `jump(horse, end, (500, 0))` takes them over a fence. `Rider(steve, horse, on=40, off=200)` gets on and off again, also a camel, pig, strider or wolf. A camel lies down for it and carries two. `wield(spear, 40, "charge")` levels a spear, for a rider or on foot.
 
-![A horse jumps over a fence, horse and rider lean into a bend, a leg goes over the horse's back, two riders with a spear and a bow on a camel husk, a camel gets up with its rider, a jump onto a strider](docs/riding.jpg)
+![A horse jumps over a fence, horse and rider lean into a bend, a leg goes over the horse's back, two riders with a spear and a bow on a camel husk, a camel gets up with its rider, a jump onto a strider](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/riding.jpg)
 
 **Hair and clothes:** `Wear(alex, "long hair")`, `Wear(alex, "cape", "#3B6E8F")`: hair out of the skin's own pixels, a ponytail, cape, scarf and tunic. They swing by themselves with everything the mob does.
 
-![Four players with long hair, a cape, a ponytail with a scarf and a long coat, a runner whose hair and cape stream behind, and a punch](docs/wear.jpg)
+![Four players with long hair, a cape, a ponytail with a scarf and a long coat, a runner whose hair and cape stream behind, and a punch](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/wear.jpg)
 
 ## Good to know
 - Times on the test computer: 45 to 80 s for the first preview, then about 12 s for another project; 60 frames in 1080p high quality about a minute.
@@ -110,8 +111,8 @@ uv run python tests/server_check.py    about two minutes; really renders
 ```
 
 ## Joining in
-Bug reports, ideas and code are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+Bug reports, ideas and code are welcome: [CONTRIBUTING.md](https://github.com/booltian/mineimator-mcp/blob/main/CONTRIBUTING.md) says how.
 
 ## Licence
-MIT, see [LICENSE](LICENSE). Nothing from Mojang or Mine-imator is included: art, models and structures come from your own installation.
+MIT, see [LICENSE](https://github.com/booltian/mineimator-mcp/blob/main/LICENSE). Nothing from Mojang or Mine-imator is included: art, models and structures come from your own installation.
 Minecraft is a trademark of Mojang/Microsoft. This project is not connected to the makers of Mine-imator either.

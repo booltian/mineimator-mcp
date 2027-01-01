@@ -1545,9 +1545,12 @@ def test_wield():
 
 
 def test_version():
-    """A release changes the version in three files: pyproject.toml, __init__.py and both install examples of the README."""
-    project, readme = ((Path(__file__).parent.parent / f).read_text(encoding="utf-8") for f in ("pyproject.toml", "README.md"))
-    assert f'\nversion = "{__version__}"\n' in project and all(f"tags/v{__version__}.zip{after}" in readme for after in (" ", '"')), f"not everywhere {__version__}"
+    """A release changes the version in four files: pyproject.toml, __init__.py, both install examples of the README and server.json."""
+    project, readme, registry = ((Path(__file__).parent.parent / f).read_text(encoding="utf-8") for f in ("pyproject.toml", "README.md", "server.json"))
+    registry = json.loads(registry)
+    assert f'\nversion = "{__version__}"\n' in project and all(f"mineimator-mcp@{__version__}{after}" in readme for after in ("\n", '"')), f"not everywhere {__version__}"
+    assert {registry["version"], registry["packages"][0]["version"]} == {__version__}, f"server.json is not {__version__}"
+    assert f"<!-- mcp-name: {registry['name']} -->\n" in readme and len(registry["description"]) <= 100, "the registry would refuse it"
 
 
 def test_floating():

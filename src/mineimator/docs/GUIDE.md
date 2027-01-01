@@ -16,7 +16,7 @@ z["head"].key(0).key(12, rot_z=45)                # body parts by name; key(fram
 p.camera().look(0, (0, 160, 40), (0, 0, 16))      # frame, stand here, look there
 p.save()
 ```
-Lines that begin with `python -m mineimator` need the Python that runs the server. Installed with uvx, put `uvx --from <the .zip address in your settings>` in front of them.
+Lines that begin with `python -m mineimator` need the Python that runs the server. Installed with uvx, put `uvx --from mineimator-mcp@<the number in your settings>` in front of them.
 
 ## Tested
 

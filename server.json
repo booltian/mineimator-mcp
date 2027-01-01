@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.booltian/mineimator-mcp",
+  "title": "Mine-imator MCP",
+  "description": "Write, check and render Minecraft animations in Mine-imator, in the background. Windows only.",
+  "repository": { "url": "https://github.com/booltian/mineimator-mcp", "source": "github" },
+  "version": "1.34.2",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "mineimator-mcp",
+      "version": "1.34.2",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "MINEIMATOR_WORK", "description": "Work folder for scenes and films. Default: the folder the client was started in.", "isRequired": false, "placeholder": "C:\\MyFilms" },
+        { "name": "MINEIMATOR_DIR", "description": "Folder with Mine-imator.exe. Default: the usual places are searched.", "isRequired": false, "placeholder": "C:\\Mine-imator" }
+      ]
+    }
+  ]
+}
