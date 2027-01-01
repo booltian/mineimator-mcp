@@ -284,21 +284,22 @@ def stop():
 
 
 S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
+NAME = {**S, "description": "Name of the project, as `build` and `projects` give it"}
 TOOLS = {  # function: what it does, its inputs, which are required
     doctor: ("Is everything here that is needed (Mine-imator, its interface scale, ffmpeg, work folder)? Call it first on a new computer or when something fails.", {}, []),
     guide: ("How to write scenes: the tested values for posing, walking, camera, light, faces, worlds, particles and sound. Without `topic`: a first scene and the list of topics.",
             {"topic": {**S, "description": "A word such as 'posing', 'camera' or 'villager', or 'all'"}}, []),
-    catalog: ("Names of mobs, blocks, special blocks, items, particles, scenery or Minecraft's own sounds. An exact name also gives its settings and body parts.",
-              {"kind": {**S, "enum": ["mob", "block", "special", "item", "particles", "scenery", "sound"]}, "search": {**S, "description": "Part of the name"}}, ["kind"]),
+    catalog: ("Look up the names a scene can use: mobs, blocks, special blocks, items, particle effects, scenery or Minecraft's own sounds. Returns the names that contain `search`, at most 400, or an error if there are none. An exact name, or the only one found, also gives the settings of a mob or block, and the body parts of a mob or special block. Changes nothing. How to use the names in a scene is in `guide`.",
+              {"kind": {**S, "enum": ["mob", "block", "special", "item", "particles", "scenery", "sound"], "description": "special: things with a shape of their own, such as a chest, a boat or a sign. scenery: buildings and landscapes that come with Mine-imator"}, "search": {**S, "description": "Part of the name, such as 'camel' or 'villager'; without it, all names"}}, ["kind"]),
     projects: ("List the Mine-imator projects with size, length and date.", {}, []),
     build: ("Run a scene script, which writes its Mine-imator project. Give `script` (a file in scenes/, or a full path) with optional `args`, or `code` for a quick test. Overwrites that project.",
             {"script": S, "args": {**S, "description": "Space-separated, for example '1920 1080'"}, "code": {**S, "description": "Python, starting with: from mineimator import B, Project"}}, []),
-    check: ("Look through a project for mistakes, at once and without rendering: every shot with who is in it, forgotten limbs that drift, sounds that clip, a camera inside a mob or under the ground.", {"project": S}, ["project"]),
+    check: ("Find mistakes in a built project without rendering it, usually in a few seconds. Returns every shot with its frames, length and who is in it, then up to 40 problems with their frames: mobs inside blocks or floating over a path, hands inside the own head, limbs that drift, sounds that clip or go on too long, missing textures, a camera inside a mob or under the ground. Changes nothing. Call it after `build` and before `preview`, which shows the real picture; for trouble with the installation there is `doctor`.", {"project": NAME}, ["project"]),
     preview: ("See frames of a project as one picture; without `frames`, the middle of every shot. Everything from the first to the last of them is rendered: more frames inside that stretch are instant until the project is rebuilt, and with `high` keep them within about 40 frames.",
-              {"project": S, "frames": {"type": "array", "items": I, "minItems": 1, "maxItems": 20}, "high": {**B, "description": "With real shadows and light; slower"}}, ["project"]),
+              {"project": NAME, "frames": {"type": "array", "items": I, "minItems": 1, "maxItems": 20}, "high": {**B, "description": "With real shadows and light; slower"}}, ["project"]),
     render: ("Render a project to an MP4 with sound, in the background. Never overwrites a file. First with `draft` for the user's notes; in full quality only when they are happy with it.",
-             {"project": S, "out": {**S, "description": "New file name; lands in scenes/"}, "first": {**I, "description": "Only from this frame"}, "last": {**I, "description": "up to and including this one"}, "draft": {**B, "description": "Small (960 on the long side) and with plain light, but with all sound: a film of 30 s takes about a minute. Show the user this one first"}}, ["project", "out"]),
-    status: ("How far the renders are.", {"wait": {**I, "description": "Wait up to this many seconds (100 at most) for them to finish"}}, []),
+             {"project": NAME, "out": {**S, "description": "New file name; lands in scenes/"}, "first": {**I, "description": "Only from this frame"}, "last": {**I, "description": "up to and including this one"}, "draft": {**B, "description": "Small (960 on the long side) and with plain light, but with all sound: a film of 30 s takes about a minute. Show the user this one first"}}, ["project", "out"]),
+    status: ("Report how far the films started with `render` are. Returns a line for each of the last 10: the file, and whether it is waiting, rendering (in percent), done (with its loudest sound and any black or frozen parts), stopped or failed (with the reason); then whether the hidden Mine-imator is open. Answers at once, or with `wait` when all are finished or the time is up. Changes nothing; `stop` ends them. Previews are not in it.", {"wait": {**I, "description": "Wait up to this many seconds (100 at most) for them to finish"}}, []),
     stop: ("Stop all renders and close the hidden Mine-imator.", {}, []),
 }
 BY_NAME = {f.__name__: f for f in TOOLS}
