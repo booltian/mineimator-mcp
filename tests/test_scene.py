@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 import buildings
-from mineimator.background import find_button
+from mineimator.background import find_button, glimpse
 from mineimator import glow, mesh, mods, scene
 from mineimator.config import assets_dir
 from mineimator import __version__, FEELINGS, HANDS, MOVES, POSES, STYLES, Stiff, climb, WEAR, Face, Hands, PaintedFace, Project, Wear, act, held, hop, look, place, run, walk, wield
@@ -606,19 +606,6 @@ def test_missing_textures():
         next(out.glob("right_hand*.png")).unlink()
         next(out.glob("left_hand*.mimodel")).unlink()
         assert len(check.gone(out, p.data)) == 2, "the texture inside a model, and a file of the project"
-
-
-def test_switched_on_at_a_cut():
-    """Only with a texture pack, and only the first time: everything else comes on time."""
-    for on, pack, told in (([10], True, True), ([8], True, False), ([2, 10], True, False), ([10], False, False)):
-        p = Project("selfcheck")
-        mob = p.char("creeper").at(0, 0, 0, visible=False, ease="instant")
-        for f in on:
-            mob.key(f, "instant", visible=True).key(f + 5, "instant", visible=False)
-        if pack:
-            p.pack(__file__)
-        p.camera().look(0, (900, 100, 20), (900, 0, 20)).look(9, (900, 100, 20), (900, 0, 20), "instant").look(10, (50, 100, 20), (0, 0, 20)).key(20)
-        assert any("switched on" in x for x in check.project(p.data)[1]) == told, (on, pack)
 
 
 def test_block_size():
@@ -1860,6 +1847,29 @@ def test_joints_getting_on():
                 boxes = {q["name"]: np.add(q["position"], [q["shapes"][0][end] for end in ("from", "to")]) for q in json.loads(p.files[f"{name}_joints_{mob.id[:8].lower()}.mimodel"][0])["parts"][0]["parts"]}
                 low, high = boxes["cap"][0], boxes["lower"][1]  # they meet in one plane, or the upper piece flickers between them; and the lower one not before the inside of a knee that is bent by 90
                 assert low[1] < high[1] and np.allclose(boxes["cap"][:, ::2], boxes["lower"][:, ::2]) and high[1] < -LONG[kind]["front" if "front" in name else "back"][0] - high[2], f"{name}: the cap ends at {low[1]:.2f}, the lower piece begins at {high[1]:.2f}"
+
+
+def test_glimpse():
+    """With a texture pack the hidden copy opens at a moment between two frames where everything is in sight. At the frames themselves nothing changes, and the film gets no longer."""
+    p = Project("selfcheck", tempo=24)
+    p.char("creeper").at(0, 0, 0, visible=False, ease="instant").key(14, "instant", visible=True)
+    p.block("stone", parent=p.folder("inside").at(0, 0, 0, visible=False))
+    p.char("pig").key(0, "instant", visible=True).key(1, "instant", visible=False).key(8, "instant", visible=True)
+    cow = p.char("cow").at(0, 0, 0, visible=False).key(5, pos_x=0).key(20, pos_x=99, visible=True)
+    p.camera().at(0, 0, 0).d["parent"] = cow.id  # it rides on something hidden: a key between 5 and 20 would jolt it
+    now = lambda ks, f: max((k for k in ks.items() if float(k[0]) <= f), key=lambda k: float(k[0]))[1]
+    for first in (0, 1, 7, 14, 15):
+        d = json.loads(json.dumps(p.data))
+        at = glimpse(d, first)
+        assert at == (first - .005 if first > 1 else 2.995), (first, at)  # not at 1: that frame is in the film, and the pig has a key there
+        assert max(float(k) for t in d["timelines"] for k in t["keyframes"]) == 20
+        for old, new in zip(p.data["timelines"], d["timelines"]):
+            u, v = old["keyframes"], new["keyframes"]
+            if u:
+                assert all(now(u, f).get("VISIBLE", True) == now(v, f).get("VISIBLE", True) for f in range(first, 21)) and len({int(float(k)) for k in v}) == len(v), (first, old["name"])
+                assert u == v if old["id"] == cow.id and first > 5 else now(v, at).get("VISIBLE", True), (first, old["name"])
+    d["timelines"] = [t for t in d["timelines"] if t["type"] == "camera"]
+    assert glimpse(d, 5) == 5  # nothing is ever hidden
 
 
 if __name__ == "__main__":

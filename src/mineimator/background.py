@@ -5,6 +5,7 @@
 
 Everything goes to that one copy as window messages. Only the copy started here is ever touched or closed.
 """
+import bisect
 import ctypes as c
 import json
 import math
@@ -246,6 +247,8 @@ class App:
         d["project"]["timeline"] = {"marker": first or 0, "region_start": first if part else "null", "region_end": last if part else "null"}
         end = max((int(k) for t in d["timelines"] for k in t.get("keyframes", {})), default=0)
         self.expect = exported(last - first + 1, d["project"]["tempo"]) if part else (exported(end, d["project"]["tempo"])[0], 10 ** 9)  # sounds can make a film longer
+        if any(r["type"] == "pack" for r in d["resources"]):
+            d["project"]["timeline"]["marker"] = glimpse(d, first or 0)
         copy = folder / "_hidden.miproject"
         copy.write_text(json.dumps(d), encoding="utf-8")
         if not self.h:
@@ -320,6 +323,62 @@ class App:
         if self.save_button():
             raise RuntimeError("the export box did not close")
         return got
+
+
+def glimpse(d, first):
+    """Changes a project with a texture pack so that everything is in sight for a moment between two frames, and gives back that moment: open the project there.
+
+    Mine-imator looks up a texture only while the thing is in sight, and a pack is still loading when the project opens: what is hidden then comes one frame late.
+    The moment is never rendered: at 24 pictures a second the frames of an export are whole ones or up to 23/24 on.
+    """
+    by, rows, seen = {t["id"]: t for t in d["timelines"]}, {}, {}
+
+    def climb(t, into):
+        while t and t["id"] not in into:
+            into[t["id"]] = t
+            t = by.get(t["parent"])
+    for t in d["timelines"]:
+        if t["type"] in ("bodypart", "block", "scenery"):  # what has a texture to look up, and all that can hide it
+            climb(t, rows)
+        if t["type"] in ("camera", "particles", "path") or not t.get("inherit", {}).get("visibility", True):  # in the film even if what carries it is hidden
+            climb(t, seen)
+        for v in t.get("keyframes", {}).values():
+            for x in v.values():
+                if isinstance(x, str):  # the target of a hand or a foot, the path something runs on
+                    climb(by.get(x), seen)
+    shown = lambda t, v: v.get("VISIBLE", t.get("default_values", {}).get("VISIBLE", True))
+    rows = [(t, sorted(map(int, t["keyframes"]))) for t in rows.values() if not all(shown(t, v) for v in t.get("keyframes", {}).values())]
+
+    def hidden(at):
+        """What is hidden at a frame: the row, its key that counts there and the one it goes to in the export."""
+        for t, fs in rows:
+            i = bisect.bisect_right(fs, at)
+            v = t["keyframes"][str(fs[max(i - 1, 0)])]
+            if not shown(t, v):
+                yield t, v, t["keyframes"][str(fs[i])] if 0 < i < len(fs) and fs[i] > first else v
+
+    def still(t, v, then):
+        """If a new key does no harm: it cuts a move in two, and a camera that rides on the hidden thing would jolt. shortcut: such a thing comes late as before; to change that, key every frame of its move here."""
+        usual = t.get("default_values", {})
+        return t["id"] not in seen or v.get("TRANSITION") == "instant" or all(v.get(k, usual.get(k)) == then.get(k, usual.get(k)) for k in {*v, *then} - {"VISIBLE", "TRANSITION"})
+    if not rows or d["project"]["tempo"] % 1:  # with a tempo like 29.97 the frames fall anywhere
+        return first
+    if first > 1:
+        at = first - 1
+    else:
+        free = [f for f in range(1, max((fs[-1] for _, fs in rows), default=0)) if not any(str(f) in t["keyframes"] for t, *_ in hidden(f))]
+        at = next((f for f in free if all(still(*r) for r in hidden(f))), free[0] if free else None)
+        if at is None:
+            return first
+    for t, v, then in list(hidden(at)):
+        if still(t, v, then):
+            ks = t["keyframes"]
+            ks.pop(str(at), None)  # Mine-imator keeps one key for each whole number; this frame is not in the export
+            if min(map(int, ks), default=at) >= at:
+                ks["0"] = v
+            ks[f"{at}.99"] = {**v, "VISIBLE": True}
+            ks.setdefault(str(at + 1), v)
+    return at + .995
 
 
 def exported(frames, tempo):

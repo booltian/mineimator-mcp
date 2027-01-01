@@ -45,6 +45,7 @@ W, A, S, D to move, E / Q up and down, Z / C roll, X undo the roll, R reset, V l
 Render → Render animation… → size, MP4, frame rate, high quality → Save.
 - Match the frame rate to the project (24 for the classroom): the box remembers the last choice, not the project's.
 - **Open the project from the start screen or with Ctrl+O, not with File → Open**: after that menu everything that is hidden at first comes one frame late in the film.
+- **With a texture pack, export twice** without closing the project and take the second film: in the first, everything that is hidden at first comes one frame late. The tools here do without it.
 - High quality **off** is a draft without soft shadows: 15 s at 1080p in under 30 s here.
 - High quality **on**: about 4 minutes for the same film.
 - With the `balanced` preset and high quality on, 12 s at 480p took 6 to 9 minutes. You can use the PC meanwhile.
@@ -53,7 +54,7 @@ Render → Render animation… → size, MP4, frame rate, high quality → Save.
 ## How the hidden copy is driven
 - It runs on a second Windows desktop, so it never takes the screen, mouse or keyboard. Buttons are pressed with window messages, and so is Ctrl+O, Mine-imator's own key for opening a project: leave it as it is in its settings.
 - Mine-imator draws its own buttons, so their places are fixed numbers, measured with the window at 1936x1096. `background.py` gives it that size.
-- It works on a copy of the project, `_hidden.miproject`. The list of recent projects shows entries called "hidden 1", "hidden 2"; they do no harm.
+- It works on a copy of the project, `_hidden.miproject`. With a texture pack that copy shows everything hidden for a moment between two frames, which no film has, so that Mine-imator finds all textures before the export. The list of recent projects shows entries called "hidden 1", "hidden 2"; they do no harm.
 - A first start shows a welcome message; it is closed. Any other message needs one start by hand.
 - The export box always starts at 30 frames per second, whatever the project says; 24 is picked.
 

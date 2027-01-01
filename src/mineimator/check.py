@@ -280,15 +280,6 @@ def project(d):
         if value(every.get(next((t["id"] for t in lines if t["type"] == "background"), ""), []), mid, "BG_GROUND_SHOW", True) and at[2] < 0:
             problems.append(f"frame {mid}: the camera is under the ground")
 
-    begins = {a for a, _ in shots[1:]}
-    packs = {r["id"] for r in d["resources"] if r["type"] == "pack"}
-    packed = {t["id"] for t in d["templates"] if t.get("model_tex") in packs}
-    for m in mobs:
-        ks = every[m["id"]]
-        f = next((f for f, v in ks if v.get("VISIBLE", True)), None)
-        # Mine-imator looks up all textures when a project opens; a pack is still loading then, so what is hidden gets its texture only after its first frame
-        if f in begins and f > ks[0][0] and m["temp"] in packed and aim(m, f)[2]:
-            problems.append(f"frame {f}: {m['name']} is switched on for the first time right at a cut and will be missing in that one frame, because of the texture pack; make it visible at {f - 2}, already in its new place, or once before, out of the picture")
     solid = walls(d, every, by)
     problems += stuck(d, shots, every, solid, seen) + floating(d, shots, every, solid, seen) + own_head(d, shots, every, seen)
     for t in lines:

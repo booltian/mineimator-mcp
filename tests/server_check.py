@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +41,16 @@ def tool(name, bad=False, **args):
     return r["content"]
 
 
+def pictures(film):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(WORK / "scenes" / film), "-vf", "scale=96:54", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(-1, 54, 96, 3).astype(int)
+
+
+def jump(pics):
+    """The picture that differs most from the one before."""
+    return 1 + int(abs(np.diff(pics, axis=0)).mean((1, 2, 3)).argmax())
+
+
 CODE = """from mineimator import Project, B
 p = Project('Server check', 1920, 1080, 24, 'balanced')
 p.block('grass_block', (-4, -4, -1), (8, 8, 1))
@@ -62,14 +73,17 @@ try:
     film = f"server-check-{int(time.time())}.mp4"
     tool("render", project="Server check", out=film, first=10, last=19)
     assert "1920,1080,24/1,10" in tool("status", wait=60)[0]["text"]
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(WORK / "scenes" / film), "-vf", "scale=96:54", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
-    pics = np.frombuffer(raw, np.uint8).reshape(-1, 54, 96, 3).astype(int)
-    jump = 10 + 1 + int(abs(np.diff(pics, axis=0)).mean((1, 2, 3)).argmax())
-    assert jump == 14, f"the creeper shows up in frame {jump}, not 14: in every project after the first, things came one frame late once"
+    at = 10 + jump(pictures(film))
+    assert at == 14, f"the creeper shows up in frame {at}, not 14: in every project after the first, things came one frame late once"
+    with zipfile.ZipFile(WORK / "pack.zip", "w") as z:
+        z.writestr("pack.mcmeta", '{"pack": {"pack_format": 46, "description": "empty"}}')
+    tool("build", code=CODE.replace("print(", f"p.pack({str(WORK / 'pack.zip')!r})\nprint("))
     whole = film.replace("check-", "check-whole-")
     tool("render", project="Server check", out=whole, draft=True)  # must not keep the selection of the one before
     got = tool("status", wait=60)[0]["text"].split(whole)[1]
     assert "960,540,24/1" in got and int(got.split(",")[3].split(";")[0]) >= 48, got
+    at = jump(pictures(whole))
+    assert at == 14, f"the creeper shows up in frame {at}, not 14: with a texture pack everything came one frame late at first"
     tool("render", bad=True, project="Server check", out=film)
     tool("preview", bad=True, project="No such project", frames=[1])
     tool("build", bad=True, code="1 / 0")
