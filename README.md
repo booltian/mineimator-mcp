@@ -43,7 +43,7 @@ Both settings can be left out. `MINEIMATOR_WORK` is your work folder (default: w
 
 Then say: "call doctor". If everything is there, say what you want to see, for example: "make a film of 5 seconds: Steve walks up to a chicken and waves, and the chicken hops away".
 
-To update, put the newest number from the [releases page](https://github.com/booltian/mineimator-mcp/releases) in place of the one above (in Claude Code run `claude mcp remove mineimator` first). If you use the skill, update its plugin instead.
+To update, put the newest number from [PyPI](https://pypi.org/project/mineimator-mcp/) in place of the one above (in Claude Code run `claude mcp remove mineimator` first). If you use the skill, update its plugin instead.
 
 ## Tools
 | Tool | What it does |
