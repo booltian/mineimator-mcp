@@ -8,7 +8,7 @@ or keyboard**: a hidden copy runs on a second Windows desktop and closes itself 
 > Made by [booltian](https://github.com/booltian), who is responsible for it. Contact: [booltian.projects@proton.me](mailto:booltian.projects@proton.me). Bugs: the [issues page](https://github.com/booltian/mineimator-mcp/issues).
 
 ![A rider gallops through a village and past the camera, a purple creature stops a charging one with one straight arm and looks bored, a piglin slams both fists on the path and gets an uppercut from Steve](docs/moves.webp)
-*Eight seconds out of three films made with it, here without their sound: a gallop through a village of Minecraft's own houses, two characters of our own, and a fight*
+*Eight seconds out of three films made with it, here without their sound: a gallop through a village of Minecraft's own houses, two home-made characters that try out costumes and a different style, and a fight*
 
 ![Four frames of a film made with it](docs/frames.jpg)
 
