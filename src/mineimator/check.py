@@ -24,6 +24,7 @@ LOUD = 1.6       # sounds that start together add up; above this they clip
 LONG = 3.0       # seconds: a sound that plays longer than this was probably meant to be shorter
 DRIFT = 2.0      # seconds: a limb that takes longer than this for one move was probably forgotten
 MIXED = 25       # degrees a limb has to turn in that time to count
+WIND = dict(BG_WIND_SPEED=.1, BG_WIND_DIRECTIONAL_SPEED=.2, BG_WIND_DIRECTION=45)  # what Mine-imator takes without a key. It multiplies these by the time since frame 0: a small change is a big jump
 
 
 def load(name):
@@ -290,6 +291,13 @@ def project(d):
             turn = max((abs(u.get(k, 0) - v.get(k, 0)) for k in ("ROT_X", "ROT_Y", "ROT_Z", "BEND_ANGLE_X")), default=0)
             if b - a > DRIFT * fps and turn > MIXED and u.get("TRANSITION") != "instant" and seen(by[t["part_of"]], (a + b) // 2):
                 problems.append(f"frames {a}-{b}: {owner}'s {t['model_part_name']} drifts {turn:.0f} degrees over {(b - a) / fps:.1f} s; repeat the pose with key({b} - a few frames)")
+
+    starts = {a for a, _ in shots} | {b for (_, u), (b, _) in zip(ck, ck[1:]) if u.get("TRANSITION") == "instant"}  # a cut may also be keyed only where a shot begins
+    for t in lines:
+        for (a, u), (b, v) in zip(every[t["id"]], every[t["id"]][1:]) if t["type"] == "background" else ():
+            instant, blows = u.get("TRANSITION") == "instant", [w.get("BG_WIND", True) and w.get("BG_WIND_STRENGTH", .5) for w in (u, v)]
+            if (changed := [k.lower() for k, usual in WIND.items() if u.get(k, usual) != v.get(k, usual)]) and (all(blows) and b not in starts if instant else any(blows)):
+                problems.append(f"{f'frame {b}' if instant else f'frames {a}-{b}'}: {' and '.join(changed)} changed while the wind blows: all plants {'jump' if instant else 'race'}. Key only the strengths inside a shot, the rest at a cut with \"instant\"")
 
     loud = {}
     for t in lines:

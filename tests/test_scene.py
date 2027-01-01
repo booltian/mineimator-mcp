@@ -1933,6 +1933,24 @@ def test_sweep():
             assert {f.name for f in Path(folder).iterdir()} == {"mineimator-server-living", "mineimator-server-empty", "mineimator-other"}
 
 
+def test_wind():
+    """check warns of a wind whose speed or direction changes in the middle of a shot, and of nothing else."""
+    def said(**second):
+        p = Project("wind")
+        p.camera().look(0, (0, 99, 20), (0, 0, 20), "instant").look(48, (99, 0, 20), (0, 0, 20), "instant").key(96, "instant")
+        p.sky().key(0, "instant", bg_wind_speed=.5).key(f0, ease, **first).key(f1, "instant", **second)
+        return [x for x in check.project(p.data)[1] if "plants" in x]
+    first, f0, f1, ease = {}, 12, 36, "linear"
+    assert "frames 12-36: bg_wind_speed changed" in said(bg_wind_speed=.6)[0] and "race" in said(bg_wind_direction=90)[0]
+    assert not said(bg_wind_strength=3, bg_wind_directional_strength=9), "a gust is keyed with the strengths"
+    ease = "instant"
+    assert "frame 36: bg_wind_directional_speed changed" in said(bg_wind_directional_speed=1)[0]
+    f1 = 48
+    assert not said(bg_wind_speed=.9, bg_wind_direction=-90), "at a cut nobody sees it"
+    first, f1, ease = dict(bg_wind_strength=0), 36, "linear"
+    assert not said(bg_wind_speed=.9), "nor in a calm"
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tempfile.tempdir:  # all folders the tests make go in here, and go with it
         for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some

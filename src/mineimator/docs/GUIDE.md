@@ -2,7 +2,7 @@
 
 Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
 2026-12-26 and 27. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
-(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py`, `tests/stiff_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py`, `tests/stiff_reel.py`, `tests/wind_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
 which are the `.py` files named below.
 
 ## Start
@@ -427,6 +427,32 @@ room["wall"].key(72, "instant", light_color="#38D0B0")   # another colour at a c
 - Fog (R2, R3): `bg_fog_distance` is where it is full, `bg_fog_size` how long it takes to build. The distance must be more than the camera's distance to the subject, or everything is white. Own colours: `bg_fog_custom_color=True, bg_fog_color=...` for the sky, `bg_fog_custom_object_color=True, bg_fog_object_color=...` for things.
 - Clouds: `p.data["background"]["sky_clouds_mode"] = "flat"`. One setting for the whole film.
 
+### Wind (wind reel)
+```python
+p.sky().key(0, "instant", bg_wind_direction=90, bg_wind_strength=.8, bg_wind_speed=.5, bg_wind_directional_strength=6, bg_wind_directional_speed=.8)
+```
+- **Every film has wind**, a faint one, also when you say nothing: strength .5, speed .1, directional strength 1.5, directional speed .2, direction 45. To hold all plants still: `bg_wind_strength=0`. Not `bg_wind=False`: that stops them bent over, as in the strongest blow.
+- It is two movements at once. They **tremble**: every corner of a plant goes up to `bg_wind_strength` units to each side, about 1.3 times `bg_wind_speed` in a second. And **blows** run over the land: each one pushes everything by `bg_wind_strength` times `bg_wind_directional_strength` units and lets go again. At a directional speed of 1 there is one every 2.2 seconds and it runs 18 blocks a second; at .5 they come half as often and run half as fast. They are always 40 blocks apart. Between two blows the plants stand nearly upright, in a storm too.
+- `bg_wind_direction` counts like `rot_z`: 0 blows to +Y, 90 to +X (screen right), -90 to the left. It belongs to the scene: what you turn is still pushed the same way. Only in a land with `turn=` the blows run turned with it: at `turn=-90` the plants bend to the right, and the wave goes towards the camera.
+
+| | `bg_wind_strength` | `bg_wind_speed` | `bg_wind_directional_strength` | `bg_wind_directional_speed` |
+|---|---|---|---|---|
+| Breeze | .4 | .3 | 5 | .5 |
+| Wind | .8 | .5 | 6 | .8 |
+| Storm | 1.5 | .9 | 6 | 1.5 |
+
+- **Inside a shot key only the two strengths.** Speeds and direction are multiplied by the time since frame 0, so a small change makes every plant race: speed .5 to .6 within a second was a new picture in every frame. Change those at a cut with `"instant"`, or while the strength is 0. `check` warns.
+- A gust: `sky.key(a, "easeinoutsine").key(a + 26, "easeinoutsine", bg_wind_strength=2.2).key(a + 50, "easeinoutsine").key(a + 82, "instant", bg_wind_strength=.4)`. Look in the draft when a blow passes that place, and put the top there.
+- What moves: grass, ferns, flowers, two-high plants, saplings, wheat, leaves, vines, a campfire's flame, a banner's cloth; the surface of water and lava goes up and down. Sugar cane, fire, torches, lanterns, cobwebs and fences stay still.
+- Feet stay on the ground, two-high plants hold together and leaves show no gaps. A crown slides on its trunk by as much as the blow pushes: 9 units (the storm) looks right, more than that like jelly.
+- In `p.world` the blow runs over the land like a wave. In `p.block` all plants bend at the same moment, those of one big box too. So take a land for a meadow or a field (`Land.flat`).
+- One thing less or not at all: `wind_influence=.3` in its keys, or in those of its folder (0 is still, 2 is double). `.set(wind_terrain=False)` on a world or block holds all its plants still.
+- `.set(wind=True)` makes a shape, a text, a `p.mesh` or a plain block sway like rubber, feet too; on a `p.world` even walls and ground. It does nothing for mobs and items.
+- **Hair and clothes** feel only their own wind, one for the whole film: direction 90 is `Wear(steve, "cape", wind=(75, 0))`, -90 is `(-75, 0)`. 75 goes with the wind of the table, by eye about 40 with the breeze and 140 with the storm. Let him look into the wind, or the cape lies on his back. For another direction take a second mob at the cut.
+- **Particles don't feel it**: turn them. For a wind to the right `rot_y=30` on `Rain` and `Snow`, which fall, and `rot_y=-30` on `Smoke`, which rises. Put rain and snow as far to the left as they drift. Thicker rain: `p.particles("Rain", size=1.5, spawn_amount=40000, destroy_at_amount_val=20000)`; without the last value there are never more than 2000 drops.
+- Rain that already falls at the cut: `.at(x, y, z, a - 90, ease="instant", spawn=True, visible=False).key(a, "instant", visible=True)`.
+- It shows in a draft, in high quality the shadows move along, and a frame rendered alone is the same as in the whole film.
+
 ### Particles (shots 12, 13, R21 to R26)
 - `p.particles("Explosion").at(x, y, z, spawn=False, ease="instant").key(f, "instant", spawn=True).key(f + 10, "instant", spawn=False)`. It peaks after 9 frames and is mostly gone by 25. Scale 1.8 covers about 3 blocks.
 - `grass_explosion` throws whole dirt blocks with white smoke: big, good for impacts. `firework_blast` is a white ball of sparks about 5 blocks wide.
@@ -464,6 +490,6 @@ The fifth value of a project: `Project("My film", 1920, 1080, 24, "balanced")`. 
 - The program's log fills with "invalid type String" warnings during export. Cause not found; no visible harm.
 
 ## Not tested yet
-Bedrock worlds, GeckoLib animations, wind, lens dirt, item slots, attaching the
+Bedrock worlds, GeckoLib animations, lens dirt, item slots, attaching the
 camera to a mob or to nested folders, freezing or attracting particles, the `extreme` preset, the other special blocks and particle presets.
 Add a shot to a feature reel before using one in a film.
