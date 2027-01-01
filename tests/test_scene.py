@@ -1886,6 +1886,18 @@ def test_interface_scale():
                 assert not fine and "150%" in str(e), (auto, scale, e)
 
 
+def test_moved_documents():
+    """With OneDrive, Documents is not in the user's own folder any more."""
+    from mineimator import config
+    with tempfile.TemporaryDirectory() as folder, mock.patch.object(config, "moved", lambda number: Path(folder) / "OneDrive" / {5: "Documents", 16: "Desktop"}[number]), mock.patch.dict(os.environ, MINEIMATOR_WORK=folder):
+        os.environ.pop("MINEIMATOR_DIR", None)
+        there = Path(folder) / "OneDrive/Documents/Mine-imator"
+        there.mkdir(parents=True)
+        (there / "Mine-imator.exe").touch()
+        assert config.app.__wrapped__() == there
+    assert all(config.moved(number).is_dir() for number in (5, 16))
+
+
 def test_sweep():
     """A starting server clears what killed ones left behind: nothing of a living one, however old, and nothing else."""
     with tempfile.TemporaryDirectory() as folder, mock.patch.object(server, "TMP", Path(folder) / "mineimator-server-own"):

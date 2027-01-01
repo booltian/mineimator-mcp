@@ -3,6 +3,7 @@
 MINEIMATOR_DIR   the folder with Mine-imator.exe; without it the usual places are searched
 MINEIMATOR_WORK  the folder that holds scenes/ and worlds/; without it, the folder the server or script was started in
 """
+import ctypes
 import json
 import os
 import shutil
@@ -25,6 +26,14 @@ def work():
     return Path(os.environ.get("MINEIMATOR_WORK") or Path.cwd()).resolve()
 
 
+def moved(number):
+    """Where Windows really has the user's Desktop (16) or Documents (5): OneDrive moves both."""
+    path = ctypes.create_unicode_buffer(260)
+    if sys.platform == "win32":
+        ctypes.windll.shell32.SHGetFolderPathW(None, number, None, 0, path)
+    return Path(path.value or Path.home())
+
+
 @cache
 def app():
     """Mine-imator's folder."""
@@ -33,7 +42,7 @@ def app():
             raise FileNotFoundError(f"MINEIMATOR_DIR is {given}, but there is no Mine-imator.exe in it")
         return Path(given)
     home = Path.home()
-    for place in (work(), home / "Desktop", home / "Documents", home / "Downloads", Path("C:/"), Path("C:/Program Files"), Path("C:/Program Files (x86)"), home / "AppData/Roaming", home / "AppData/Local"):
+    for place in (work(), moved(16), moved(5), home / "Desktop", home / "Documents", home / "Downloads", Path("C:/"), Path("C:/Program Files"), Path("C:/Program Files (x86)"), home / "AppData/Roaming", home / "AppData/Local"):
         for depth in ("Mine-imator*/Mine-imator.exe", "Mine-imator*/*/Mine-imator.exe"):
             if found := sorted(place.glob(depth)):
                 return found[-1].parent  # the highest version number
