@@ -107,6 +107,9 @@ uv run python tests/test_scene.py      seconds; Mine-imator must be installed
 uv run python tests/server_check.py    about two minutes; really renders
 ```
 
+## Joining in
+Bug reports, ideas and code are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+
 ## Licence
 MIT, see [LICENSE](LICENSE). Nothing from Mojang or Mine-imator is included: art, models and structures come from your own installation.
 Minecraft is a trademark of Mojang/Microsoft. This project is not connected to the makers of Mine-imator either.
