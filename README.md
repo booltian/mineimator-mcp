@@ -7,6 +7,9 @@ or keyboard**: a hidden copy runs on a second Windows desktop and closes itself 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 > Made by [booltian](https://github.com/booltian), who is responsible for it. Contact: [booltian.projects@proton.me](mailto:booltian.projects@proton.me). Bugs: the [issues page](https://github.com/booltian/mineimator-mcp/issues).
 
+![A rider gallops through a village and past the camera, a purple creature stops a charging one with one straight arm and looks bored, a piglin slams both fists on the path and gets an uppercut from Steve](docs/moves.webp)
+*Eight seconds out of three films made with it, here without their sound: a gallop through a village of Minecraft's own houses, two characters of our own, and a fight*
+
 ![Four frames of a film made with it](docs/frames.jpg)
 
 Want whole films, with stories and acting? Add the skill: [mineimator-films](https://github.com/booltian/mineimator-films).
@@ -53,14 +56,14 @@ To update, put a newer tag from the [tags page](https://github.com/booltian/mine
 
 ## A scene
 ```python
-from mineimator import B, Project                # B = 16 units = one block
+from mineimator import B, Project, walk                   # B = 16 units = one block
 
 p = Project("Hello", 1920, 1080, 24)
 p.block("grass_block", (-8, -8, -1), (16, 16, 1))
-z = p.char("zombie").at(-3 * B, 0, 0, rot_z=90)
-z.key(48, pos_x=3 * B)                           # walks to the right in two seconds
-z["head"].key(24).key(36, rot_z=60)              # and looks at us
-p.camera().look(0, (0, 7 * B, 2.5 * B), (0, 0, B))
+z = p.char("zombie").at(-2 * B, 0, 0, rot_z=90)           # two blocks left of the middle, facing right
+end = walk(z, 0, (0, 0))                                  # walks to the middle; end is the frame when it stands there
+z["head"].key(end).key(end + 8, rot_z=-70).key(end + 18)  # then it turns its head, looks at us and holds that
+p.camera().look(0, (2 * B, 7 * B, 2.5 * B), (0, 0, B))    # stands here, looks there
 p.save()
 ```
 The result is a normal project: open it in Mine-imator and go on by hand if you like. The whole guide: [GUIDE.md](src/mineimator/docs/GUIDE.md).
