@@ -506,9 +506,9 @@ class Project:
             if sheet and (wrong := [f"{a} / {n}" for a, n in zip(Image.open(image).size, sheet) if n < 1 or a % n]):
                 raise ValueError(f"{Path(image).name} can't be cut into {sheet[0]} columns and {sheet[1]} rows: {' and '.join(wrong)} is not a whole number of pixels")
             flags["tex"], label = self._resource("itemsheet", image, item_sheet_size=list(sheet)) if sheet else self._resource("texture", image), label or name
-        name = "item/stick" if image else _item(name)
-        return Obj(self, "item", label or name, parent,
-                   temp=self._temp("item", item={**TEX, "name": name, "3d": thick, **flags}))
+        which = {"slot": 0} if sheet else {"name": "item/stick" if image else _item(name)}  # with a name, a sheet begins with some other of its pictures
+        return Obj(self, "item", label or which.get("name", ""), parent,
+                   temp=self._temp("item", item={**TEX, **which, "3d": thick, **flags}))
 
     def shape(self, kind, label="", parent=None, image=None, **shape):
         """cube, cone, cylinder, sphere or surface (a flat card). `image` is a picture to put on it: a poster, a sign, a screen."""

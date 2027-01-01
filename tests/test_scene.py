@@ -1981,7 +1981,7 @@ def test_item_pictures():
         cake = p.item("cake", image=Path(folder) / "strip.png", sheet=(4, 2)).key(0, "linear", item_slot=0).key(56, "instant", item_slot=7)
         made = next(t["item"] for t in p.data["templates"] if t["id"] == cake.d["temp"])
         sheet = next(r for r in p.data["resources"] if r["id"] == made["tex"])
-        assert (sheet["type"], sheet["item_sheet_size"], cake.last["CUSTOM_ITEM_SLOT"]) == ("itemsheet", [4, 2], True)
+        assert (sheet["type"], sheet["item_sheet_size"], made["slot"], "name" in made, cake.last["CUSTOM_ITEM_SLOT"]) == ("itemsheet", [4, 2], 0, False, True)
         refused(("no picture 8", "0 to 7"), lambda: cake.key(60, item_slot=8))
         refused(("no picture -1",), lambda: cake.key(60, item_slot=-1))
         refused(("a picture of its own",), lambda: cake.key(60, item_name="cake"))
