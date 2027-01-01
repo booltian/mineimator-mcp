@@ -73,7 +73,7 @@ try:
     assert time.time() - t < 5, "the second look should come from the first"
     film = f"server-check-{int(time.time())}.mp4"
     tool("render", project="Server check", out=film, first=10, last=19)
-    assert "1920,1080,24/1,10" in tool("status", wait=60)[0]["text"]
+    assert "1920x1080, 24 fps, 10 frames" in tool("status", wait=60)[0]["text"]
     at = 10 + jump(pictures(film))
     assert at == 14, f"the creeper shows up in frame {at}, not 14: in every project after the first, things came one frame late once"
     with zipfile.ZipFile(WORK / "pack.zip", "w") as z:
@@ -82,7 +82,7 @@ try:
     whole = film.replace("check-", "check-whole-")
     tool("render", project="Server check", out=whole, draft=True)  # must not keep the selection of the one before
     got = tool("status", wait=60)[0]["text"].split(whole)[1]
-    assert "960,540,24/1" in got and int(got.split(",")[3].split(";")[0]) >= 48, got
+    assert "960x540, 24 fps" in got and int(got.split(" frames")[0].split()[-1]) >= 48, got
     at = jump(pictures(whole))
     assert at == 14, f"the creeper shows up in frame {at}, not 14: with a texture pack everything came one frame late at first"
     tool("render", bad=True, project="Server check", out=film)

@@ -1886,6 +1886,23 @@ def test_interface_scale():
                 assert not fine and "150%" in str(e), (auto, scale, e)
 
 
+def test_newcomer():
+    """What a newcomer gets wrong: the message says how it goes. And a word he looks up finds the one section about it."""
+    p = Project("newcomer")
+    steve = p.char("human")
+    steve["head"].key(40)
+    for wrong, *words in ((lambda: p.char("steve"), '"human" with variant="steve"'), (lambda: server.catalog("mob", "husk"), '"zombie" with variant="husk"'),
+                          (lambda: act(steve, 45, "wave"), "human, head: a key at 37 was added after one at 40", "call them first"), (lambda: server.build("my_film.py"), "my_film.py; looked in", "scenes")):
+        try:
+            wrong()
+        except ValueError as e:
+            assert all(w in str(e) for w in words), e
+        else:
+            raise AssertionError(words)
+    for word, title in (("walking", "Walk, run, fight"), ("hop", "Keyframes"), ("Steve", "Mobs"), ("wave", "Calm poses"), ("preset", "Quality")):
+        assert server.guide(word).startswith(f"### {title}") and server.guide(word).count("\n###") == 0, word
+
+
 def test_moved_documents():
     """With OneDrive, Documents is not in the user's own folder any more."""
     from mineimator import config

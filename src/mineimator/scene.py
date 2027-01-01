@@ -53,7 +53,16 @@ def _find(kind, name):
     for a in assets()[kind]:
         if a.get("name") == name:
             return a
-    raise ValueError(f"no {kind} named {name!r}")
+    raise ValueError(f"no {kind} named {name!r}{_as_variant(kind, name)}")
+
+
+def _as_variant(kind, word):
+    """Where a name is that no mob or block has: "steve" is a human, "husk" a zombie."""
+    for a in assets()[kind]:
+        for v in a.get("states", {}).get("variant", []):
+            if word in (v := v["value"] if isinstance(v, dict) else v):
+                return f': take "{a["name"]}" with variant="{v}"'
+    return ""
 
 
 def _state(asset, given):
@@ -131,8 +140,10 @@ class Obj:
         self.p.undo()
         frames = self.d["keyframes"]
         frame = round(frame)
-        if frames and frame < max(map(int, frames)):
-            raise ValueError(f"{self.d['name']}: key {frame} comes after a later one; add keys in time order")
+        if frames and frame < (last := max(map(int, frames))):
+            mob = next((t["name"] for t in self.p.data["timelines"] if t["id"] == self.d.get("part_of")), None)
+            who = f"{mob}, {self.d['model_part_name']}" if mob else self.d["name"] or self.d["type"]
+            raise ValueError(f"{who}: a key at {frame} was added after one at {last}; add keys in time order" + (". walk, run and act move every part, and act begins before its frame: call them first, then add keys of your own" if mob or self.parts else ""))
         if unknown := {k.upper() for k in values} - VALUES:
             raise ValueError(f"Mine-imator has no keyframe value {sorted(unknown)}; see data/mi_values.txt")  # it would ignore them silently
         for k, v in values.items():

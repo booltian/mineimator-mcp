@@ -16,6 +16,7 @@ z["head"].key(0).key(12, rot_z=45)                # body parts by name; key(fram
 p.camera().look(0, (0, 160, 40), (0, 0, 16))      # frame, stand here, look there
 p.save()
 ```
+Lines that begin with `python -m mineimator` need the Python that runs the server. Installed with uvx, put `uvx --from <the .zip address in your settings>` in front of them.
 
 ## Tested
 
@@ -25,16 +26,17 @@ p.save()
 - `rot_z` turns from +Y towards +X: 90 faces +X, 180 faces -Y, -90 faces -X.
 - An object's position is the middle of its base. `p.block` takes the lowest corner and converts it.
 
-### Keyframes (shot 11)
+### Keyframes, hop (shot 11)
 - `obj.key(frame, ease, **values)`. A key carries every earlier value forward, because Mine-imator resets anything a key leaves out.
 - The ease shapes the move **from this key to the next one**.
 - **To hold a pose, repeat it** with `key(f)` just before the next move. Without that, the pose drifts slowly to the next key.
 - **To jump in one frame** (cuts, teleports, showing or hiding), put `"instant"` on the last key before the jump.
 - Eases seen: `linear`, `easeinoutquad` (default), `easeoutback` (overshoots), `easeoutbounce`, `easeoutelastic`, `easeinquad` (falling), `easeinoutsine`, `instant`.
-- `obj.curve(f0, f1, fn)` keys every frame from a function, for moves where each axis needs its own curve. `hop(a, b, height)` is a jump.
+- `obj.curve(f0, f1, fn)` keys every frame from a function, for moves where each axis needs its own curve. `hop(a, b, height)` is such a function, a jump from one point to another: `chicken.curve(95, 104, hop((24, 0, 0), (50, 0, 0), 10))`. Three in a row, and it hops away.
 - The tail of a wolf and a horse, a horse's neck, a hoglin's head and a spider's legs are turned by themselves. Keys start from there and go along the part's own directions, so `rot_z` alone spins a wolf's tail around itself. To wag it 40 degrees to one side: `rot_x=6.7, rot_y=-27.2, rot_z=27.2`; to the other: `rot_x=6.7, rot_y=27.2, rot_z=-27.2`.
 
-### Mobs (shots 3, 4)
+### Mobs, Steve (shots 3, 4)
+- Steve is `p.char("human")`. Alex, a husk, a donkey and many more are variants: `p.char("zombie", variant="husk")`.
 - `p.char(name)`: all 68 load. Seen on screen: human (Steve), zombie, skeleton, creeper, enderman, witch, villager, piglin, spider, slime, chicken, wolf, iron_golem, ghast.
 - Scale the whole mob with `sca_x`, `sca_y`, `sca_z`. A ghast at 0.2 is about iron golem width.
 - Part names: `print(list(mob.parts))`. Human, zombie, skeleton, enderman: `body`, `head`, `right_arm`, `left_arm`, `right_leg`, `left_leg`. Creeper: `right_front_foot` and so on.
@@ -62,7 +64,7 @@ p.save()
 - **Land:** `sca_z=.8` for 3 frames, then back to 1.
 - **Fall to pieces:** `curve` each part with `hop` and a spin. Part positions are offsets from their normal place.
 
-### Walk, run, fight (test fight, 24 s)
+### Walk, run, fight (walking, running, act; test fight, 24 s)
 ```python
 from mineimator import act, place, run, walk
 end = walk(steve, 24, (0, 160))                       # from where it stands to there; turns first, gives the frame when it is there
@@ -71,6 +73,7 @@ act(steve, 99, "hook", "left", at=zombie)             # breaks off the way back 
 place(steve, 200, (40, 0), 90)                        # at a cut: somewhere else, everything it did is broken off
 ```
 - For every body with `body`, `head`, two arms and two legs: people, zombies, skeletons, piglins and their kin. Villagers, witches and wandering traders have one crossed arm piece, so they can't.
+- `walk`, `run` and `act` move the head and the arms too, and `act` begins before its frame. Call them first, then add keys of your own: a key can't go before one that is there already.
 - `run` is the same with a longer, faster step. A limp: `from mineimator.moves import go`, `go(zombie, 0, (100, 0), "limp")`. `on="grass"` (stone, wood, gravel, sand, snow) adds Minecraft's own steps. `free=("left_arm",)` leaves a part alone, for something to do on the way.
 - Moves: punch, hook, uppercut, kick, swing (a weapon), slam (both fists from above), block, dodge, duck, hit, gut (hit in the belly), fall, rise. Poses to rest in: `stand`, `guard` and the calm ones below; `home="stand"` ends a move there.
 - **`at=` makes a blow land**: the lunge is as long as it has to be. Too near or too far it stops and says from where to where the move works. Best between the middles of the two bodies: punch 28 units, swing 32, slam 27, kick 20, uppercut 19, hook 17. Give the one who is hit its moves first.
@@ -132,7 +135,7 @@ spot, turn = beside(camel, behind=True)               # the second one on a came
 - A camel moves both legs of one side together, as in the game, so front and hind legs never meet under its belly.
 - Not made: getting on and off a cow, llama, goat, polar bear, hoglin, ravager, chicken, spider, zombie or a horse without a saddle; a spider that jumps, happy ghast, nautilus.
 
-### Calm poses (poses reel)
+### Calm poses: wave, sit, carry, sleep (poses reel)
 ```python
 act(steve, 24, "wave")                                # reached at frame 24, begun 8 before, and held until the next one
 for j in range(6):                                    # a pose is dead without a small movement
@@ -140,11 +143,12 @@ for j in range(6):                                    # a pose is dead without a
 act(steve, 70, "stand")
 ```
 - wave, point, think (hand on the chin), scratch (the back of the head), look_up, shrug, hips (hands on the hips), behind_head (hands behind the head), cheer, dance, push, carry, sit, sit_floor, open, torch, sleep, climb. The right arm acts; `act(steve, 24, "wave", "left")` is the mirror image. For the bodies `act` works for, in any size.
+- A wave reads from half in front. From the side the near hand covers the face, and the far one is behind the head.
 - To keep them alive: `dance` right and left in turn every 11 frames; `cheer` with small jumps (`key(pos_z=6)`); `push` with `rot_z` 1 and -1 on the body every 2 frames; else a turn of the head after a second.
 - `carry` and walk: `act(m, 0, "carry")`, the load as a child of `m["body"]` at `(0, 10.5, -1.5)`, then `walk(m, 8, to, free=("right_arm", "left_arm"), home="carry")`.
 - `sit` is for a slab or a stair behind him: its front edge 2 units behind his middle (a slab at y -10 when he looks to +Y). His feet hang.
 - `open`: hands on the lid of `chest = p.special("chest").at(x, 17, 0, rot_z=180)` before him. The lid is `chest["top"]` and `chest["lock"]`, both `rot_x=-70` when open; the arms go up with it to `rot_x=-62, bend_angle_x=66`.
-- `torch`: `p.block("torch", parent=m["right_arm"]).at(0, -3, -8.6, rot_x=90)` stands in his fist, with fingers or without. It gives no light: add a `pointlight`.
+- `torch`: `p.block("torch", parent=m["right_arm"]).at(0, -3, -8.6, rot_x=90)` stands in his fist, with fingers or without. It gives no light: add a `p.light()`.
 - `sleep`: on his back on a bed, `p.block("bed", color="red", part="head").at(x, -24, 0)` with the pillow away from +Y; he stands at its foot, at `(x, 0)`. Lie him down in a cut: `place(m, 48, (x, 0), pose="sleep")`.
 - Up a ladder: `climb(m, 24, 40)`, 40 units in 48 frames, down with -40; `home="stand"` at the top. The ladder is in his own block, `p.block("ladder", size=(1, 1, 5), facing="east").at(x, 0, 0)`, the wall at y 16.
 - His arms are short: a hand reaches the chin, the brow and the back of the head, not the top of it.
@@ -231,7 +235,7 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 - **Players, villagers and witches are drawn at `sca_x=sca_y=sca_z=.9375` in the game**; Mine-imator shows them full size. A villager is then 34 units high and his head sticks into the wall over a 2-block (32 units) door. Set the scale.
 - A door that opens: two `p.block("door", half="lower"/"upper", facing="north", hinge="right")` in a folder that sits on the hinge; turn the folder with `rot_z=-92`. A second folder at the foot of the door, `rot_y=90`, makes it fall in. `facing="north"` here looks to the right of the picture.
 - A mob that only acts later: key all its parts at frame 0 and again just before it starts, or it drifts slowly into the first pose.
-- **Exporting without the screen**: `python -m mineimator.background "Mob knocking" scenes/x.mp4 [draft]`. It runs its own Mine-imator on a second Windows desktop and presses the buttons with window messages. Same picture and sound as an export by hand. It never overwrites a video. `draft` makes it small (960 on the long side) with plain light and all sound, about ten times as quick: for notes, before the full quality. The `mineimator` tools do the same and keep Mine-imator loaded between calls; `preview` shows chosen frames as one picture. Both work on a copy, `_hidden.miproject`, so the project itself is never touched. The screen must be 1920x1080 or larger, with Windows scaling at 100%.
+- **Exporting without the screen**: `python -m mineimator.background "Mob knocking" scenes/x.mp4 [draft]`. It runs its own Mine-imator on a second Windows desktop and presses the buttons with window messages. Same picture and sound as an export by hand. It never overwrites a video. `draft` makes it small (960 on the long side) with plain light and all sound, about ten times as quick: for notes, before the full quality. The `mineimator` tools do the same and keep Mine-imator loaded between calls; `preview` shows chosen frames as one picture. Both work on a copy, `_hidden.miproject`, so the project itself is never touched.
 - **Render only one shot**: put `region_start` and `region_end` (both included) in `p.data["project"]["timeline"]`; the export box then does only those frames. `python mob_knocking.py 1920 1080 348 397` is the enderman shot, about a minute.
 - Tall mob behind a low door: crouch him, don't sink him into the floor. `CROUCH` in `mob_knocking.py` has the angles; tilt the `mouth` part back, not the `head`, because the head hangs on it.
 - A villager's folded arms are 15 units wide and an open door leaves 13: `villager["arms"]` with `sca_x=.8`, standing 1.6 away from the door.
@@ -444,7 +448,9 @@ room["wall"].key(72, "instant", light_color="#38D0B0")   # another colour at a c
 - One key per sound: every further key on it starts it again, so volume can't be faded with keys.
 - Loud sounds on the same frame add up and clip: keep the total under about 1.6.
 
-### Quality
+### Quality presets
+The fifth value of a project: `Project("My film", 1920, 1080, 24, "balanced")`. Without it you get `performance`. It shows in high quality only, not in a draft.
+
 | Preset | What it adds | Used |
 |---|---|---|
 | `performance` | shadows, 24 samples | yes, right for the old look |
@@ -458,6 +464,6 @@ room["wall"].key(72, "instant", light_color="#38D0B0")   # another colour at a c
 - The program's log fills with "invalid type String" warnings during export. Cause not found; no visible harm.
 
 ## Not tested yet
-Mods downloaded from the internet, Bedrock worlds, GeckoLib animations, wind, lens dirt, item slots, attaching the
+Bedrock worlds, GeckoLib animations, wind, lens dirt, item slots, attaching the
 camera to a mob or to nested folders, freezing or attracting particles, the `extreme` preset, the other special blocks and particle presets.
 Add a shot to a feature reel before using one in a film.

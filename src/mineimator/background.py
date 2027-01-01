@@ -285,7 +285,7 @@ class App:
         return a if a and a == self.save_button() else None
 
     def export(self, out, high=True, tell=lambda s: None):
-        """Renders the open project, always 24 fps with sound. Returns width, height, frame rate and frames."""
+        """Renders the open project, always 24 fps with sound. Returns its size, frame rate and number of frames as text."""
         h, out = self.h, Path(out).resolve()
         if out.exists():
             raise FileExistsError(out)
@@ -331,7 +331,8 @@ class App:
                 time.sleep(.8)
         if self.save_button():
             raise RuntimeError("the export box did not close")
-        return got
+        width, height, _, frames = got.split(",")[:4]
+        return f"{width}x{height}, 24 fps, {frames} frames"
 
 
 def glimpse(d, first):

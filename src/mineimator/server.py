@@ -149,7 +149,7 @@ KINDS = {"mob": "characters", "block": "blocks", "special": "special_blocks", "i
 
 def catalog(kind, search=""):
     """Names to use in a scene; with one exact hit also its settings and body parts."""
-    from .scene import Project, assets
+    from .scene import Project, _as_variant, assets
     if kind in ("particles", "scenery"):
         names = sorted(f.stem for f in (app() / {"particles": "Particles", "scenery": "Schematics"}[kind]).rglob("*.miparticles" if kind == "particles" else "*.schematic"))
     elif kind in KINDS:
@@ -160,7 +160,7 @@ def catalog(kind, search=""):
         raise ValueError(f"kind is one of {[*KINDS, 'particles', 'scenery', 'sound']}")
     hits = [n for n in names if search.lower() in n.lower()]
     if not hits:
-        raise ValueError(f"no {kind} with {search!r} in its name")
+        raise ValueError(f"no {kind} with {search!r} in its name{_as_variant(KINDS[kind], search) if kind in ('mob', 'block', 'special') else ''}")
     text = f"{len(hits)} of {len(names)}: {', '.join(hits[:400])}{' ...' if len(hits) > 400 else ''}"
     one = search if search in hits else hits[0] if len(hits) == 1 else None
     if one and kind in ("mob", "block", "special"):
@@ -199,16 +199,18 @@ def build(script="", args="", code=""):
         if not path.is_file():
             path = (folder() / script).resolve()
         if not path.is_file():
-            raise ValueError(f"no such script: {script}")
+            raise ValueError(f"no such script: {script}; looked in {folder() / 'scenes'} and {folder()}")
         cmd = [sys.executable, str(path), *args.split()]
     else:
         cmd = [sys.executable, "-c", code]
     paths = os.pathsep.join(p for p in (str(HERE.parent), os.environ.get("PYTHONPATH")) if p)
+    start = time.time()
     r = subprocess.run(cmd, cwd=folder(), env={**os.environ, "PYTHONPATH": paths, "PYTHONIOENCODING": "utf-8"}, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, stdin=subprocess.DEVNULL, creationflags=HIDE)
     text = (r.stdout + r.stderr).strip()[-6000:]
     if r.returncode:
         raise RuntimeError(text)
-    return text or "ok"
+    saved = [str(f) for f in (app() / "Projects").glob("*/*.miproject") if f.stem == f.parent.name and f.stat().st_mtime >= start]
+    return "\n".join([text or "ok", *(f"saved: {f}" for f in saved if f not in text)])
 
 
 def preview(project, frames=None, high=False):
