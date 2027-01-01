@@ -1,7 +1,7 @@
 # Mods, texture packs, skins and your own worlds
 
 Everything here was seen in a picture on 2026-12-26: `tests/feature_reel_3.py` makes its own small mod, pack, skin and world, so nothing has to be downloaded to try it. `tests/real_files.py` does the same with two mods, a skin and a city by other people; it says where they are.
-**First ask who made it.** A mod, pack, skin or map keeps its author's licence, also inside a film. Never put someone's files in a repository.
+**First ask who made it.** A mod, pack, skin or map keeps its author's license, also inside a film. Never put someone's files in a repository.
 
 Installed with uvx? Put `uvx --from mineimator-mcp@<the number in your settings>` in front of the `python -m` lines here.
 
@@ -30,14 +30,14 @@ Installed with uvx? Put `uvx --from mineimator-mcp@<the number in your settings>
 
 ### Shapes from Blender
 ```python
-p.mesh("chest.obj").at(0, 0, 0)                                 # one metre in Blender is one block; p.mesh("chest.obj", .5) is half as big
+p.mesh("chest.obj").at(0, 0, 0)                                 # one meter in Blender is one block; p.mesh("chest.obj", .5) is half as big
 p.mesh("hat.obj", .6, parent=steve["head"]).at(0, 0, 8)         # sits on the head and moves with it
 ```
 - Blender: File, Export, Wavefront (.obj), with "Triangulated Mesh" on and Path Mode "Copy". Without its window: `blender -b my.blend --disable-autoexec --python-expr "import bpy; bpy.ops.wm.obj_export(filepath='my.obj', export_triangulated_mesh=True, path_mode='COPY')"`.
-- Seen in Mine-imator: a round, bevelled chest in three colours, a smooth head with 16,000 triangles, two whole player rigs with their skins. Shadows, light and smooth edges are right; modifiers and the pose of the current frame are in the file.
+- Seen in Mine-imator: a round, beveled chest in three colors, a smooth head with 16,000 triangles, two whole player rigs with their skins. Shadows, light and smooth edges are right; modifiers and the pose of the current frame are in the file.
 - What looks to the front in Blender (-Y) looks to +Y here, like the mobs. The zero point of the file is the one it turns around.
-- Several pictures or plain colours in one shape are fine: they are put on one picture. A picture that repeats inside one triangle is not: bake it first.
-- Not taken over: bones and animation (a shape is stiff; export what should move as files of its own), shine, see-through colours, bump maps. Materials of files from before Blender 2.8 come out without their picture: link it to the Principled shader's Base Color first.
+- Several pictures or plain colors in one shape are fine: they are put on one picture. A picture that repeats inside one triangle is not: bake it first.
+- Not taken over: bones and animation (a shape is stiff; export what should move as files of its own), shine, see-through colors, bump maps. Materials of files from before Blender 2.8 come out without their picture: link it to the Principled shader's Base Color first.
 - Mine-imator has no import of its own for this. We write the file in which it keeps finished scenery (`.meshcache`), so another version of the program may refuse it.
 
 ### Blocks and mobs out of a mod
@@ -48,7 +48,7 @@ owl = p.model((mod, "assets/birds/geo/owl.geo.json"), texture="assets/birds/text
 ```
 - `python -m mineimator.mods list the-mod.jar` lists the blocks that work, the ones that don't with the reason, and the mobs.
 - Nothing in the `.jar` is run. Only pictures and `.json` files are read.
-- `tint="#7DB24C"` colours what the game colours by itself. Without it plants turn green and dyed things white, so give a lampshade its colour here: `tint="#B02E26"`.
+- `tint="#7DB24C"` colors what the game colors by itself. Without it plants turn green and dyed things white, so give a lampshade its color here: `tint="#B02E26"`.
 - Blocks with several states want all of them: `facing="north", horizontal_connection="single"`. Leave one out and the message lists what there is.
 - **Only works when the shape is a file.** Many mods build their mobs, chests and machines in program code; those can't be read. Nearly all plain blocks and mobs made with GeckoLib can.
 - A mod's own animations are not taken over: act it yourself, like any mob. A wing that disappears has turned into the body: other sign.
@@ -58,9 +58,9 @@ owl = p.model((mod, "assets/birds/geo/owl.geo.json"), texture="assets/birds/text
 ### Texture packs
 - The pack goes on every block, mob, item and place; not on shapes, sky and particles.
 - Own pack: a `.zip` with `pack.mcmeta` and pictures under Minecraft's names, `assets/minecraft/textures/block/oak_planks.png`. Only the changed ones are needed. `texture_pack()` in `feature_reel_3.py` makes one in ten lines.
-- The game colours grass and leaves itself: a white `grass_block_top` turns out light green.
+- The game colors grass and leaves itself: a white `grass_block_top` turns out light green.
 - Packs in high resolution work, but load slower. Packs that need OptiFine or shaders lose that part.
-- **Flat colours without a downloaded pack**: `flat_pack()` in the skill's `blue_village.py` makes one from the textures of the game on this PC, 3 plain colours per block. For films; the pack itself holds Mojang's pictures and must not be passed on.
+- **Flat colors without a downloaded pack**: `flat_pack()` in the skill's `blue_village.py` makes one from the textures of the game on this PC, 3 plain colors per block. For films; the pack itself holds Mojang's pictures and must not be passed on.
 - Untitled Duck Mod's goose brings its own honk: `assets/untitledduckmod/sounds/goose_honk_1.ogg` to 3 in the jar.
 - One pack for the whole film. Two looks in one film: render twice and cut.
 
@@ -71,7 +71,7 @@ A skin is 64 x 64. Take a player's from the game's own textures and paint on it:
 1. Where it is: `%APPDATA%/.minecraft/saves/<world>/region`; in worlds from 26.3 `.../dimensions/minecraft/overworld/region`. Work on a copy and close the game first.
 2. Stand in the place, press F3, and note the block position. Then copy the part you need: `python -m mineimator.world_map convert <region> worlds/mine/region x0 z0 x1 z1`.
 3. A map of it: `python -m mineimator.world_map worlds/mine/region map.png`.
-4. `p.world("worlds/mine/region", (x0, y0, z0), (x1, y1, z1), origin=(x, y, z))`. More in "Real Minecraft worlds" of this guide: levelling, villages, turning.
+4. `p.world("worlds/mine/region", (x0, y0, z0), (x1, y1, z1), origin=(x, y, z))`. More in "Real Minecraft worlds" of this guide: leveling, villages, turning.
 - Builders' worlds often hold marker blocks for tools (ore blocks at corners, striped edges). Take them out of your copy: `land.swap(emerald_block="air")`, `land.save(...)`. It changes that block everywhere, so look for it in the walls first.
 - A server's world: ask its owner for the world folder. Bedrock worlds have to be converted to Java first (not tried).
 

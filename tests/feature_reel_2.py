@@ -61,7 +61,7 @@ p.scenery("Graveyard", parent=st).at(400, 0, 0)
 
 pair = lambda st: (mob(st, 25), mob(st, -25, "zombie"), p.block("grass_block", (-6, -8, 0), (12, 1, 4), parent=st))
 for title, lens in (("Plain", {}), ("ACES, exposure 2", ACES), ("ACES + contrast .1, saturation 1.3, vibrance .3", {**ACES, "cam_color_correction": True, "cam_contrast": .1, "cam_saturation": 1.3, "cam_vibrance": .3}),
-                    ("Colour burn light blue", dict(cam_color_correction=True, cam_color_burn="#A8C8FF")),
+                    ("Color burn light blue", dict(cam_color_correction=True, cam_color_burn="#A8C8FF")),
                     ("Vignette + grain", dict(cam_vignette=True, cam_vignette_softness=.8, cam_vignette_strength=.8, cam_grain=True, cam_grain_strength=.3)),
                     ("Chromatic aberration + distort", dict(cam_ca=True, cam_distort=True, cam_distort_amount=.15))):
     st, f = shot(title, **lens)

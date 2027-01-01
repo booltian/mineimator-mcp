@@ -30,7 +30,7 @@ sword.key(BACK, "easeoutquad").key(BACK + 4, pos_z=18, rot_x=-44)  # stuck in hi
 act(hero, BLOW, "held slam")
 zf.pose(BLOW - 14, "shocked")
 
-# The camera, and the flash. The rival takes the blow when the colours are back: until then both hold still
+# The camera, and the flash. The rival takes the blow when the colors are back: until then both hold still
 cam = p.camera().look(0, (0, 170, 30), (0, 0, 17), "linear", cam_fov=34).look(BLOW - 21, (-4, 130, 26), (-4, 0, 17), "instant")
 cam.look(BLOW - 20, (10, 104, 14), (-1, 0, 18), "linear").look(BLOW - 1, (8, 92, 14), (-1, 0, 18), "instant")
 assert p.impact(cam, BLOW, ring, (3, 0, 20), white=2, lines=16, push=.25) == BACK

@@ -191,7 +191,7 @@ Wear(alex, "long hair")                               # after the skin is set; n
 Wear(alex, "cape", "#3B6E8F")
 Wear(steve, "scarf", wind=(45, 10))                   # a wind to the right, in units a second
 ```
-- Pieces: `hair` (the skin's own hair as thick locks), `long hair` (goes on down the back), `ponytail`, `cape`, `scarf`, `coat` (a tunic with a belt; without a colour it goes on in the shirt's own pixels).
+- Pieces: `hair` (the skin's own hair as thick locks), `long hair` (goes on down the back), `ponytail`, `cape`, `scarf`, `coat` (a tunic with a belt; without a color it goes on in the shirt's own pixels).
 - **They swing by themselves.** `p.save()` works out how they move from what the mob does: they trail behind a runner, whip round in a hook, sway a little when nothing happens, stay outside the body and come along at a cut. After a cut a standing mob's clothes hang still, and a runner's already fly behind. So put everything on before `save()`, and never key it yourself.
 - Hair needs a player, with any skin that has hair; all nine of the game were looked at. The other pieces fit everything with an upright body and a head, a creeper too. Not cows and other bodies that lie.
 - One item takes about half a second to paint and one second per 600 frames.
@@ -249,10 +249,10 @@ Java worlds only. Bedrock saves are stored differently: convert them to Java fir
 ### Texture packs (yard fight)
 More, with mods, own models, posters and own worlds: `guide("mods")`, the file MODS.md.
 - `p.pack("some pack.zip")` just before `p.save()` puts a Minecraft resource pack on every mob, block, item and place. Shapes, sky and particles keep their own look. The `Face` pieces fit it as they are.
-- Bare Bones gives the plain "Mojang trailer" look: solid leaves, flat colours. Its licence is "all rights reserved" and the author asks people to write first for commercial use: fine for tests, get permission before posting a video that earns money.
+- Bare Bones gives the plain "Mojang trailer" look: solid leaves, flat colors. Its license is "all rights reserved" and the author asks people to write first for commercial use: fine for tests, get permission before posting a video that earns money.
 
 ### Faces (village kick, yard fight)
-- `f = Face(mob, "#6E9859")` covers the painted face with moving eyes, brows and mouth; the colour is the skin's. Works on human and zombie heads.
+- `f = Face(mob, "#6E9859")` covers the painted face with moving eyes, brows and mouth; the color is the skin's. Works on human and zombie heads.
 - `f.pose(frame, gaze=(0, -.6), lids=.5, brow=25, eyes=1.2, mouth=(4, 2))`: brow above 0 is angry, below 0 worried. Give only what changes; repeat a pose to hold it.
 
 ### Painted faces (face reel, face reel animals)
@@ -265,7 +265,7 @@ end = f.say(90, "Nice weather today.")          # mouth shapes, 2 frames a sound
 f.pose(end, "laugh", over=6)
 end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the sound, the mouth opens as far as it is loud; own recordings too
 ```
-- **Without a style every mob has its own eyes and mouth.** They keep the place, colours and shape the mob has in the game, only bigger: bar pupils for the sheep, slits for cat, fox and dragon, beads for panda, axolotl and polar bear, heavy lids for cow, squid and turtle, eight red eyes for the spider. The creeper keeps its own mouth, the snow golem's is made of coal, and enderman, blaze, iron golem, breeze, allay and creaking have none until it opens.
+- **Without a style every mob has its own eyes and mouth.** They keep the place, colors and shape the mob has in the game, only bigger: bar pupils for the sheep, slits for cat, fox and dragon, beads for panda, axolotl and polar bear, heavy lids for cow, squid and turtle, eight red eyes for the spider. The creeper keeps its own mouth, the snow golem's is made of coal, and enderman, blaze, iron golem, breeze, allay and creaking have none until it opens.
 - What a mob doesn't have it doesn't get. The warden has no eyes: its mouth and feelers show the feeling. An endermite has only its glowing red patch. A ghast keeps its eyes shut (red ones open in anger and fear).
 - **Animals keep their snout or beak**, and a small jaw opens under it (`f.jaw`); wolf, cat, fox, polar bear and bat have teeth in it. Ravager and ender dragon open the mouth they have, the spider spreads two fangs. Bee, squid, guardian and endermite have no mouth. Their feeling is all in the eyes, so help with head, ears and body.
 - At height 0 these hang into the ground, face or legs first: phantom, axolotl, dolphin, vex, allay, bat (1 to 2 units), guardian 4, squid 17, happy ghast 26, ghast 49. Lift them at least that far with `.at(x, y, z)`; what flies looks right a block or more up.
@@ -277,7 +277,7 @@ end = PaintedFace(cow).voice(120, "minecraft:mob/cow/say1", .8)   # plays the so
 - Works on 49 of the 68 mobs and on player skins (`skin=`). A snow golem needs `p.char("snow_golem", pumpkin="false")`. With a texture pack (`p.pack`) the painted front keeps Minecraft's own picture of the mob; take the cubes there. Not on fish, parrot, horse, llama, camel, wither (no head of their own) and goat, frog, hoglin, sniffer, armadillo, nautilus (eyes on top or on a tilted head): those say so.
 - `PaintedFace(mob, "anime", iris_color="#2E8B57", brow_color="#5A3A1A", y=4.2, mouth=1.2)` changes the style for one character (`STYLES` lists every measure). `clean=False` leaves a beard on. `skin="#B07B62"` helps when a mask was taken for skin.
 - `PaintedFace(steve, jaw=True)`: the chin goes down with the mouth. People, zombies, skeletons, villagers and their kin, in every style but `screen`.
-- `PaintedFace(steve, depth=True)`: eyes and an open mouth are holes in the head, and blocky lids stand out and move with the feeling. The eyes turn square with it, as round ones look wrong under square lids; colours, places and sizes stay. Same mobs and styles as `jaw`, and all piglins, which keep the jaw under their snout; not together with `jaw=True`. Looked at on Steve, Alex, Kai with hair, zombie, skeleton, villager and the five piglins. An open mouth stays below the eyes, with some face between them. Best in close-ups; from far away nobody sees the difference.
+- `PaintedFace(steve, depth=True)`: eyes and an open mouth are holes in the head, and blocky lids stand out and move with the feeling. The eyes turn square with it, as round ones look wrong under square lids; colors, places and sizes stay. Same mobs and styles as `jaw`, and all piglins, which keep the jaw under their snout; not together with `jaw=True`. Looked at on Steve, Alex, Kai with hair, zombie, skeleton, villager and the five piglins. An open mouth stays below the eyes, with some face between them. Best in close-ups; from far away nobody sees the difference.
   - In a close-up in which the sun only grazes the face, the shadows of lids and brows turn into jagged smudges, in high quality only. For that mob: `for _, *pieces in face.bars + face.lids: [piece.set(shadows=False) for piece in pieces]`.
 - Without `depth` it is one flat picture: turned 50 degrees away it still reads, from the side there is nothing to see. Turn the head to the camera for a feeling.
 - A villager's nose hides the middle of the mouth, so talking shows at both sides of it. A creeper or player talks better in a close-up.
@@ -316,7 +316,7 @@ hold = Stiff(fenn, "right_arm", brow, 20, 96)                # swings there in 6
   - Seen from the side, somebody who looks to the right shows his **right** arm, one who looks to the left his left one: Mine-imator's world is a mirror.
 - On frame 0 of a film the arm does not reach yet: pose it by hand there too, or start one frame later.
 - `route = p.path([(x, y, z), ...])`, then `pig.key(f0, "linear", path_obj=route, path_offset=0).key(f1, path_offset=420)`. The offset is distance along the route in units, and the pig turns with the curve.
-- Keep the traveller **out of the path's folder**, or the folder's position counts twice and it ends up far away.
+- Keep the traveler **out of the path's folder**, or the folder's position counts twice and it ends up far away.
 
 ### Running and hitting (R27, R28)
 - Run from the tutorial: legs ±20 swapped every 10 frames, arms ±40 with elbows at 25, body leaning 10; halfway, the leg coming forward bends 50 and lifts 3. It is softer than the stiff run above.
@@ -337,7 +337,7 @@ clock.key(0, "linear", item_name="clock_00").key(70, "instant", item_name="clock
 cake = p.item("cake", image="bites.png", sheet=(4, 1))  # your own: 4 pictures side by side in one file, in 1 row
 cake.key(30, "instant", item_slot=1)                  # counted from 0, from the upper left, as you read
 ```
-  - **`"instant"` on every key with a name.** With any other ease Mine-imator runs through its whole list of items up to the next name, a new one in every frame. The package refuses that, and names that don't exist, which would be a diamond sword. Only pictures with numbers that are neighbours may run: `clock_00` is noon, `clock_16` sunset, `clock_32` midnight, `clock_48` sunrise, and after `clock_63` begin again with `"instant"`. The sky that fits goes from `bg_sky_time=0` to 180. A compass (`compass_00` to `compass_31`) is numbered the same way, not tried.
+  - **`"instant"` on every key with a name.** With any other ease Mine-imator runs through its whole list of items up to the next name, a new one in every frame. The package refuses that, and names that don't exist, which would be a diamond sword. Only pictures with numbers that are neighbors may run: `clock_00` is noon, `clock_16` sunset, `clock_32` midnight, `clock_48` sunrise, and after `clock_63` begin again with `"instant"`. The sky that fits goes from `bg_sky_time=0` to 180. A compass (`compass_00` to `compass_31`) is numbered the same way, not tried.
   - To move it at the same time, key the hand or a folder it is in, not the item itself.
   - A bow at the speed of the game: `bow = held(stray, "bow")`, then `bow_pulling_0`, 16 frames later `bow_pulling_1`, 6 after that `bow_pulling_2`, and `bow` when he lets go. Arms: right `rot_x=-90, rot_z=6`, left `rot_x=-90, rot_z=-28`. The arrow that flies is an item of its own, `p.item("arrow")` with `rot_y=-45` for one that flies to the right.
   - **The grip stays the one of the first thing.** Sword, axe and pickaxe can take each other's place, in `held` and in `hold`. A sword that becomes a bow, a fishing rod, a bucket or an apple sits wrong in the hand: take a second item and change `visible` in the same frame.
@@ -357,16 +357,16 @@ cake.key(30, "instant", item_slot=1)                  # counted from 0, from the
 - Special blocks (R20), empty air as a `p.block`: `p.special("chest")`, `boat`, `minecart`, `sign`, `lever`, `banner` (plain white), `armor_stand`, `piston`.
 - Items (R19): `spin=True, bounce=True` for a floating pickup; `.set(glint_mode=1)` gives the purple enchanted shine.
 
-### Colour and look (shot 9)
+### Color and look (shot 9)
 - Flash white: `mix_color="#FFFFFF", mix_percent=.75`. Half see-through: `alpha=.4` and `.set(depth=1)`, or the sky shows in place of the set behind it (slimes have it already). Tint: `rgb_add="#800000"`. Darken (soot): `rgb_mul="#6A6462"`.
 - `visible=False` hides an object and its parts.
-- **Impact flash** (impact reel), for the one blow that decides a fight: one white frame, 6 frames of white figures on black with lines that run to the blow, then the colours again.
+- **Impact flash** (impact reel), for the one blow that decides a fight: one white frame, 6 frames of white figures on black with lines that run to the blow, then the colors again.
 ```python
 ring = p.folder("ring")                               # both fighters are made in it, parent=ring, and nothing else
 back = p.impact(cam, 82, ring, (3, 0, 20))            # the frame of the blow, and the point it lands on; the camera already has a key before it
-act(zombie, back, "fall")                             # he flies only when the colours are back: until then everything holds still
+act(zombie, back, "fall")                             # he flies only when the colors are back: until then everything holds still
 ```
-  - The camera makes the colours, so skin, hands, faces and swords all turn white by themselves. The two are lifted into the empty sky for these frames, which is why the set is gone.
+  - The camera makes the colors, so skin, hands, faces and swords all turn white by themselves. The two are lifted into the empty sky for these frames, which is why the set is gone.
   - It lives on the outline: film from the side, with air between the two and the weapon against black. Seen from behind the zombie the sword was gone.
   - Leave the sword where it hit until `back`, then let it go on. The shake starts at `back` too, 6 frames.
   - `white=2, lines=16, push=.25` is slower and grander: three quarters of a second, and the camera glides a quarter of the way to the blow. The one who strikes has to stay down for as long: `*slam, stay, home = MOVES["slam"]; MOVES["held slam"] = *slam, (stay[0] + 20, *stay[1:]), (home[0] + 20, *home[1:])`. Once per fight, and never more than three flashes in a second: some viewers get fits from it.
@@ -374,7 +374,7 @@ act(zombie, back, "fall")                             # he flies only when the c
 - On a character's own row these reach all its parts.
 
 ### Text and shapes (shot 10)
-- `p.text("TODAY", parent=room)` is white Minecraft lettering facing +Y, centred, about 5 units per letter. Turned 180 it reads mirrored.
+- `p.text("TODAY", parent=room)` is white Minecraft lettering facing +Y, centered, about 5 units per letter. Turned 180 it reads mirrored.
 - `face_camera=True` always turns to the camera.
 - `p.shape("cube" | "cone" | "cylinder" | "sphere" | "surface")` is 16 units wide.
 
@@ -411,8 +411,8 @@ ride.key(180, "instant", visible=False)               # and here the plain camer
 | Look | Values |
 |---|---|
 | Brighter, richer (Academy) | `cam_light_management=True, cam_tonemapper=2, cam_exposure=2, cam_gamma=2.2` |
-| Strong colours | the above and `cam_color_correction=True, cam_contrast=.1, cam_saturation=1.3, cam_vibrance=.3`. Nearly too much: halve it |
-| Colour burn | `cam_color_correction=True, cam_color_burn="#A8C8FF"` turns everything dark blue-green. Use a colour much closer to white |
+| Strong colors | the above and `cam_color_correction=True, cam_contrast=.1, cam_saturation=1.3, cam_vibrance=.3`. Nearly too much: halve it |
+| Color burn | `cam_color_correction=True, cam_color_burn="#A8C8FF"` turns everything dark blue-green. Use a color much closer to white |
 | Old film | `cam_vignette=True, cam_vignette_softness=.8, cam_vignette_strength=.8, cam_grain=True, cam_grain_strength=.3`. Grain .3 is heavy |
 | Broken lens | `cam_ca=True, cam_distort=True, cam_distort_amount=.15`. Blurs the edges; hits only |
 
@@ -421,7 +421,7 @@ ride.key(180, "instant", visible=False)               # and here the plain camer
   - The lamps must cast shadows (the default): with `.set(shadows=False)` nothing happens. With the sun behind hardly anything is seen either. Keep the range short, so that they light nothing but the figure and the ground at its feet. Seen **only in high quality**.
   - `subsurface=.3` to `.7` is a line. From 1.5 on thin bodies like Steve shine all over. It reacts to **every** lamp with shadows: beside a strong one stay at .3 (warden, strength 3), or his arms burn out to white.
   - Parts as thin as paper (the warden's feelers) turn white all over, even at .1. Leave them out: `d = mob["right_tendril"].d; d["inherit"] = {**d["inherit"], "subsurface": False}`.
-  - Softer: `light_size=16, light_fade_size=1`, and more strength. Two colours give two edges.
+  - Softer: `light_size=16, light_fade_size=1`, and more strength. Two colors give two edges.
 - `emissive=1` lights up a mob or block in the dark. With `cam_bloom=True` bright blocks get a halo. `glow_color` with `.set(glow=True)` added little beyond that.
 - **One lamp with a wide, warm glow around it**, as in AnxiousCynic's [Lighting and Glow](https://www.youtube.com/watch?v=Y0gQWA4rW0g), who makes it with render settings of the paid upgrade. Nearly the same without: `lamp.set(glow=True, shadows=False)`, and on the camera `cam_bloom=True, cam_bloom_threshold=.9, cam_bloom_radius=10, cam_bloom_intensity=1.2, cam_bloom_blend="#FFBA98"`. It shows in drafts too. For dark rooms: a pale wall beside the lamp burns out to white.
 - **Only the shining pixels of blocks** (`tests/glow_reel.py`): `lit = p.glow(place)`, where `place` comes from `p.world`, `p.scenery` or `p.block`. The mouth of a furnace, the eyes of a jack o'lantern, the cracks in magma, the specks in sculk, copper bulbs, vaults, froglights: 117 textures, worked out from the game on this PC, so new blocks are in it.
@@ -438,21 +438,21 @@ ride.key(180, "instant", visible=False)               # and here the plain camer
   - `only_render_glow` shows **only in high quality** (`preview` with `high`); a normal draft leaves it out. Without that field the see-through part of the card hides what is behind it.
   - A glow card also hides every **glow card behind it**: a card of mist before the camera wiped out a shining portal 60 blocks away. Keep them out of each other's way, give the nearer one a higher `depth`, or make the far one a plain bright card (`glow=False`, `emissive=1`): beams pass before that without harm.
   - It gives no light. Put a spotlight in the same direction beside a beam and a small lamp in a flame. Three beams at different depths look like one with a body.
-- `roughness=0, metallic=1` on a floor makes a mirror. It takes on the sky's colour. Needs `balanced` or `extreme` and high quality on.
+- `roughness=0, metallic=1` on a floor makes a mirror. It takes on the sky's color. Needs `balanced` or `extreme` and high quality on.
 
 ### Light and sky (shots 18, 19)
 - `p.sky().key(0, bg_sky_time=-45)`: -45 is day (default), 60 a low sun in front of the camera, 180 night with stars.
-- **In a draft the colour of the sunlight comes one frame late.** The first frame after a cut from night or sunset to day is too dark, under a sky that is right already. High quality has it right, so there is nothing to repair. In a draft that others will see, put the night last.
+- **In a draft the color of the sunlight comes one frame late.** The first frame after a cut from night or sunset to day is too dark, under a sky that is right already. High quality has it right, so there is nothing to repair. In a draft that others will see, put the night last.
 - `p.light().at(x, y, z, light_color="#FFB060", light_range=120, light_strength=2)` is a lamp.
 - `p.light(spot=True)` with `rot_x` tipping it down makes a cone with a sharp pool of light.
 - **Lamps with shadows cost time.** In high quality each point lamp draws the whole scene six more times per sample, a spotlight once, a lamp with `.set(shadows=False)` hardly anything. A room with three shadow lamps rendered about eight times slower. Use one spotlight for the shadows and shadowless lamps for the rest, and hide lamps that are off (`visible=False`).
 
 - **Photo studio** (studio reel), to show one figure or for a thumbnail: a pale floor that runs up into the wall without an edge, and five lamps.
 ```python
-room = p.studio("#FF7F9C")                            # the colour of the lamp for the wall
+room = p.studio("#FF7F9C")                            # the color of the lamp for the wall
 m = p.char("human", skin="me.png").key(0, subsurface=.3, rot_z=-20)   # .3 is for the light along the edges
 p.camera().look(0, (0, 122, 24), (0, 0, 18), cam_fov=25)
-room["wall"].key(72, "instant", light_color="#38D0B0")   # another colour at a cut
+room["wall"].key(72, "instant", light_color="#38D0B0")   # another color at a cut
 ```
   - Turn the figure, not the camera: the wall is open to the front, and the edge lamps stand close behind the middle, for one figure of Steve's size.
   - Lamps: `room["wall"]`, `["key"]`, `["fill"]`, `["left edge"]`, `["right edge"]`. Stronger edges: `light_strength=20` for the last two.
@@ -460,7 +460,7 @@ room["wall"].key(72, "instant", light_color="#38D0B0")   # another colour at a c
   - The film has a sky already: `p.studio(sky=that_sky, frame=100)` makes it dark from there on.
 - Three lamps at night (R12): warm key at the front side (strength 2), dim blue fill opposite (.4), strong blue behind (4). Gives a clear figure with an edge of light.
 - The blue Shorts look (R2) is `SHORTS` and `SHORTS_CAM` in `tests/feature_reel_2.py`: 9:24 on the clock, strong blue sky, blue fog that swallows the far houses.
-- Fog (R2, R3): `bg_fog_distance` is where it is full, `bg_fog_size` how long it takes to build. The distance must be more than the camera's distance to the subject, or everything is white. Own colours: `bg_fog_custom_color=True, bg_fog_color=...` for the sky, `bg_fog_custom_object_color=True, bg_fog_object_color=...` for things.
+- Fog (R2, R3): `bg_fog_distance` is where it is full, `bg_fog_size` how long it takes to build. The distance must be more than the camera's distance to the subject, or everything is white. Own colors: `bg_fog_custom_color=True, bg_fog_color=...` for the sky, `bg_fog_custom_object_color=True, bg_fog_object_color=...` for things.
 - Clouds: `p.data["background"]["sky_clouds_mode"] = "flat"`. One setting for the whole film.
 
 ### Wind (wind reel)
@@ -525,7 +525,7 @@ The fifth value of a project: `Project("My film", 1920, 1080, 24, "balanced")`. 
 ## Did not work as expected
 - `p.special("bell")`: only a small yellow piece showed, in both reels.
 - A wrong value name is ignored by Mine-imator without a word. The `mineimator` package refuses names that are not in `data/mi_values.txt`.
-- `bg_fog_object_color` as "#RRGGBB" came out black: Mine-imator reads that one colour only as a number. The package converts it.
+- `bg_fog_object_color` as "#RRGGBB" came out black: Mine-imator reads that one color only as a number. The package converts it.
 - The program's log fills with "invalid type String" warnings during export. Cause not found; no visible harm.
 
 ## Not tested yet

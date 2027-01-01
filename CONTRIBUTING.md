@@ -29,7 +29,7 @@ Where things are: `scene.py` writes projects, `moves.py`, `limbs.py` and `ride.p
 
 ## What can't go in
 - Files from Minecraft or Mine-imator: textures, models, sounds, structures. Read them from the user's own installation instead
-- Mods, packs, skins, maps, rigs or sounds by other people, unless their licence clearly allows it; sounds only if they are CC0
+- Mods, packs, skins, maps, rigs or sounds by other people, unless their license clearly allows it; sounds only if they are CC0
 - Names, paths or keys from your own computer
 
-Your contribution is published under the [MIT licence](LICENSE), like the rest. Be kind to each other.
+Your contribution is published under the [MIT license](LICENSE), like the rest. Be kind to each other.

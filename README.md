@@ -98,7 +98,9 @@ Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 
 ![Four players with long hair, a cape, a ponytail with a scarf and a long coat, a runner whose hair and cape stream behind, and a punch](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/wear.jpg)
 
-**Wind, items that change, a camera that rides along:** grass, leaves and wheat bend in a breeze or a storm, and one gust can run over a field. `pail.key(24, "instant", item_name="water_bucket")` fills a bucket in the middle of a shot; the same way a bow is drawn and a clock runs, and a picture sheet of your own shows a cake eaten bite by bite. `p.camera("eyes", zombie["head"])` looks through its eyes; a camera can also ride on a horse, a boat or a bee.
+**Wind, items that change, a camera that rides along:** grass, leaves and wheat bend in a breeze or a storm, and one gust can run over a field. `pail.key(24, "instant", item_name="water_bucket")` fills a bucket in the middle of a shot; the same way a bow is drawn and a clock runs, and a picture sheet of your own shows a donut eaten bite by bite. `p.camera("eyes", zombie["head"])` looks through its eyes; a camera can also ride on a horse, a boat or a bee.
+
+![A gust runs over a wheat field, grass and flowers bend in a storm, Steve fills a bucket and eats a donut bite by bite, the camera jumps over a fence behind a rider and looks at a frightened Steve through a zombie's eyes](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/wind-items-camera.webp)
 
 ## Good to know
 - Times on the test computer: 45 to 80 s for the first preview, then about 12 s for another project; 60 frames in 1080p high quality about a minute.
@@ -117,6 +119,6 @@ uv run python tests/server_check.py    about two minutes; really renders
 ## Joining in
 Bug reports, ideas and code are welcome: [CONTRIBUTING.md](https://github.com/booltian/mineimator-mcp/blob/main/CONTRIBUTING.md) says how.
 
-## Licence
+## License
 MIT, see [LICENSE](https://github.com/booltian/mineimator-mcp/blob/main/LICENSE). Nothing from Mojang or Mine-imator is included: art, models and structures come from your own installation.
 Minecraft is a trademark of Mojang/Microsoft. This project is not connected to the makers of Mine-imator either.

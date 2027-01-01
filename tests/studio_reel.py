@@ -1,4 +1,4 @@
-"""The photo studio: three figures, three wall colours, one camera. python tests/studio_reel.py [width height], then render "Studio reel" WITHOUT draft: a draft shows no lamps"""
+"""The photo studio: three figures, three wall colors, one camera. python tests/studio_reel.py [width height], then render "Studio reel" WITHOUT draft: a draft shows no lamps"""
 import sys
 
 from mineimator import Hands, PaintedFace, Project, act

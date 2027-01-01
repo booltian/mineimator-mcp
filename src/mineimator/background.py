@@ -77,7 +77,7 @@ def kind(h):
 
 
 def find_button(area, green):
-    """The Save button in the strip x 1020 to 1140, y 250 to 950: green rows with the flat grey of the box to their left. A slime in the view is just as green."""
+    """The Save button in the strip x 1020 to 1140, y 250 to 950: green rows with the flat gray of the box to their left. A slime in the view is just as green."""
     left, right = area[:, :16], area[:, 20:]
     hit = np.min([abs(right - c).max(2) for c in (green, green + (255 - green) * .2)], 0) < 8  # a fifth lighter once it has been pressed
     rows = np.nonzero((hit.mean(1) > .5) & (np.ptp(left, 1).max(1) < 6) & (abs(left - green).max(2).min(1) > 60))[0]
@@ -191,7 +191,7 @@ class App:
             raise RuntimeError(f"Mine-imator's window is {r.right}x{r.bottom} inside instead of 1920x1057, so its buttons can't be found")
 
     def welcome(self):
-        """Closes the message of a first start, and reads the colour of the buttons, which depends on the user's theme."""
+        """Closes the message of a first start, and reads the color of the buttons, which depends on the user's theme."""
         def plain(px, x, y):  # an even patch, not a picture of a project
             p = px[y:y + 20, x:x + 6].reshape(-1, 3).astype(int)
             return p.mean(0) if np.ptp(p, 0).max() < 12 else None

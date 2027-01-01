@@ -4,7 +4,7 @@
     Wear(steve, "cape", "#B02E26")
     Wear(steve, "scarf", "#3C78D8", wind=(60, 0))      # a wind to the right, in units a second
 
-Hair comes out of the skin's own pixels, and so does a coat without a colour. Each piece is a chain of strips two pixels high that bend, one hanging on the other.
+Hair comes out of the skin's own pixels, and so does a coat without a color. Each piece is a chain of strips two pixels high that bend, one hanging on the other.
 """
 import math
 from types import SimpleNamespace
@@ -167,7 +167,7 @@ class Wear:
         return part
 
     def _cloth(self, bottom, inside="front", stripes=()):
-        """Paint in one colour: folds from top to bottom, a hem, darker where it is turned to the body."""
+        """Paint in one color: folds from top to bottom, a hem, darker where it is turned to the body."""
         def pixel(side, at):
             much = .93 + .1 * _noise(at[0] + 40, at[1] + 40) + (.05 if math.floor(at[0] + 40) % 3 else -.06)
             if at[1] < bottom + 1:
@@ -235,7 +235,7 @@ class Wear:
         top = np.array([self._own("top", (x0 + i + .5, y1, z0 + j + .5)) for i in range(w) for j in range(d)])
         hair, face = np.median(top, 0), np.median([self._own("front", (x0 + i + .5, y0 + j + .5, z1)) for i in range(2, w - 2) for j in range(1, h // 2)], 0)
         if abs(hair - face).max() < 25:
-            raise ValueError("this skin has no hair to build with: the top of its head has the colour of its face")
+            raise ValueError("this skin has no hair to build with: the top of its head has the color of its face")
         is_hair = lambda c: np.linalg.norm(c - hair) < np.linalg.norm(c - face)
         true = lambda c: c if np.linalg.norm(c - hair) < 90 else hair  # no ties and glasses in it
         look = lambda c: tuple(int(min(255, v)) for v in (np.array(self.color) * c.mean() / max(hair.mean(), 1) if self.color else c))

@@ -2,7 +2,7 @@
 
     hat = p.mesh("hat.obj", parent=steve["head"]).at(0, 0, 8)
 
-One metre in Blender is one block. What looks to the front in Blender (-Y) looks to +Y here, like the mobs. A shape stands still in itself: export what should move as files of its own.
+One meter in Blender is one block. What looks to the front in Blender (-Y) looks to +Y here, like the mobs. A shape stands still in itself: export what should move as files of its own.
 """
 import gzip
 import io
@@ -16,7 +16,7 @@ LIMIT = 8192  # points across the finished picture
 
 
 def _materials(path):
-    """name: a picture, or one colour as a small one."""
+    """name: a picture, or one color as a small one."""
     out, now = {}, None
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else ():
         word, _, rest = line.strip().partition(" ")

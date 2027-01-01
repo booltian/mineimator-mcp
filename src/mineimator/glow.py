@@ -45,7 +45,7 @@ def shining(name, read, extra=None):
     off = (extra or {}).get(name) or next((m.expand(b) for a, b in OFF if (m := re.fullmatch(a, name))), None)
     if off and (dark := read(off)) is not None and dark.shape[1] == img.shape[1]:
         dark = dark[np.arange(img.shape[0]) % dark.shape[0]]  # one of the two may be a strip of moving pictures
-        vivid = (v >= 90) & (v - img[..., :3].min(2) >= 50) | (v >= 225)  # grey metal beside a fire is lighter too, but does not shine
+        vivid = (v >= 90) & (v - img[..., :3].min(2) >= 50) | (v >= 225)  # gray metal beside a fire is lighter too, but does not shine
         out = vivid & ((np.abs(img[..., :3].astype(int) - dark[..., :3]).sum(2) > 45) & (v >= dark[..., :3].max(2)) | (dark[..., 3] == 0))
     elif re.fullmatch(ALL, name):
         out = seen

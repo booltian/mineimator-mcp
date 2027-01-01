@@ -161,7 +161,7 @@ class Obj:
             values = self._picture(frame, {k.lower(): v for k, v in values.items()})
         for k, v in values.items():
             if k.lower() == "bg_fog_object_color" and isinstance(v, str):
-                v = int.from_bytes(bytes.fromhex(v[1:]), "little")  # the one colour it does not read as #RRGGBB: black otherwise
+                v = int.from_bytes(bytes.fromhex(v[1:]), "little")  # the one color it does not read as #RRGGBB: black otherwise
             if k.lower() == "bg_wind_strength" and v:
                 v += OFF
             # Mine-imator resets every value a keyframe does not mention, so each key carries the full pose
@@ -188,7 +188,7 @@ class Obj:
             if before.get("ITEM_NAME") and before["TRANSITION"] != "instant":
                 known = assets()["item_textures"]
                 a, b = sorted(map(known.index, (before["ITEM_NAME"], new)))
-                if len({n.rstrip("0123456789") for n in known[a:b + 1]}) > 1:  # clock_00 to clock_63 are neighbours: there it is what moves the hands
+                if len({n.rstrip("0123456789") for n in known[a:b + 1]}) > 1:  # clock_00 to clock_63 are neighbors: there it is what moves the hands
                     raise ValueError(f"from frame {last} to {frame} {self.d['name']} would flash through all items between {before['ITEM_NAME']} and {new}: put \"instant\" on its key at {last}. To move it meanwhile, move a folder it is in")
         return {"custom_item_slot": True, **values}
 
@@ -228,7 +228,7 @@ class Obj:
 class Face:
     """Eyes, lids, brows and a mouth stuck on the front of a human-shaped mob's head (human, zombie, skeleton).
 
-    Flat coloured cubes over the painted face. Key everything with pose(); what you leave out stays as it was.
+    Flat colored cubes over the painted face. Key everything with pose(); what you leave out stays as it was.
     gaze: (-1..1 to its left, -1..1 up). lids: 0 open, 1 shut. brow: tilt in degrees, + angry, - worried. lift: brows up in units.
     eyes: size, 1 normal. mouth: (width, height) in units, height 0 is a closed line.
     """
@@ -376,7 +376,7 @@ class Project:
     def mod_block(self, jar, name, corner=(0, 0, 0), label="", parent=None, tint=None, **state):
         """A block out of a mod's .jar (or a pack, or a Minecraft newer than Mine-imator's), as "mod:block", standing on `corner` (in blocks).
 
-        Directions are the world's: north is away from the camera, east is right. `tint` colours the parts the game colours by itself: plants are green without it, dyed things such as a lampshade white.
+        Directions are the world's: north is away from the camera, east is right. `tint` colors the parts the game colors by itself: plants are green without it, dyed things such as a lampshade white.
         One block per call. `python -m mineimator.mods list <jar>` lists what can be used. Blocks drawn by the mod's own program have no model file.
         """
         from . import mods
@@ -459,7 +459,7 @@ class Project:
         return Obj(self, "scenery", label, spin, temp=temp).at(x * B, z * B, (lo[1] - origin[1]) * B, rot_z=-90)  # Mine-imator loads land a quarter turn round
 
     def mesh(self, path, size=1, label="", parent=None):
-        """Any shape from Blender, exported as .obj: round, bevelled, with several pictures or plain colours. One metre is one block, times `size`. Hang it on a body part with `parent`."""
+        """Any shape from Blender, exported as .obj: round, beveled, with several pictures or plain colors. One meter is one block, times `size`. Hang it on a body part with `parent`."""
         from . import mesh
         path = Path(path)
         place, normal, uv, sheet = mesh.read(path)
@@ -490,14 +490,14 @@ class Project:
                 ("left edge", True, (22, -30, 34), (0, 0, 22), True, dict(light_color="#FFFFFF", light_strength=14, light_range=47, light_size=0, light_fade_size=0, light_spot_radius=50, light_spot_sharpness=.5)),
                 ("right edge", True, (-22, -30, 34), (0, 0, 22), True, dict(light_color="#FFFFFF", light_strength=14, light_range=47, light_size=0, light_fade_size=0, light_spot_radius=50, light_spot_sharpness=.5))):
             lamp = room.parts[name] = self.light(name, spot, room).set(shadows=shadows)
-            lamp.look(0, place, to, "instant", **v) if to else lamp.at(*place, ease="instant", **v)  # another colour comes at a cut, it does not creep in
+            lamp.look(0, place, to, "instant", **v) if to else lamp.at(*place, ease="instant", **v)  # another color comes at a cut, it does not creep in
         (sky or self.sky()).key(frame, "instant", bg_sunlight_strength=0, bg_ambient_color="#2C2A32", bg_ground_show=False, bg_sky_clouds_show=False)
         return room
 
     def path(self, points, label="path", parent=None, closed=False):
         """A smooth route. Send something along it with .key(f, path_obj=route, path_offset=distance in units).
 
-        Leave the traveller outside the path's folder: the path already adds the folder's position, so it would count twice.
+        Leave the traveler outside the path's folder: the path already adds the folder's position, so it would count twice.
         """
         o = Obj(self, "path", label, parent, path={"smooth": True, "closed": closed, "detail": 6, "shape_generate": False})
         for i, xyz in enumerate(points):
@@ -546,7 +546,7 @@ class Project:
         return Obj(self, "folder", label, parent)
 
     def impact(self, cam, frame, fighters, at, white=1, lines=6, push=0):
-        """The flash of a heavy blow: `white` frames of white, `lines` frames of white figures on black with lines that run to the point `at`, then the colours again. Returns the frame they are back at.
+        """The flash of a heavy blow: `white` frames of white, `lines` frames of white figures on black with lines that run to the point `at`, then the colors again. Returns the frame they are back at.
 
         fighters: the folder both of them are in, and nothing else. For these frames it is lifted into the empty sky, with the camera, so the set is gone. The camera needs a key before `frame`, and stands still from there. push=.2: over the lines it glides a fifth of the way to the blow.
         """

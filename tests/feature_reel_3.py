@@ -23,7 +23,7 @@ rng = np.random.default_rng(3)
 
 
 def tex(color, spots=(), size=16, noise=14):
-    """A Minecraft-like texture: one colour with a little noise, and rectangles (x0, y0, x1, y1, colour)."""
+    """A Minecraft-like texture: one color with a little noise, and rectangles (x0, y0, x1, y1, color)."""
     img = Image.new("RGB", (size, size), color)
     px = np.asarray(img).astype(int) + rng.integers(-noise, noise + 1, (size, size, 1))
     img = Image.fromarray(px.clip(0, 255).astype("uint8")).convert("RGBA")

@@ -57,8 +57,8 @@ FEELINGS = {k: {**NEUTRAL, **v} for k, v in {
     "dead": dict(eyes="cross", smile=-.2, open=.4, wide=.8, teeth=""),
 }.items()}
 
-# x, y: middle of an eye. w, h: its size. round: 0 square, 1 oval. iris: its size, 0 none. line: thickness of outlines, rim: their colour. tilt: outer corner up, degrees.
-# slot: shape of the pupil, dot: its colour. lid: colour of a lid one can see, droop: how far it always hangs. lashes: how many at the corner. glow: colour of a shine around the eye. facets: like an insect's. raised: brows are bars that stand out of the head
+# x, y: middle of an eye. w, h: its size. round: 0 square, 1 oval. iris: its size, 0 none. line: thickness of outlines, rim: their color. tilt: outer corner up, degrees.
+# slot: shape of the pupil, dot: its color. lid: color of a lid one can see, droop: how far it always hangs. lashes: how many at the corner. glow: color of a shine around the eye. facets: like an insect's. raised: brows are bars that stand out of the head
 _BASE = dict(x=2, y=4, w=2, h=2, round=1, white="#FFFFFF", line=.16, lash=.3, iris=1.4, pupil=.7, shine=.34, tall=1, brow=.62, long=2.4, gap=.65, taper=.35,
              mouth=1.7, size=3.2, lips=.24, ink="#1A0F0C", inside="#5A1016", tongue="#E0686E", blush="#FF6F6F", grid=0, flat=False, visor=False, fangs=False,
              tilt=0, slot="round", dot=None, rim=None, lid=None, droop=0, lashes=0, glow=None, facets=None, core=None, mute=False, grim=0, shut=False, marks=None, kind="", raised=False)
@@ -74,7 +74,7 @@ STYLES = {k: {**_BASE, **v} for k, v in {
 }.items()}
 STYLES = {"own": STYLES["cartoon"], **STYLES}
 
-# style "own": every mob its own eyes. The rule, taken from what people draw: keep the place, colours and shape the mob has in the game, and exaggerate them. Never give it what it doesn't have.
+# style "own": every mob its own eyes. The rule, taken from what people draw: keep the place, colors and shape the mob has in the game, and exaggerate them. Never give it what it doesn't have.
 # eyes: (side, x, y, size) of each, None for the usual place. core: a brighter middle. mute: no mouth unless it opens. grim: its mouth hangs. shut: only fear and anger open its eyes. marks: old tears.
 _BEAD = dict(iris=0, pupil=0, line=0, lash=0, brow=0)  # one dark spot with a shine
 _LAMP = dict(iris=0, pupil=0, shine=0, line=0, lash=0, brow=0)  # one light without a pupil
@@ -167,7 +167,7 @@ def _mix(a, b, t):
 
 
 def head_of(mob):
-    """The mob's head: its part, size (w, h, d), place of the front (x, y, z), pictures of the front and sides cut out of its texture, and `noses`, what sticks out: (left, right, bottom, top, front, colour of its lower edge)."""
+    """The mob's head: its part, size (w, h, d), place of the front (x, y, z), pictures of the front and sides cut out of its texture, and `noses`, what sticks out: (left, right, bottom, top, front, color of its lower edge)."""
     p = mob.p
     temp = next(t for t in p.data["templates"] if t["id"] == mob.d["temp"])
     from .scene import _find, _model_file, _picture_of
@@ -249,7 +249,7 @@ class PaintedFace:
         eyes = mine.pop("eyes", self.own and self.own["eyes"])
         colors = {k: mine.pop(k) for k in ("iris_color", "brow_color") if k in mine}
         self.style.update(mine)
-        if depth and self.style["round"] > .3:  # round eyes look wrong in a hole with a square lid: a mob keeps its colours, places and sizes, anybody else gets the blocky face
+        if depth and self.style["round"] > .3:  # round eyes look wrong in a hole with a square lid: a mob keeps its colors, places and sizes, anybody else gets the blocky face
             self.style.update({k: STYLES["block"][k] for k in ("round", "line", "lash", "iris", "pupil", "slot", "shine", "raised")} if mine else STYLES["block"])
         head = head_of(mob)
         part, w, h, x, y, z, front, noses = head.part, head.w, head.h, head.x, head.y, head.z, head.front, head.noses
@@ -346,7 +346,7 @@ class PaintedFace:
 
     # skin
     def _skin(self, front, clean, skin):
-        """The front of the head without the face painted on it, and the colours of eyes and hair."""
+        """The front of the head without the face painted on it, and the colors of eyes and hair."""
         a = np.array(front.convert("RGB")).astype(float)
         h, w, _ = a.shape
         self.pixels = a
@@ -357,7 +357,7 @@ class PaintedFace:
         rows = np.arange(h) >= h // 4
         good = a[near & rows[:, None]]
         hsv = lambda c: colorsys.rgb_to_hsv(*c / 255)
-        away = lambda c: abs((hsv(c)[0] - hsv(skin)[0] + .5) % 1 - .5) * hsv(c)[1]  # another colour than the skin, not just darker
+        away = lambda c: abs((hsv(c)[0] - hsv(skin)[0] + .5) % 1 - .5) * hsv(c)[1]  # another color than the skin, not just darker
         eye = max(a[h // 4 + 1:max(h // 4 + 2, h - 2), 1:-1].reshape(-1, 3), key=away)
         eye = eye if away(eye) > .06 else (74, 74, 82) if self.style["slot"] == "block" else (58, 110, 165)  # black eyes stay black there
         top = a[0].mean(0)
@@ -610,7 +610,7 @@ class PaintedFace:
                             elif y["slot"] == "bar":
                                 u, v = min(rw * .72, r * 1.5), r * .5
                                 layer(dot, inside([(ix - u, iy - v * .6), (ix - u * .85, iy - v), (ix + u * .85, iy - v), (ix + u, iy - v * .6), (ix + u, iy + v * .6), (ix + u * .85, iy + v), (ix - u * .85, iy + v), (ix - u, iy + v * .6)]))
-                            elif y["slot"] == "block":  # as high as the eye and near the nose, one colour; small in fright
+                            elif y["slot"] == "block":  # as high as the eye and near the nose, one color; small in fright
                                 r, high, color = r ** .6 * .5 ** .4, rh * min(1, .3 + .7 * wide) * (1 - .22 * abs(gy)), self.colors["iris_color"]
                                 bx, by = cx + max(-1, min(1, 1.6 * gx - s)) * (rw - r), cyy + gy * (rh - high)
                                 box = lambda low, up: inside([(bx - r, by + low * high), (bx + r, by + low * high), (bx + r, by + up * high), (bx - r, by + up * high)])

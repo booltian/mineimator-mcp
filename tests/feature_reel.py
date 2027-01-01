@@ -77,7 +77,7 @@ p.special("chest", parent=st).at(-25)
 p.special("bell", parent=st).at(-50)
 p.block("cake", (-5, 0, 0), parent=st)
 
-st, f = shot("Colour: MIX white 0.8 | ALPHA 0.4 | RGB_ADD red | squash | glow", (0, 140, 40), (0, 0, 16))
+st, f = shot("Color: MIX white 0.8 | ALPHA 0.4 | RGB_ADD red | squash | glow", (0, 140, 40), (0, 0, 16))
 for i, v in enumerate(({"mix_color": "#FFFFFF", "mix_percent": .8}, {"alpha": .4}, {"rgb_add": "#800000"},
                        {"sca_x": 1.4, "sca_y": 1.4, "sca_z": .5})):
     p.char("creeper", parent=st).at(60 - 30 * i, **v)

@@ -71,7 +71,7 @@ class Box:
 
 
 def build(mob, name, parts, parent):
-    """A small model on a body part, painted pixel by pixel. `parts` is a tree of {name, position, boxes: [(low, high, pixel)], parts, bend}; pixel(side, place) gives a colour.
+    """A small model on a body part, painted pixel by pixel. `parts` is a tree of {name, position, boxes: [(low, high, pixel)], parts, bend}; pixel(side, place) gives a color.
 
     Boxes are in the place they have on the body at rest, counted from the body part.
     """
@@ -156,7 +156,7 @@ class Turned:
                 continue
             if turned := [v for v in ks if v.get("VISIBLE", True) and _turn(*(v.get(f"ROT_{a}", 0) for a in "XYZ"))[0, 0] < 0]:  # its left side is on the right
                 boxes, *more = skin(parts[name])
-                if len(boxes) > 1 and mob[name].d["temp"] == mob.d["temp"]:  # a wolf's collar is a layer over its legs as well, without a pixel there. The picture would be painted on that one too, in the colour of the collar
+                if len(boxes) > 1 and mob[name].d["temp"] == mob.d["temp"]:  # a wolf's collar is a layer over its legs as well, without a pixel there. The picture would be painted on that one too, in the color of the collar
                     bare = bare or mob.p._temp("char", **{k: v for k, v in temp.items() if k not in ("id", "type")} | {"model": {**temp["model"], "state": {**temp["model"]["state"], "collar": "none"}}})
                     mob[name].d["temp"] = bare
                 b = io.BytesIO()
@@ -294,7 +294,7 @@ class Stiff:
         ramp = lambda f: _ease("easeinoutsine", np.clip((np.arange(n) - f) / max(self.over, 1e-6), 0, 1))
         on = ramp(self.first) * (1 if self.last is None else 1 - ramp(self.last))
         names = {k for _, v in ks for k in v} - {"TRANSITION"}
-        still = {k for k in names if any(isinstance(v.get(k), (str, bool)) for _, v in ks)}  # colours, pictures and switches: as they were
+        still = {k for k in names if any(isinstance(v.get(k), (str, bool)) for _, v in ks)}  # colors, pictures and switches: as they were
         moved = {k: track(ks, k, n, 1 if k.startswith(("SCA_", "ALPHA")) else 0) for k in names - still}
         turns, rows = _turns(ks, n), {}
         for f in range(start, n):
@@ -417,7 +417,7 @@ class Hands:
         limb.longer = self.longer  # for Stiff
         dress(limb, f"{side}_arm", bare)
 
-        # the hand, in the colours of the end it replaces
+        # the hand, in the colors of the end it replaces
         deep_in, first, tip = np.multiply(c["finger"], (t * flat, t * flat, t * (1 + flat) / 2))  # long enough to close around a handle
         palm, knuckle = c["palm"][-1][0] * t * flat, wrist - c["palm"][-1][2] * t - ("start" in c) * deep_in / 2  # where the fingers are
         back = middle[0] - m * 2 * t * flat  # its outer side
@@ -427,7 +427,7 @@ class Hands:
             q = middle + (at - middle) * scale
             far = abs(at[1] - y0)  # what is longer than the arm was shows the same pixels again
             q[1] = y0 + (own - abs(far % (2 * own) - own) if own else far)
-            c = colour(boxes, source, k, "bottom" if side_ == "top" else side_, q)  # the top is the shoulder, in the colour of the sleeve
+            c = colour(boxes, source, k, "bottom" if side_ == "top" else side_, q)  # the top is the shoulder, in the color of the sleeve
             if side_ in ("right", "left", "bottom", "top") and any(0 <= at[2] - z < 1 / K for z in seams):
                 c = c * .76 if c.sum() > 200 else c + 26  # a line between two fingers
             return tuple(int(v) for v in c)
@@ -462,7 +462,7 @@ class Hands:
         hand = {"name": "hand", "position": (middle[0], wrist, middle[2]), "boxes": [],  # only what the fingers and the palm turn with
                 "parts": [{"name": "palm", "position": (0, 0, 0), "boxes": [block(back, back + m * far * t * flat, wrist - down * t, wrist - up * t, zb - 4 * t + .01, zb - .01, lined if i else pixel) for i, (far, up, down) in enumerate(palms)]},
                           *fingers, *([{"name": "pad", "position": (0, 0, 0), "boxes": [block(back + m * .5 * t * flat, back + m * 2.4 * t * flat, wrist - 2.3 * t, wrist - .9 * t, zb - 4 * t + .03, zb - .03, digit)]}] if "full" in c else []), {"name": "thumb", "position": tuple(root - (middle[0], wrist, middle[2])), "bend": joined("x", fat, -base), "boxes": [(root - half - (0, base + nail, 0), root + half, digit)]}]}
-        cap = {"name": "cap", "position": (0, 0, 0), "boxes": [((x0 - .01, wrist - .02, z0 - .01), (x1 + .01, wrist + .1 + self.longer, z1 + .01), lambda side_, at: pixel("front" if side_ in ("top", "bottom") else side_, (at[0], max(at[1] - self.longer, wrist - .99), at[2])))]}  # closes the cut, in the colours beside it; a longer arm goes on in the row under the cut, since the one above may be a cuff or a bracelet
+        cap = {"name": "cap", "position": (0, 0, 0), "boxes": [((x0 - .01, wrist - .02, z0 - .01), (x1 + .01, wrist + .1 + self.longer, z1 + .01), lambda side_, at: pixel("front" if side_ in ("top", "bottom") else side_, (at[0], max(at[1] - self.longer, wrist - .99), at[2])))]}  # closes the cut, in the colors beside it; a longer arm goes on in the row under the cut, since the one above may be a cuff or a bracelet
         end = {"name": "end", "position": (middle[0], wrist, middle[2]), "boxes": [block(back, back + m * 4 * t * flat, y0, wrist, zb - 4 * t, zb)]}  # the arm goes on to its end without a hand: press()
         o = build(self.mob, f"{side} hand", [cap, end, hand], limb)
         o["end"].key(0, "instant", visible=False)

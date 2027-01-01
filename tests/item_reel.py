@@ -1,6 +1,6 @@
-"""Items that change their picture in the middle of a shot: a bucket is filled, a bow is drawn, a sword gets better, a doughnut is eaten, the hands of a clock run.
+"""Items that change their picture in the middle of a shot: a bucket is filled, a bow is drawn, a sword gets better, a donut is eaten, the hands of a clock run.
 
-python tests/item_reel.py [width height], then render "Item reel". The doughnut is drawn here, all other pictures are Minecraft's.
+python tests/item_reel.py [width height], then render "Item reel". The donut is drawn here, all other pictures are Minecraft's.
 """
 import random
 import sys
@@ -25,7 +25,7 @@ POSES["aim"] = dict(root=(0, 1, 0, 0), right_foot=(4, 0, .6), left_foot=(-4, 0, 
 SWORDS = "wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"
 
 
-def doughnut():
+def donut():
     """Five pictures side by side: whole, three bites from the left, all gone."""
     dough, edge, icing, light = ((214, 150, 84), (150, 92, 44), (240, 120, 170), (255, 170, 205))
     sheet, bites = Image.new("RGBA", (80, 16)), ((0, 7, 4), (2, 12, 5.5), (4, 2, 5.5))
@@ -38,7 +38,7 @@ def doughnut():
             if (x, y) in {(5, 3), (10, 4), (12, 8), (4, 10), (9, 11), (3, 6)}:
                 c = ((90, 190, 240), (250, 220, 90), (120, 210, 110))[(x + y) % 3]  # sprinkles
             sheet.putpixel((16 * n + x, y), (*c, 255))
-    out = Path(tempfile.gettempdir()) / "doughnut.png"
+    out = Path(tempfile.gettempdir()) / "donut.png"
     sheet.save(out)
     return out
 
@@ -135,10 +135,10 @@ def main():
         p.sound("minecraft:random/pop", now, .5, .8 + .1 * i)
 
     # 4 a sheet of our own; the bites come from its left side, where his mouth is
-    a = shot("Doughnut", 102, (-920, 74, 29), (-937, 33, 24.5), 8.6)
+    a = shot("Donut", 102, (-920, 74, 29), (-937, 33, 24.5), 8.6)
     steve = player(a, -944, 32, 75)
     face, hands = PaintedFace(steve, "pixel").pose(a, "happy", over=0), Hands(steve)
-    food = p.item("doughnut", image=doughnut(), sheet=(5, 1), parent=fist(hands, "right")).at(.9, -1.3, .4, sca_x=.5, sca_y=.5, sca_z=.5)
+    food = p.item("donut", image=donut(), sheet=(5, 1), parent=fist(hands, "right")).at(.9, -1.3, .4, sca_x=.5, sca_y=.5, sca_z=.5)
     low, high = dict(rot_x=-50, bend_angle_x=26, rot_z=16), dict(rot_x=-60, bend_angle_x=45, rot_z=28)
     arm, head = steve["right_arm"].key(a, **low), steve["head"].key(a)
     for i in range(4):
@@ -153,7 +153,7 @@ def main():
     head.key(bite + 8).key(bite + 16, rot_z=-25)
     face.pose(bite + 8, "proud")
 
-    # 5 clock_00 is noon, clock_16 sunset, clock_32 midnight; these pictures are neighbours, so here it may run through them. The last shot, because in a draft the light comes one frame late after a jump from night to day
+    # 5 clock_00 is noon, clock_16 sunset, clock_32 midnight; these pictures are neighbors, so here it may run through them. The last shot, because in a draft the light comes one frame late after a jump from night to day
     a = shot("Clock", 84, (-930, 82, 30), (-937, 32, 26.5))
     show(p.block("log", (-938 / 16 - .5, 1.5, 0), (1, 1, 2), variant="oak").key(0, "instant", visible=False), a)
     show(p.block("lantern", (-938 / 16 - .5, 1.5, 2)).key(0, "instant", visible=False), a)

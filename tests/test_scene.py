@@ -245,7 +245,7 @@ def test_hands():
         return img[int(v * k) + 1:int((v + high) * k) - 1, int(u * k) + 1:int((u + w) * k) - 1]
     for mob in ("zombie", "skeleton"):
         left = colors(mob, "finger2")
-        assert left[..., 3].min() == 255 and left[..., :3].mean() > 60, f"the left hand of a {mob} has its colours, though both arms share a picture"
+        assert left[..., 3].min() == 255 and left[..., :3].mean() > 60, f"the left hand of a {mob} has its colors, though both arms share a picture"
     assert colors("piglin", "pad")[..., :3].max() < 110, "what fills a piglin's fist is black like its fingers"
     assert h.shape is SHAPES["block"] and all(s["palm"][0][0] > 3.9 for s in SHAPES.values()), "every hand is as thick as the arm, never a thin one stuck on it"
 
@@ -451,7 +451,7 @@ def test_impact():
     assert p.impact(cam, 20, ring, at, white=2, lines=4, push=.5) == 26
     ks = {int(f): k for f, k in cam.d["keyframes"].items()}
     assert [*ks] == [0, 19, 20, 22, 25, 26] and all(ks[f]["TRANSITION"] == "instant" for f in (19, 20, 25, 26))
-    assert all(ks[26][k] == v for k, v in before.items()) and ks[26]["CAM_COLOR_CORRECTION"] is False, "the colours of before come back"
+    assert all(ks[26][k] == v for k, v in before.items()) and ks[26]["CAM_COLOR_CORRECTION"] is False, "the colors of before come back"
     assert {f: k.get("POS_Z", 0) for f, k in ring.d["keyframes"].items()} == {"19": 0, "20": 8000, "26": 0}
     assert ks[20]["POS_Z"] - ks[19]["POS_Z"] == 8000, "camera and fighters rise together"
     assert np.allclose([ks[25][f"POS_{a}"] for a in "XYZ"], np.add((40, 90, 60), at) / 2 + (0, 0, 8000), atol=.01), "halfway to the blow"
@@ -799,7 +799,7 @@ def test_wear():
 
 
 def test_mesh():
-    """A shape from Blender: a square with a picture in front, a triangle in one colour on top; the right way round, with the right side out."""
+    """A shape from Blender: a square with a picture in front, a triangle in one color on top; the right way round, with the right side out."""
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         Image.new("RGB", (4, 8), "#FF0000").save(d / "red.png")
@@ -1976,9 +1976,9 @@ def test_item_pictures():
         refused(("frame 20 to 30", "instant"), lambda: pail.key(30, item_name="lava_bucket"))
         refused(("watter_bucket", "nearest: water_bucket"), lambda: pail.key(30, item_name="watter_bucket"))
         refused(("item_name",), lambda: pail.key(30, item_slot=3))
-        p.item("clock_00").key(0, "linear", item_name="clock_00").key(63, item_name="clock_63")  # neighbours: the hands run
+        p.item("clock_00").key(0, "linear", item_name="clock_00").key(63, item_name="clock_63")  # neighbors: the hands run
         bow = p.item("bow").key(0, "linear", item_name="bow_pulling_0")
-        refused(("flash",), lambda: bow.key(9, item_name="bow_pulling_1"))  # no neighbours in the program's list
+        refused(("flash",), lambda: bow.key(9, item_name="bow_pulling_1"))  # no neighbors in the program's list
         p.pack(Path(folder) / "one.png")  # any file does here
         pail.key(20, "instant").key(40, "instant", item_name="water_bucket")
 

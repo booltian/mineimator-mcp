@@ -1,4 +1,4 @@
-"""Our own two figures and their blade for the test reels, all drawn here: Fenn, a plum-coloured one with long ears, and Grubb, a sandy one with horns."""
+"""Our own two figures and their blade for the test reels, all drawn here: Fenn, a plum-colored one with long ears, and Grubb, a sandy one with horns."""
 import random
 import tempfile
 from pathlib import Path
@@ -19,7 +19,7 @@ def _skin(name, fur, belly, cloth, trim, boots):
     px = im.load()
     for x in range(64):
         for y in range(64):
-            if px[x, y][3] and not (8 <= x < 16 and 9 <= y < 16):  # the face stays one plain colour
+            if px[x, y][3] and not (8 <= x < 16 and 9 <= y < 16):  # the face stays one plain color
                 k = rnd.choice((.92, .97, 1, 1, 1.05))
                 px[x, y] = (*(min(255, round(c * k)) for c in px[x, y][:3]), 255)
     im.save(DIR / f"{name}.png")
