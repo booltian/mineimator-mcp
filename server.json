@@ -4,13 +4,13 @@
   "title": "Mine-imator MCP",
   "description": "Write, check and render Minecraft animations in Mine-imator, in the background. Windows only.",
   "repository": { "url": "https://github.com/booltian/mineimator-mcp", "source": "github" },
-  "version": "1.35.1",
+  "version": "1.35.2",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "mineimator-mcp",
-      "version": "1.35.1",
+      "version": "1.35.2",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" },
       "environmentVariables": [

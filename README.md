@@ -26,7 +26,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx mineimator-mcp@1.35.1
+claude mcp add mineimator -- uvx mineimator-mcp@1.35.2
 ```
 Other clients:
 ```json
@@ -34,7 +34,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["mineimator-mcp@1.35.1"],
+      "args": ["mineimator-mcp@1.35.2"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
@@ -54,7 +54,7 @@ To update, put the newest number from [PyPI](https://pypi.org/project/mineimator
 | `guide` | Tested values for posing, walking, camera, light, faces, worlds, particles, sound |
 | `catalog` | Names of 68 mobs, all blocks, items, particles, scenery and the sounds of your own Minecraft, with settings and body parts |
 | `build` | Runs a scene script, which writes the Mine-imator project |
-| `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall or floats over a path, hands inside the own head, missing textures, limbs that drift, sounds that clip or go on for long, a camera inside a mob |
+| `check` | Finds mistakes at once, without rendering: who is in every shot, who stands in a wall or floats over a path, hands inside the own head, missing textures, limbs that drift, sounds that clip, go on for long or make the film longer, a camera inside a mob |
 | `preview` | Chosen frames, or the middle of every shot, as one picture. It renders everything between the first and the last one, so with `high` keep them close together |
 | `render`, `status`, `stop` | MP4 with sound in the background, with `draft` a small quick one for notes first; a finished film is checked for loudness, black and frozen parts |
 | `projects` | Lists the Mine-imator projects: name, picture size, length, when they were saved |
