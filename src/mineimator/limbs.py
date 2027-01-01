@@ -506,7 +506,9 @@ class Hands:
         item.at(1.3, 0, -5.65, rot_y=-45)  # as in hold()
         temp = next(t for t in self.p.data["templates"] if t["id"] == item.d["temp"])
         own = next((path for path, id_ in self.p.files.values() if id_ and id_ == temp["item"]["tex"]), None)  # a picture of your own
-        high, wide = np.nonzero(np.array(Image.open(own or assets_dir() / f"textures/{temp['item']['name']}.png").convert("RGBA").resize((16, 16), 0))[..., 3])
+        picture = Image.open(own or assets_dir() / f"textures/{temp['item']['name']}.png").convert("RGBA")
+        columns, rows = next((r["item_sheet_size"] for r in self.p.data["resources"] if r["id"] == temp["item"]["tex"] and "item_sheet_size" in r), (1, 1))  # of a sheet, its first picture
+        high, wide = np.nonzero(np.array(picture.crop((0, 0, picture.width // columns, picture.height // rows)).resize((16, 16), 0))[..., 3])
         flat = np.column_stack((wide - 7.5, 0 * wide, 15.5 - high)) @ _turn(0, -45, 0).T + (1.3, 0, -5.65)
         self.pixels = flat @ _turn(0, 0, -90).T  # of the weapon's picture, around the place where it is held
         self.p.worn.append(self)

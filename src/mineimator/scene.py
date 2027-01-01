@@ -65,6 +65,14 @@ def _as_variant(kind, word):
     return ""
 
 
+def _item(name):
+    """An item's full name, from one with or without "item/"."""
+    full, known = f"item/{name.removeprefix('item/')}", assets()["item_textures"]
+    if full not in known:
+        raise ValueError(f"no {full}; nearest: {', '.join(n.removeprefix('item/') for n in difflib.get_close_matches(full, known, 6))}")
+    return full
+
+
 def _state(asset, given):
     """Default state plus the given one; unknown names or values are refused, since Mine-imator ignores them silently."""
     state = dict(p.split("=") for p in asset.get("default_state", "").split(",") if p)
@@ -149,6 +157,8 @@ class Obj:
             raise ValueError(f"{who}: a key at {frame} was added after one at {last}; add keys in time order" + (". walk, run and act move every part, and act begins before its frame: call them first, then add keys of your own" if mob or self.parts else ""))
         if unknown := {k.upper() for k in values} - VALUES:
             raise ValueError(f"Mine-imator has no keyframe value {sorted(unknown)}; see data/mi_values.txt")  # it would ignore them silently
+        if {"item_name", "item_slot"} & {k.lower() for k in values}:
+            values = self._picture(frame, {k.lower(): v for k, v in values.items()})
         for k, v in values.items():
             if k.lower() == "bg_fog_object_color" and isinstance(v, str):
                 v = int.from_bytes(bytes.fromhex(v[1:]), "little")  # the one colour it does not read as #RRGGBB: black otherwise
@@ -158,6 +168,29 @@ class Obj:
             self.last[k.upper()] = v.id if isinstance(v, Obj) else round(v, 4) if isinstance(v, float) else v
         frames[str(frame)] = {**self.last, "TRANSITION": ease}
         return self
+
+    def _picture(self, frame, values):
+        """Another picture for an item, checked and switched on. Mine-imator says nothing: it ignores both values without custom_item_slot, shows a diamond sword for a name it does not know and some other picture for a wrong number."""
+        item = next((t["item"] for t in self.p.data["templates"] if t["id"] == self.d.get("temp") and "item" in t), None)
+        if item is None:
+            raise ValueError(f"{self.d['name'] or self.d['type']} is not an item: only those take item_name and item_slot")
+        res = next((r for r in self.p.data["resources"] if r["id"] == item["tex"]), {"type": "pack"})  # Minecraft's own pictures are a pack, too
+        if "item_slot" in values:
+            count = math.prod(res.get("item_sheet_size", (0,)))
+            if values["item_slot"] not in range(count):
+                raise ValueError(f"{self.d['name']} has no picture {values['item_slot']!r}: " + (f"its sheet has 0 to {count - 1}" if count else "item_slot is for p.item(..., image=, sheet=(columns, rows)), Minecraft's own items take item_name"))
+        if "item_name" in values:
+            if res["type"] != "pack":
+                raise ValueError(f"{self.d['name']} has a picture of its own, and item_name is for Minecraft's: give p.item a sheet= and key item_slot")
+            new = values["item_name"] = _item(values["item_name"])
+            last = max((f for f in map(int, self.d["keyframes"]) if f < frame), default=None)
+            before = self.d["keyframes"].get(str(last), {})
+            if before.get("ITEM_NAME") and before["TRANSITION"] != "instant":
+                known = assets()["item_textures"]
+                a, b = sorted(map(known.index, (before["ITEM_NAME"], new)))
+                if len({n.rstrip("0123456789") for n in known[a:b + 1]}) > 1:  # clock_00 to clock_63 are neighbours: there it is what moves the hands
+                    raise ValueError(f"from frame {last} to {frame} {self.d['name']} would flash through all items between {before['ITEM_NAME']} and {new}: put \"instant\" on its key at {last}. To move it meanwhile, move a folder it is in")
+        return {"custom_item_slot": True, **values}
 
     def at(self, x=0, y=0, z=0, frame=0, **values):
         return self.key(frame, pos_x=x, pos_y=y, pos_z=z, **values)
@@ -469,14 +502,18 @@ class Project:
             Obj(self, "pathpoint", f"point {i + 1}", o).at(*xyz)
         return o
 
-    def item(self, name, label="", parent=None, thick=True, image=None, **flags):
-        """One of Minecraft's items, or your own: `image` is a square picture of it, see-through around it. A blade has its handle in the lower left corner."""
+    def item(self, name, label="", parent=None, thick=True, image=None, sheet=None, **flags):
+        """One of Minecraft's items, or your own: `image` is a square picture of it, see-through around it. A blade has its handle in the lower left corner.
+
+        Another picture from a frame on: key(f, "instant", item_name="water_bucket"). For your own: sheet=(columns, rows) cuts `image` into equal pictures, key item_slot, which counts from 0 as you read.
+        """
         if image:
-            flags["tex"], label = self._resource("texture", image), label or name
-        if (name := "item/stick" if image else f"item/{name}") not in assets()["item_textures"]:
-            raise ValueError(f"no {name}")
-        return Obj(self, "item", label or name, parent,
-                   temp=self._temp("item", item={**TEX, "name": name, "3d": thick, **flags}))
+            if sheet and (wrong := [f"{a} / {n}" for a, n in zip(Image.open(image).size, sheet) if n < 1 or a % n]):
+                raise ValueError(f"{Path(image).name} can't be cut into {sheet[0]} columns and {sheet[1]} rows: {' and '.join(wrong)} is not a whole number of pixels")
+            flags["tex"], label = self._resource("itemsheet", image, item_sheet_size=list(sheet)) if sheet else self._resource("texture", image), label or name
+        which = {"slot": 0} if sheet else {"name": "item/stick" if image else _item(name)}  # with a name, a sheet begins with some other of its pictures
+        return Obj(self, "item", label or which.get("name", ""), parent,
+                   temp=self._temp("item", item={**TEX, **which, "3d": thick, **flags}))
 
     def shape(self, kind, label="", parent=None, image=None, **shape):
         """cube, cone, cylinder, sphere or surface (a flat card). `image` is a picture to put on it: a poster, a sign, a screen."""
