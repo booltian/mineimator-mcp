@@ -1886,7 +1886,23 @@ def test_interface_scale():
                 assert not fine and "150%" in str(e), (auto, scale, e)
 
 
+def test_sweep():
+    """A starting server clears what killed ones left behind: nothing of a living one, however old, and nothing else."""
+    with tempfile.TemporaryDirectory() as folder, mock.patch.object(server, "TMP", Path(folder) / "mineimator-server-own"):
+        for name in ("server-dead", "server-living", "server-empty", "other"):
+            (Path(folder) / f"mineimator-{name}").mkdir()
+        for name in ("server-dead", "server-living", "other"):
+            (Path(folder) / f"mineimator-{name}/alive").touch()
+        (Path(folder) / "mineimator-server-dead/preview.mp4").touch()
+        with open(Path(folder) / "mineimator-server-living/alive", "w"):
+            for f in (Path(folder) / "mineimator-server-living", Path(folder) / "mineimator-server-living/alive"):
+                os.utime(f, (0, 0))
+            server.sweep()
+            assert {f.name for f in Path(folder).iterdir()} == {"mineimator-server-living", "mineimator-server-empty", "mineimator-other"}
+
+
 if __name__ == "__main__":
-    for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some
-        f()
+    with tempfile.TemporaryDirectory() as tempfile.tempdir:  # all folders the tests make go in here, and go with it
+        for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some
+            f()
     print("ok")

@@ -24,7 +24,8 @@ from . import __version__, check as checks, config
 from .config import HERE, HIDE, app, game_sounds, small, work as folder
 
 IDLE = 600  # seconds without work before the hidden Mine-imator is closed
-TMP = Path(tempfile.mkdtemp(prefix="mineimator-"))
+TMP = Path(tempfile.mkdtemp(prefix="mineimator-server-"))
+ALIVE = open(TMP / "alive", "w")  # never closed while this server lives, and Windows deletes no open file: see sweep()
 INSTRUCTIONS = f"""Makes Minecraft animations in Mine-imator. The program does not have to be open: a hidden copy is started when needed.
 Call `guide` before writing a scene, and `catalog` for the names of mobs, blocks, items and particles. If anything fails at the start, call `doctor`.
 Scenes are Python scripts in {folder() / 'scenes'} that use `from mineimator import B, PaintedFace, Project, hop`.
@@ -105,6 +106,16 @@ class Worker(threading.Thread):
                 n += 1
         self.close()
         return n
+
+
+def sweep():
+    """Clears the previews of servers that were killed. If its file "alive" can't be deleted, a server still lives."""
+    for old in TMP.parent.glob("mineimator-server-*"):
+        try:
+            (old / "alive").unlink()
+        except OSError:
+            continue
+        shutil.rmtree(old, ignore_errors=True)
 
 
 work = Worker()
@@ -310,6 +321,8 @@ def call(i, name, args):
 def main():
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.platform == "win32":  # elsewhere an open file can be deleted
+        sweep()
     for line in sys.stdin:
         if not line.strip():
             continue
@@ -332,6 +345,7 @@ def main():
         else:
             send({"id": i, "error": {"code": -32601, "message": f"unknown: {method} {params.get('name', '')}"}})
     work.stop()
+    ALIVE.close()
     shutil.rmtree(TMP, ignore_errors=True)  # its own previews
     lock.acquire()  # and never given back: Python crashes if it ends while a thread is still writing an answer
 

@@ -5,6 +5,7 @@ python tests/server_check.py      works in a temporary folder, but writes the pr
 import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -92,3 +93,4 @@ try:
 finally:
     s.stdin.close()
     s.wait(15)
+shutil.rmtree(WORK)  # only if all went well: else its films are worth a look
