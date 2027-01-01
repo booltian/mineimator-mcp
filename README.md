@@ -15,7 +15,7 @@ or keyboard**: a hidden copy runs on a second Windows desktop and closes itself 
 Want whole films, with stories and acting? Add the skill: [mineimator-films](https://github.com/booltian/mineimator-films).
 
 ## What you need
-- Windows 10 or 11, main screen at least 1920x1080 with scaling at 100%
+- Windows 10 or 11. Any screen size and Windows scaling should do: tried on 1920x1080 at 100%, the rest (125 to 200%, a small laptop screen) only imitated on that PC. If yours doesn't work, please tell on the [issues page](https://github.com/booltian/mineimator-mcp/issues)
 - Mine-imator **2.0.2 Continuation Build** ([mbandersmc on GitHub](https://github.com/mbandersmc)), started once by hand. Tested with build 1.0.14; the free version is enough
 - [uv](https://docs.astral.sh/uv/) and ffmpeg: `winget install astral-sh.uv` and `winget install Gyan.FFmpeg`
 - Only for Minecraft's own houses, villages and sounds: Minecraft Java Edition, started once
@@ -23,7 +23,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.33.5 mineimator-mcp
+claude mcp add mineimator -- uvx --from git+https://github.com/booltian/mineimator-mcp@v1.34.0 mineimator-mcp
 ```
 Other clients:
 ```json
@@ -31,7 +31,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.33.5", "mineimator-mcp"],
+      "args": ["--from", "git+https://github.com/booltian/mineimator-mcp@v1.34.0", "mineimator-mcp"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
@@ -63,7 +63,7 @@ p.block("grass_block", (-8, -8, -1), (16, 16, 1))
 z = p.char("zombie").at(-2 * B, 0, 0, rot_z=90)           # two blocks left of the middle, facing right
 end = walk(z, 0, (0, 0))                                  # walks to the middle; end is the frame when it stands there
 z["head"].key(end).key(end + 8, rot_z=-70).key(end + 18)  # then it turns its head, looks at us and holds that
-p.camera().look(0, (2 * B, 7 * B, 2.5 * B), (0, 0, B))    # stands here, looks there
+p.camera().look(0, (1.2 * B, 4 * B, 1.8 * B), (0, 0, B))  # stands here, looks there
 p.save()
 ```
 The result is a normal project: open it in Mine-imator and go on by hand if you like. The whole guide: [GUIDE.md](src/mineimator/docs/GUIDE.md).
