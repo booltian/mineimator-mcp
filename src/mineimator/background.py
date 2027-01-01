@@ -9,6 +9,7 @@ import bisect
 import ctypes as c
 import json
 import math
+import os
 import platform
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .config import HIDE, app, small
+from .config import HIDE, app, interface, small
 
 user, gdi, kernel = c.WinDLL("user32", use_last_error=True), c.WinDLL("gdi32"), c.WinDLL("kernel32", use_last_error=True)
 NAME = "Mineimator"
@@ -35,6 +36,8 @@ for f, res, args in (
     (user.ReleaseDC, c.c_int, (w.HWND, w.HDC)),
     (user.PrintWindow, w.BOOL, (w.HWND, w.HDC, w.UINT)),
     (user.GetDlgItem, w.HWND, (w.HWND, c.c_int)),
+    (user.GetWindowDpiAwarenessContext, c.c_void_p, (w.HWND,)),
+    (user.SetThreadDpiAwarenessContext, c.c_void_p, (c.c_void_p,)),
     (gdi.CreateCompatibleDC, w.HDC, (w.HDC,)),
     (gdi.CreateCompatibleBitmap, w.HBITMAP, (w.HDC, c.c_int, c.c_int)),
     (gdi.SelectObject, w.HGDIOBJ, (w.HDC, w.HGDIOBJ)),
@@ -91,6 +94,7 @@ class App:
 
     def __init__(self):
         self.count, self.h = 0, None
+        interface()
         self.desk = user.CreateDesktopW(NAME, None, None, 0, 0x10000000, None)
         if not self.desk or not user.SetThreadDesktop(self.desk):
             raise c.WinError(c.get_last_error())
@@ -98,6 +102,7 @@ class App:
         limits = (c.c_uint32 * 36)()
         limits[4] = 0x2000
         kernel.SetInformationJobObject(self.job, 9, limits, c.sizeof(limits))
+        os.environ.update(QT_FONT_DPI="96", QT_SCALE_FACTOR="1")  # the copy inherits them: from 200% Windows scaling on it would draw everything twice as big
         s, self.p = STARTUPINFO(desktop=NAME, flags=1, show=3), PROCESS()
         s.cb = c.sizeof(s)
         if not kernel.CreateProcessW(str(app() / "Mine-imator.exe"), None, None, None, False, 0, None, str(app()), c.byref(s), c.byref(self.p)):
@@ -136,15 +141,15 @@ class App:
         return out
 
     def shot(self, h):
-        """The window's picture as an array of height x width x RGB."""
+        """The picture inside the window as an array of height x width x RGB. Without the frame, which grows with Windows scaling."""
         r = w.RECT()
-        user.GetWindowRect(w.HWND(h), c.byref(r))
-        wd, hg = r.right - r.left, r.bottom - r.top
+        user.GetClientRect(w.HWND(h), c.byref(r))
+        wd, hg = r.right, r.bottom
         dc = user.GetWindowDC(h)
         mem = gdi.CreateCompatibleDC(dc)
         bmp = gdi.CreateCompatibleBitmap(dc, wd, hg)
         old = gdi.SelectObject(mem, bmp)
-        user.PrintWindow(h, mem, 2)
+        user.PrintWindow(h, mem, 3)
         gdi.SelectObject(mem, old)
         head = (c.c_int32 * 10)(40, wd, -hg, 1 | 32 << 16)
         px = np.empty((hg, wd, 4), np.uint8)
@@ -168,18 +173,22 @@ class App:
             time.sleep(.2)
 
     def main(self):
-        return next((h for h in self.windows() if kind(h).startswith("Qt") and self.shot(h).shape[1] > 900), None)  # the loading window is smaller
+        for h in self.windows():
+            if kind(h).startswith("Qt"):
+                user.SetThreadDpiAwarenessContext(user.GetWindowDpiAwarenessContext(h))  # count in the window's own pixels: with Windows scaling Python gets others
+                if self.shot(h).shape[1] > 900:  # the loading window is smaller
+                    return h
 
     def fit(self):
-        """Gives the window the size all button places were measured at, whatever the screen is."""
-        # shortcut: needs a screen of 1920x1080 or more at 100% scaling; measure again to support smaller ones
-        h, r = w.HWND(self.h), w.RECT()
+        """Gives the inside of the window the size all button places were measured at, whatever the screen and its scaling are."""
+        h, r, whole = w.HWND(self.h), w.RECT(), w.RECT()
         user.ShowWindow(h, 9)
-        user.SetWindowPos(h, None, -8, -8, 1936, 1096, 0x14)
+        user.GetClientRect(h, c.byref(r)), user.GetWindowRect(h, c.byref(whole))
+        user.SetWindowPos(h, None, -8, -8, 1920 + whole.right - whole.left - r.right, 1057 + whole.bottom - whole.top - r.bottom, 0x414)  # 0x400: may be larger than the screen
         time.sleep(1)
         user.GetClientRect(h, c.byref(r))
         if (r.right, r.bottom) != (1920, 1057):
-            raise RuntimeError(f"Mine-imator's window is {r.right}x{r.bottom} inside instead of 1920x1057, so its buttons can't be found. Use a screen of at least 1920x1080 with Windows scaling at 100%")
+            raise RuntimeError(f"Mine-imator's window is {r.right}x{r.bottom} inside instead of 1920x1057, so its buttons can't be found")
 
     def welcome(self):
         """Closes the message of a first start, and reads the colour of the buttons, which depends on the user's theme."""
@@ -188,12 +197,12 @@ class App:
             return p.mean(0) if np.ptp(p, 0).max() < 12 else None
         for _ in range(3):
             px = self.shot(self.h)
-            button, panel = plain(px, 1094, 604), plain(px, 1070, 604)
+            button, panel = plain(px, 1086, 573), plain(px, 1062, 573)
             if button is None or panel is None or button[1] - max(button[0], button[2]) < 40 or np.ptp(panel) > 40:
                 break
             self.click(self.h, 1120, 583)  # Continue
             time.sleep(1)
-        self.green = plain(self.shot(self.h), 1355, 229)  # the edge of New project
+        self.green = plain(self.shot(self.h), 1347, 198)  # the edge of New project
         if self.green is None:
             raise RuntimeError("the start screen of Mine-imator looks different from what was measured; is it the 2.0.2 Continuation Build?")
 
@@ -266,7 +275,7 @@ class App:
 
     def save_button(self):
         """Middle of the green Save button: the box grows with its settings, the rest hangs at fixed distances above it."""
-        px = self.shot(self.h).astype(int)[31:, 8:]
+        px = self.shot(self.h).astype(int)
         return find_button(px[250:950, 1020:1140], self.green)
 
     def box_open(self):
@@ -294,7 +303,7 @@ class App:
         time.sleep(.8)
         self.click(h, x - 200, y - 135)  # 24
         time.sleep(.8)
-        box = lambda: abs(self.shot(h).astype(int)[31 + y - 67, 8 + 798:8 + 812] - self.green).max(1).min() < 40
+        box = lambda: abs(self.shot(h).astype(int)[y - 67, 798:812] - self.green).max(1).min() < 40
         if box() != high:
             self.click(h, 805, y - 67)
             time.sleep(.8)

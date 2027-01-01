@@ -1872,6 +1872,20 @@ def test_glimpse():
     assert glimpse(d, 5) == 5  # nothing is ever hidden
 
 
+def test_interface_scale():
+    """Only a custom scale in Mine-imator's settings stands in the way; the automatic one is switched off in the hidden copy."""
+    from mineimator import config
+    with tempfile.TemporaryDirectory() as folder, mock.patch.object(config, "app", lambda: Path(folder)):
+        assert config.interface().startswith("100%"), "never started yet"
+        (Path(folder) / "Data").mkdir()
+        for auto, scale, fine in ((True, 2, True), (False, 1, True), (False, 1.5, False)):
+            (Path(folder) / "Data/settings.midata").write_text(json.dumps({"interface": {"scale_auto": auto, "scale": scale}}), encoding="utf-8")
+            try:
+                assert config.interface().startswith("100%") and fine, (auto, scale)
+            except OSError as e:
+                assert not fine and "150%" in str(e), (auto, scale, e)
+
+
 if __name__ == "__main__":
     for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some
         f()

@@ -272,7 +272,7 @@ def stop():
 
 S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 TOOLS = {  # function: what it does, its inputs, which are required
-    doctor: ("Is everything here that is needed (Mine-imator, ffmpeg, screen size, work folder)? Call it first on a new computer or when something fails.", {}, []),
+    doctor: ("Is everything here that is needed (Mine-imator, its interface scale, ffmpeg, work folder)? Call it first on a new computer or when something fails.", {}, []),
     guide: ("How to write scenes: the tested values for posing, walking, camera, light, faces, worlds, particles and sound. Without `topic`: a first scene and the list of topics.",
             {"topic": {**S, "description": "A word such as 'posing', 'camera' or 'villager', or 'all'"}}, []),
     catalog: ("Names of mobs, blocks, special blocks, items, particles, scenery or Minecraft's own sounds. An exact name also gives its settings and body parts.",

@@ -53,7 +53,8 @@ Render → Render animation… → size, MP4, frame rate, high quality → Save.
 
 ## How the hidden copy is driven
 - It runs on a second Windows desktop, so it never takes the screen, mouse or keyboard. Buttons are pressed with window messages, and so is Ctrl+O, Mine-imator's own key for opening a project: leave it as it is in its settings.
-- Mine-imator draws its own buttons, so their places are fixed numbers, measured with the window at 1936x1096. `background.py` gives it that size.
+- Mine-imator draws its own buttons, so their places are fixed numbers, measured with 1920x1057 pixels inside the window. `background.py` gives it that size on any screen, also when it then hangs over the edge, and switches the doubling of the interface off that comes with Windows scaling from 200%. Checked on a 1920x1080 screen at 100% with imitations of 125, 150 and 200% and of a 1366x768 screen: the same film to the pixel. No real scaled screen has been tried yet.
+- A custom scale in Mine-imator's own settings (only offered from 200% Windows scaling) can't be switched off from outside: `doctor` names it.
 - It works on a copy of the project, `_hidden.miproject`. With a texture pack that copy shows everything hidden for a moment between two frames, which no film has, so that Mine-imator finds all textures before the export. The list of recent projects shows entries called "hidden 1", "hidden 2"; they do no harm.
 - A first start shows a welcome message; it is closed. Any other message needs one start by hand.
 - The export box always starts at 30 frames per second, whatever the project says; 24 is picked.

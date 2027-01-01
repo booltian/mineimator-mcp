@@ -55,6 +55,18 @@ def version():
     return found[-1].stem
 
 
+def interface():
+    """The size of Mine-imator's interface. The hidden copy gets 100% on any screen, but a custom scale in the settings counts more."""
+    try:
+        i = json.loads((app() / "Data/settings.midata").read_text(encoding="utf-8-sig"))["interface"]
+        custom = 1 if i["scale_auto"] else i["scale"]
+    except (OSError, KeyError, ValueError):
+        custom = 1  # not started yet
+    if custom > 1:
+        raise OSError(f"Mine-imator has a custom interface scale of {custom:.0%}, and its buttons are only found at 100%: turn on 'Automatically scale interface' in its settings, or set scale_auto to true in {app() / 'Data/settings.midata'}")
+    return "100% in the hidden copy, whatever the screen and its Windows scaling"
+
+
 def assets_dir():
     """Mine-imator unpacks these itself the first time it starts."""
     return Path(os.environ.get("APPDATA", "")) / f"Mine-imator/Minecraft_unzip/{version()}/assets/minecraft"
@@ -89,13 +101,6 @@ def doctor():
             raise OSError("rendering needs Windows; writing scenes works anywhere")
         return sys.getwindowsversion().build
 
-    def screen():
-        import ctypes as c
-        w, h = (c.windll.user32.GetSystemMetrics(i) for i in (0, 1))
-        if w < 1920 or h < 1080:
-            raise OSError(f"{w}x{h}: the main screen must be at least 1920x1080 (with Windows scaling at 100%)")
-        return f"{w}x{h}"
-
     def tool(name):
         if not (path := shutil.which(name)):
             raise OSError("not on PATH: winget install Gyan.FFmpeg, then restart this program")
@@ -109,7 +114,7 @@ def doctor():
     def jar():
         from .structures import jar
         return jar().filename
-    test("Windows", windows), test("Screen", screen), test("Mine-imator", app), test("Minecraft assets", version), test("Unpacked models", unpacked)
+    test("Windows", windows), test("Mine-imator", app), test("Interface scale", interface), test("Minecraft assets", version), test("Unpacked models", unpacked)
     test("ffmpeg", lambda: tool("ffmpeg")), test("ffprobe", lambda: tool("ffprobe"))
     test("Minecraft Java (only for villages, houses and its sounds)", jar, False)
     test("Work folder", work)
