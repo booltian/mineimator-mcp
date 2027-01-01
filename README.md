@@ -26,7 +26,7 @@ Want whole films, with stories and acting? Add the skill: [mineimator-films](htt
 ## Install
 In Claude Code, from the folder you want to work in:
 ```
-claude mcp add mineimator -- uvx mineimator-mcp@1.34.3
+claude mcp add mineimator -- uvx mineimator-mcp@1.35.0
 ```
 Other clients:
 ```json
@@ -34,7 +34,7 @@ Other clients:
   "mcpServers": {
     "mineimator": {
       "command": "uvx",
-      "args": ["mineimator-mcp@1.34.3"],
+      "args": ["mineimator-mcp@1.35.0"],
       "env": { "MINEIMATOR_WORK": "C:\\MyFilms", "MINEIMATOR_DIR": "C:\\Mine-imator" }
     }
   }
@@ -97,6 +97,8 @@ Or one of eight styles for all, `PaintedFace(mob, "anime")`, with the same 24 fe
 **Hair and clothes:** `Wear(alex, "long hair")`, `Wear(alex, "cape", "#3B6E8F")`: hair out of the skin's own pixels, a ponytail, cape, scarf and tunic. They swing by themselves with everything the mob does.
 
 ![Four players with long hair, a cape, a ponytail with a scarf and a long coat, a runner whose hair and cape stream behind, and a punch](https://raw.githubusercontent.com/booltian/mineimator-mcp/main/docs/wear.jpg)
+
+**Wind, items that change, a camera that rides along:** grass, leaves and wheat bend in a breeze or a storm, and one gust can run over a field. `pail.key(24, "instant", item_name="water_bucket")` fills a bucket in the middle of a shot; the same way a bow is drawn and a clock runs, and a picture sheet of your own shows a cake eaten bite by bite. `p.camera("eyes", zombie["head"])` looks through its eyes; a camera can also ride on a horse, a boat or a bee.
 
 ## Good to know
 - Times on the test computer: 45 to 80 s for the first preview, then about 12 s for another project; 60 frames in 1080p high quality about a minute.
