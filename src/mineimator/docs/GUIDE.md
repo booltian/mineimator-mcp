@@ -143,7 +143,7 @@ for j in range(6):                                    # a pose is dead without a
 act(steve, 70, "stand")
 ```
 - wave, point, think (hand on the chin), scratch (the back of the head), look_up, shrug, hips (hands on the hips), behind_head (hands behind the head), cheer, dance, push, carry, sit, sit_floor, open, torch, sleep, climb. The right arm acts; `act(steve, 24, "wave", "left")` is the mirror image. For the bodies `act` works for, in any size.
-- A wave reads from half in front. From the side the near hand covers the face, and the far one is behind the head.
+- A wave reads from the front. Up to 15 degrees off it, to either side, the hand stays clear of the head (1 block aside at 4 blocks' distance). At 30 it touches the head at every bend and still reads. From 45 on it looks like scratching his head; from the side the near hand covers the face, and the far one is behind the head.
 - To keep them alive: `dance` right and left in turn every 11 frames; `cheer` with small jumps (`key(pos_z=6)`); `push` with `rot_z` 1 and -1 on the body every 2 frames; else a turn of the head after a second.
 - `carry` and walk: `act(m, 0, "carry")`, the load as a child of `m["body"]` at `(0, 10.5, -1.5)`, then `walk(m, 8, to, free=("right_arm", "left_arm"), home="carry")`.
 - `sit` is for a slab or a stair behind him: its front edge 2 units behind his middle (a slab at y -10 when he looks to +Y). His feet hang.
@@ -508,6 +508,7 @@ p.sky().key(0, "instant", bg_wind_direction=90, bg_wind_strength=.2, bg_wind_spe
 - `p.sound(path, frame, volume, pitch)` starts on the exact frame. The file is copied into the project folder. `.ogg`, `.mp3` and `.wav` work.
 - **Minecraft's own sounds:** `p.sound("minecraft:mob/villager/no1", 24)`, taken from the game on this PC (start it once in its launcher). `catalog("sound", "villager")` finds names; a creeper's fuse is `random/fuse`, a blast `random/explode1`. Nothing of them belongs in a repository; the files are Mojang's.
 - **Only a piece of it:** `p.sound("minecraft:records/cat", 0, .4, start=20, length=15, fade=2)` takes 15 s from second 20 on, and it comes and goes over 2 s. For files of your own too. Without `length` a song of 3 minutes makes a film of 3 minutes.
+- **The film ends with its last sound**, not with its last key: a step of .4 s on the last frame made it 9 frames longer, in which nobody moves. `check` names the sound that ends last and how many frames it adds. Start it earlier, or cut it with `length` and `fade`; an end that fades out over a still picture is fine.
 - **Some of Minecraft's sounds are long and get louder**: an enderman's `mob/endermen/stare` goes on for 14.5 s and is loudest after 9. Give it the length of its moment: `start=3, length=1.6, fade=.25`. `check` names every sound of more than 3 s, with the frame it ends on.
 - **Music that fits the steps**: note blocks, `minecraft:note/bd`, `snare`, `bass`, `flute`, `trumpet`, `bell`, one note every 4 frames with `pitch=2 ** ((n - 12) / 12)` for a note block clicked `n` times. No song to cut, no rights to ask for.
 - One key per sound: every further key on it starts it again, so volume can't be faded with keys.

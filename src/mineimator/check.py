@@ -341,22 +341,27 @@ def project(d):
 
 
 def seconds(path):
-    """How long a sound file is; 0 if ffprobe can't tell."""
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, stdin=subprocess.DEVNULL, creationflags=HIDE)
-    return float(r.stdout) if re.fullmatch(r"[\d.]+\s*", r.stdout) else 0
+    """How long a sound is, decoded as Mine-imator does it; 0 if ffmpeg can't read it. For many .ogg files ffprobe says 3 ms more, which can be a frame."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True, stdin=subprocess.DEVNULL, creationflags=HIDE)
+    return len(r.stdout) / 16000
 
 
 def ringing(folder, d, shots):
-    """Sounds that go on for long: their first frame says nothing about how loud they get later."""
+    """Sounds that go on for long: their first frame says nothing about how loud they get later. And the one that ends last, if that is after the last key: Mine-imator films until then."""
     files, fps, out = {r["id"]: r["filename"] for r in d["resources"] if r["type"] == "sound"}, d["project"]["tempo"], []
     with ThreadPoolExecutor() as pool:
         long = dict(zip(files, pool.map(lambda f: seconds(folder / f), files.values())))
+    end, late = max((int(k) for t in d["timelines"] if t["type"] != "audio" for k in t.get("keyframes", {})), default=0), []
     for t in d["timelines"]:
         for f, v in keys(t) if t["type"] == "audio" else ():
-            time = long.get(v.get("SOUND_OBJ"), 0) / (v.get("SOUND_PITCH") or 1)
+            time = long.get(v.get("SOUND_OBJ"), 0) / (v.get("SOUND_PITCH") or 1) - v.get("SOUND_START", 0) + v.get("SOUND_END", 0)
             last = round(f + time * fps)
+            late.append((math.floor(f + max(0, time) * fps) - end, f, t["name"]))
             if time > LONG:
                 out.append(f"frame {f}: {t['name']} goes on for {time:.1f} s, until frame {last}, over {sum(f < s[0] <= last for s in shots)} cut(s); fine for music, else cut it: p.sound(..., length=1.5)")
+    more, f, name = max(late, default=(0, 0, ""))
+    if more > 0:
+        out.append(f"frame {f}: {name} ends after the last key ({end}) and makes the film {more} frame(s) longer, in which nobody moves; fine for an end that fades out, else start it earlier or cut it with length= and fade=")
     return out
 
 

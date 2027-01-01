@@ -686,6 +686,24 @@ def test_long_sounds():
             assert "too short" in str(e)
 
 
+def test_last_sound():
+    """Mine-imator films until the last sound has ended. All numbers are from real exports: 65 frames for a second of sound at frame 40 and a last key at 48, 49 without it."""
+    with tempfile.TemporaryDirectory() as folder:
+        tone = Path(folder) / "tone.wav"
+        with wave.open(str(tone), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(44100)
+            w.writeframes((np.sin(np.arange(44100) / 15) * 9000).astype("<i2").tobytes())
+        for i, (frame, cut, last, more) in enumerate(((40, {}, 48, 16), (40, {}, 60, 4), (24, {}, 48, 0), (25, {}, 48, 1), (40, {"pitch": 2}, 48, 4), (40, {"pitch": 1.3}, 48, 10), (40, {"volume": 0}, 48, 16),
+                                                      (40, {"length": .5}, 48, 3), (40, {"length": .5}, 51, 0))):  # the last one ends with the film
+            p = Project("selfcheck", tempo=24)
+            p.camera().look(0, (0, 100, 20), (0, 0, 20)).key(48)
+            p.block("stone", (0, 0, 0)).key(last)  # any key counts, not only the camera's
+            p.sound(tone, 10), p.sound(tone, frame, **cut)
+            file = Path(p.save(Path(folder) / str(i)))
+            said = check.ringing(file.parent, p.data, [(0, last)])
+            assert len(said) == bool(more) and (not more or f"frame {frame}: tone ends after the last key ({last}) and makes the film {more} frame(s) longer" in said[0]), (frame, cut, last, said)
+
+
 def test_walls():
     """Steve half in a step, once as a block and once in a turned world; beside it he is fine."""
     with tempfile.TemporaryDirectory() as folder:
