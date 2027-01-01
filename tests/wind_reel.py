@@ -12,11 +12,10 @@ from mineimator.scene import look
 from mineimator.world_map import Land, state
 
 # strength and speed: how far and how fast every plant trembles; directional: the blows that run over the land. The directional speed decides whether it looks calm.
-# It differs a little from shot to shot, so that one blow crosses the plants in front in the middle of each: to the right it is at block x in frame (n + (x - EDGE) / 40 + .13) * 53.3 / directional speed
-BREEZE = dict(bg_wind_strength=.2, bg_wind_speed=.25, bg_wind_directional_strength=10, bg_wind_directional_speed=.145)
-WIND = dict(bg_wind_strength=.3, bg_wind_speed=.3, bg_wind_directional_strength=14, bg_wind_directional_speed=.265)
-STORM = dict(bg_wind_strength=.6, bg_wind_speed=.5, bg_wind_directional_strength=11, bg_wind_directional_speed=.45)
-EDGE = -131  # the left edge of the land, in blocks
+# It differs a little from shot to shot, so that one blow crosses the plants in front in the middle of each: to the right it is at block x in frame (n + (x - edge) / 40 + .13) * 53.3 / directional speed
+BREEZE = dict(bg_wind_strength=.1, bg_wind_speed=.2, bg_wind_directional_strength=12, bg_wind_directional_speed=.1)
+WIND = dict(bg_wind_strength=.2, bg_wind_speed=.25, bg_wind_directional_strength=14, bg_wind_directional_speed=.18)
+STORM = dict(bg_wind_strength=.4, bg_wind_speed=.4, bg_wind_directional_strength=13, bg_wind_directional_speed=.26)
 FIELD = 40, 72, -24, 4  # the wheat: x and z, in blocks
 
 
@@ -72,10 +71,15 @@ def meadow():
 def main():
     w, h = map(int, sys.argv[1:3]) if len(sys.argv) > 2 else (1280, 720)
     p = Project("Wind reel", w, h, 24)
-    cam, sky, here, f = p.camera(), p.sky(), [], 0
-    for label, place, influence in zip(("Meadow", "Trees"), meadow(), (1, .22)):  # the same box for both, or the blows come at different times
-        p.world(place, (EDGE, 58, -80), (112, 80, 48), origin=(0, 64, 0), label=label).key(0, wind_influence=influence)
+    cam, sky, here, ground, places, f = p.camera(), p.sky(), [], [], meadow(), 0
     sky.key(0, "instant", bg_ground_show=False, bg_sky_time=-40, bg_sky_rotation=-25, bg_fog_distance=1500, bg_fog_size=900, bg_wind=True, bg_wind_direction=90)
+
+    def land(edge):
+        """The land from the next shot on. Its box begins at block `edge`, and the blows count from there: another edge, and they come at another time. The same one for both halves."""
+        while ground:
+            ground.pop().key(f, "instant", visible=False)
+        for label, place, influence in zip(("Meadow", "Trees"), places, (1, .3)):
+            ground.append(p.world(place, (edge, 58, -80), (112, 80, 48), origin=(0, 64, 0), label=label).key(0, "instant", visible=False, wind_influence=influence).key(f, "instant", visible=True))
 
     def show(o, first):
         """Only in this shot."""
@@ -94,22 +98,24 @@ def main():
         x, y, z = (float(s + 60 * a + 23 * u) for s, a, u in zip(src, ahead, up))
         show(p.text(name).set(shadows=False, fog=False).at(x, y, z, ease="instant", visible=False, rot_x=-v["rot_x"], rot_z=v["rot_z"] + 180, sca_x=.45, sca_y=.45, sca_z=.45, rgb_mul="#202838"), first)
         return first
-    shot("No wind", 52, (0, 250, 62), (0, 0, 42), bg_wind_strength=0)
-    shot("Breeze", 168, (-70, 230, 50), (-20, 0, 42), **BREEZE)
-    shot("Wind", 132, (80, 230, 50), (20, 0, 42), **WIND)
+    land(-127)
+    shot("No wind", 48, (0, 250, 62), (0, 0, 42), bg_wind_strength=0)
+    shot("Breeze", 144, (-70, 230, 50), (-20, 0, 42), **BREEZE)
+    land(-144)
+    shot("Wind", 114, (80, 230, 50), (20, 0, 42), **WIND)
     a = shot("Storm", 108, (0, 250, 62), (0, 0, 42), **STORM, bg_sky_color="#6E7F92", bg_sunlight_strength=.55)
     rain = p.particles("Rain", size=1.5, spawn_amount=40000, destroy_at_amount_val=20000, spawn_region_box_size=[560, 0, 220])
-    show(rain.at(-50, 20, 200, a - 90, ease="instant", rot_y=25, spawn=True, visible=False), a)  # it falls unseen until the cut
+    show(rain.at(-40, 20, 200, a - 90, ease="instant", rot_y=20, spawn=True, visible=False), a)  # it falls unseen until the cut
     x = (FIELD[0] + FIELD[1]) / 2 * B
-    a = shot("A gust", 144, (x, 190, 95), (x, -150, 0), **{**WIND, "bg_wind_strength": .25, "bg_wind_directional_speed": .285}, bg_sky_color="#78A7FF", bg_sunlight_strength=1)
-    sky.key(a + 6, "easeinoutsine").key(a + 42, "easeinoutsine", bg_wind_strength=.5).key(a + 96, "easeinoutsine").key(a + 138, "instant", bg_wind_strength=.25)  # inside a shot only the strength changes
-    for name, n, side, src, x, speed in (("Wind to the right", 100, 1, (-930, 150, 30), -944, .24), ("Wind to the left", 112, -1, (-980, 142, 36), -963, .235)):
+    a = shot("A gust", 198, (x, 190, 95), (x, -150, 0), **{**WIND, "bg_wind_directional_speed": .225}, bg_sky_color="#78A7FF", bg_sunlight_strength=1)
+    sky.key(a + 10, "easeinoutsine").key(a + 60, "easeinoutsine", bg_wind_strength=.35).key(a + 130, "easeinoutsine").key(a + 190, "instant", bg_wind_strength=.2)  # inside a shot only the strength changes
+    for name, n, side, src, x, speed in (("Wind to the right", 120, 1, (-930, 150, 30), -944, .18), ("Wind to the left", 120, -1, (-980, 142, 36), -963, .2)):
         a = shot(name, n, src, (x, 32, 24), **{**WIND, "bg_wind_directional_speed": speed}, bg_wind_direction=90 * side)
         for who, kind, x, worn in (("steve", "wide", -964, "cape"), ("alex", "slim", -924, "long hair")):
             m = p.char("human", who, variant=who, type=kind).at(x, 32, 0, rot_z=-60 * side, visible=False, ease="instant")
             show(m, a)
-            Wear(m, worn, wind=(45 * side, 0))
-    show(p.particles("Snow", spawn_amount=6000, destroy_at_amount_val=6000, spawn_region_box_size=[500, 0, 200]).at(-900, 0, 130, a - 90, ease="instant", rot_y=-25, spawn=True, visible=False), a)
+            Wear(m, worn, wind=(30 * side, 0))
+    show(p.particles("Snow", spawn_amount=6000, destroy_at_amount_val=6000, spawn_region_box_size=[500, 0, 200]).at(-930, 0, 130, a - 90, ease="instant", rot_y=-15, spawn=True, visible=False), a)
     print(p.save(), f, "frames")
 
 
