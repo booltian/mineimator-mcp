@@ -391,7 +391,7 @@ act(zombie, back, "fall")                             # he flies only when the c
   - Power cut: `lit.key(f, "instant", emissive=0, glow_color="#000000", mix_color="#000000", mix_percent=.8)`. `emissive=0` alone is not enough: Mine-imator lights about 43 kinds of block by itself. Back on: `emissive=1, glow_color="#FFFFFF", mix_percent=0`.
   - Ores: `extra={"diamond_ore": "stone"}`, what differs from stone shines. With a texture pack: `p.glow(place, pack="pack.zip")` before `p.pack()`. By day the rest of a lamp looks a little dark: `dim=.57`.
   - The sides of a jack o'lantern stay bright, since they share the pumpkin's texture, and unlit redstone ore shines like the lit one.
-  - Two texture packs in one project, which this makes, often crash Mine-imator when it **closes** the project. The tools here start it again by themselves. By hand: save first.
+  - A project with a texture pack, and this makes two, often crashes Mine-imator when it is **closed**. The tools here start it again by themselves. By hand: save first.
 - **Light that can be seen: beams, mist, a soft ring round a flame.** A surface with a white picture that fades to see-through at every edge:
   `s = p.shape("surface", "Beam", image="beam.png").set(glow=True, only_render_glow=True, shadows=False, ssao=False, fog=False, backfaces=True, texture_blur=True)`, then
   `s.at(x, y, z, sca_x=wide / 16, sca_z=high / 16, rot_y=22, mix_color="#7FDFFF", mix_percent=1, glow_color="#7FDFFF", alpha=.6)`.
