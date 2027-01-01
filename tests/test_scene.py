@@ -1951,6 +1951,48 @@ def test_wind():
     assert not said(bg_wind_speed=.9), "nor in a calm"
 
 
+def test_item_pictures():
+    """An item's picture changes by name or by number, is switched on by itself, and what Mine-imator would show wrongly without a word is refused."""
+    def refused(words, do):
+        try:
+            do()
+        except ValueError as e:
+            assert all(w in str(e) for w in words), e
+        else:
+            raise AssertionError(words)
+    with tempfile.TemporaryDirectory() as folder:
+        strip = Image.new("RGBA", (64, 32), "red")
+        strip.paste((0, 0, 0, 0), (3, 0, 16, 13))  # only the first picture has a see-through part
+        strip.save(Path(folder) / "strip.png")
+        Image.new("RGBA", (16, 16)).save(Path(folder) / "one.png")
+        p = Project("pictures")
+        pail = p.item("bucket").at(0, 0, 0).key(10, "instant", item_name="water_bucket").key(20, item_name="item/bucket")  # until 10 it is the template's picture, so a soft key before that does no harm
+        on = [(k.get("CUSTOM_ITEM_SLOT"), k.get("ITEM_NAME")) for _, k in check.keys(pail.d)]
+        assert on == [(None, None), (True, "item/water_bucket"), (True, "item/bucket")], on
+        refused(("frame 20 to 30", "instant"), lambda: pail.key(30, item_name="lava_bucket"))
+        refused(("watter_bucket", "nearest: water_bucket"), lambda: pail.key(30, item_name="watter_bucket"))
+        refused(("item_name",), lambda: pail.key(30, item_slot=3))
+        p.item("clock_00").key(0, "linear", item_name="clock_00").key(63, item_name="clock_63")  # neighbours: the hands run
+        bow = p.item("bow").key(0, "linear", item_name="bow_pulling_0")
+        refused(("flash",), lambda: bow.key(9, item_name="bow_pulling_1"))  # no neighbours in the program's list
+        p.pack(Path(folder) / "one.png")  # any file does here
+        pail.key(20, "instant").key(40, "instant", item_name="water_bucket")
+
+        cake = p.item("cake", image=Path(folder) / "strip.png", sheet=(4, 2)).key(0, "linear", item_slot=0).key(56, "instant", item_slot=7)
+        made = next(t["item"] for t in p.data["templates"] if t["id"] == cake.d["temp"])
+        sheet = next(r for r in p.data["resources"] if r["id"] == made["tex"])
+        assert (sheet["type"], sheet["item_sheet_size"], cake.last["CUSTOM_ITEM_SLOT"]) == ("itemsheet", [4, 2], True)
+        refused(("no picture 8", "0 to 7"), lambda: cake.key(60, item_slot=8))
+        refused(("no picture -1",), lambda: cake.key(60, item_slot=-1))
+        refused(("a picture of its own",), lambda: cake.key(60, item_name="cake"))
+        refused(("strip.png", "64 / 3"), lambda: p.item("cake", image=Path(folder) / "strip.png", sheet=(3, 2)))
+        refused(("sheet=",), lambda: p.item("one", image=Path(folder) / "one.png").key(0, item_slot=0))
+        refused(("not an item",), lambda: p.folder("box").key(0, item_name="apple"))
+        hands = Hands(p.char("human"))
+        hands.both(p.item("blade", image=Path(folder) / "strip.png", sheet=(4, 2)))
+        assert len(hands.pixels) == 16 * 16 - 13 * 13, "two hands measure the first picture of a sheet, not the whole strip"
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tempfile.tempdir:  # all folders the tests make go in here, and go with it
         for f in (*(f for name, f in list(globals().items()) if name.startswith("test_")), check_structures):  # all there are: a list by hand forgets some

@@ -2,7 +2,7 @@
 
 Everything under "Tested" was exported from Mine-imator 2.0.2 Continuation Build 1.0.14 and checked in the picture on
 2026-12-26 and 27. Sources: `tests/feature_reel.py` (shot numbers below), `tests/feature_reel_2.py`
-(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py`, `tests/stiff_reel.py`, `tests/wind_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
+(numbers with an R, exported with the `balanced` preset and high quality on), `tests/feature_reel_3.py` (mods, packs, own worlds), `tests/hands_reel.py`, `tests/reach_reel.py`, `tests/stiff_reel.py`, `tests/wind_reel.py`, `tests/item_reel.py` and the example films of [mineimator-films](https://github.com/booltian/mineimator-films),
 which are the `.py` files named below.
 
 ## Start
@@ -329,6 +329,21 @@ hold = Stiff(fenn, "right_arm", brow, 20, 96)                # swings there in 6
 
 ### Items and held things (shot 8)
 - An item of your own: `p.item("ember", image="ember.png")`, a square picture, see-through around it, 16 x 16 like the game's. A blade has its handle in the lower left corner; `hold` and `both` take it too.
+- **Another picture in the middle of a shot** (item reel): an empty bucket is full, a bow is drawn, a cake is eaten.
+```python
+pail = p.item("bucket").at(0, 0, 0)
+pail.key(24, "instant", item_name="water_bucket")     # full in frame 24, its thickness too
+clock.key(0, "linear", item_name="clock_00").key(70, "instant", item_name="clock_32")      # the hands run from noon to midnight
+cake = p.item("cake", image="bites.png", sheet=(4, 1))  # your own: 4 pictures side by side in one file, in 1 row
+cake.key(30, "instant", item_slot=1)                  # counted from 0, from the upper left, as you read
+```
+  - **`"instant"` on every key with a name.** With any other ease Mine-imator runs through its whole list of items up to the next name, a new one in every frame. The package refuses that, and names that don't exist, which would be a diamond sword. Only pictures with numbers that are neighbours may run: `clock_00` is noon, `clock_16` sunset, `clock_32` midnight, `clock_48` sunrise, and after `clock_63` begin again with `"instant"`. The sky that fits goes from `bg_sky_time=0` to 180. A compass (`compass_00` to `compass_31`) is numbered the same way, not tried.
+  - To move it at the same time, key the hand or a folder it is in, not the item itself.
+  - A bow at the speed of the game: `bow = held(stray, "bow")`, then `bow_pulling_0`, 16 frames later `bow_pulling_1`, 6 after that `bow_pulling_2`, and `bow` when he lets go. Arms: right `rot_x=-90, rot_z=6`, left `rot_x=-90, rot_z=-28`. The arrow that flies is an item of its own, `p.item("arrow")` with `rot_y=-45` for one that flies to the right.
+  - **The grip stays the one of the first thing.** Sword, axe and pickaxe can take each other's place, in `held` and in `hold`. A sword that becomes a bow, a fishing rod, a bucket or an apple sits wrong in the hand: take a second item and change `visible` in the same frame.
+  - On a sheet, `"linear"` from `item_slot=0` to the last number shows all pictures for the same time; the last one comes with the second key. An empty picture at the end is how the last bite disappears. All pictures are the same size, and the package refuses a sheet that does not divide evenly.
+  - Right in the same frame with a texture pack, with `glint_mode`, `alpha` and on something that was hidden before. Drafts show it, and a frame rendered alone is the same as in the whole film.
+- **A bucket that hangs upright from a fist**, whatever the arm does: a folder in the hand that goes along but does not turn. `x, z = hands.grip["left"]`, `p.folder("upright", hands["left"]).set(inherit={"rotation": False}).at(x, 0, z)`, and the bucket in it `.at(0, 0, -9.8, sca_x=.7, sca_y=.7, sca_z=.7)`. Close the fist with `hands.pose(0, "grip", "left", over=0)`.
 - Held in a fist: `Hands(...).hold(...)`, see Hands. **Without fingers: `held(steve, "diamond_sword")`** (`from mineimator import held`; `"left"` for the other hand) holds it exactly as the game does: tools, spears, rods and sticks with bait, bows with the arm between string and wood, `crossbow_standby`, food. Not a trident or a shield, which have a shape of their own in the hand. A spear has more ways, see below. What you hang on an arm yourself counts from the elbow, 4 units under the shoulder, and turns around the middle of its lower edge.
 - **The ways to hold a spear**: `spear = held(husk, "iron_spear")`, then `wield(spear, 0, "rest")`, `wield(spear, 40, "charge")`, `wield(spear, 90, "rest")`, `wield(spear, 96, "stab")` (`from mineimator import held, wield`), in time order, for a rider or on foot.
   - `"rest"` points up at a slant, `"charge"` is level and points forwards with the blade lying flat, `"stab"` draws back, thrusts and comes to rest by itself. It keys the spear and the arm that holds it, with the angles and times of the game; the other arm is yours. It returns the frame when he is there: iron is level after 15 frames and home from a stab after 19, wood and stone are slower to level and quicker to stab, netherite the other way round.
@@ -490,6 +505,6 @@ The fifth value of a project: `Project("My film", 1920, 1080, 24, "balanced")`. 
 - The program's log fills with "invalid type String" warnings during export. Cause not found; no visible harm.
 
 ## Not tested yet
-Bedrock worlds, GeckoLib animations, lens dirt, item slots, attaching the
+Bedrock worlds, GeckoLib animations, lens dirt, attaching the
 camera to a mob or to nested folders, freezing or attracting particles, the `extreme` preset, the other special blocks and particle presets.
 Add a shot to a feature reel before using one in a film.
