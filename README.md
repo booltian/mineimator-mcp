@@ -15,6 +15,8 @@ or keyboard**: a hidden copy runs on a second Windows desktop and closes itself 
 
 Want whole films, with stories and acting? Add the skill: [mineimator-films](https://github.com/booltian/mineimator-films).
 
+[![mineimator-mcp on Glama](https://glama.ai/mcp/servers/booltian/mineimator-mcp/badges/score.svg)](https://glama.ai/mcp/servers/booltian/mineimator-mcp) Its page on Glama. It can't be tried out there: it needs Mine-imator on a Windows PC.
+
 ## What you need
 - Windows 10 or 11. Any screen size and Windows scaling should do: tried on 1920x1080 at 100%, the rest (125 to 200%, a small laptop screen) only imitated on that PC. If yours doesn't work, please say so on the [issues page](https://github.com/booltian/mineimator-mcp/issues)
 - Mine-imator **2.0.2 Continuation Build** ([mbandersmc on GitHub](https://github.com/mbandersmc/Mine-imator-2.0.2-Continuation-Build/releases/tag/1.0.14)), started once by hand. Tested with build 1.0.14; the free version is enough
